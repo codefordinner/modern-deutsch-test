@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptySyncData } from './srsSyncData';
-import { getAccountSettingValue, setAccountTrainerSettings, updateAccountSetting } from './trainerSettingsStore';
+import { getAccountSettingValue, getAccountTrainerSettings, setAccountTrainerSettings, updateAccountDailyGoal, updateAccountSetting } from './trainerSettingsStore';
 
 describe('account trainer settings store', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('reads account preferences instead of local storage representations', () => {
     vi.stubGlobal('window', { dispatchEvent: vi.fn() });
@@ -38,5 +41,23 @@ describe('account trainer settings store', () => {
     expect(settings).toEqual(originalSettings);
     expect(getAccountSettingValue('time_display_mode')).toBe('digital');
     expect(getAccountSettingValue('verbs_praesens_submode')).toBe('form_to_infinitive');
+  });
+
+  it('gives a goal change a timestamp newer than the current sync snapshot', () => {
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    const settings = emptySyncData().settings;
+    settings.updatedAt = 1_000;
+    settings.trainerPrefsUpdatedAt = 1_000;
+    setAccountTrainerSettings(settings, 'learner-1');
+
+    updateAccountDailyGoal(42);
+
+    expect(settings.dailyGoal).toBe(20);
+    expect(getAccountTrainerSettings()).toMatchObject({
+      dailyGoal: 42,
+    });
+    expect(getAccountTrainerSettings()?.updatedAt).toBeGreaterThan(1_000);
+    expect(getAccountTrainerSettings()?.trainerPrefsUpdatedAt).toBeGreaterThan(1_000);
   });
 });

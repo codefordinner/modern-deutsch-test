@@ -35,6 +35,14 @@ export function refreshDeviceSetting<T>(key: string, fallback: T, sanitize: (raw
 
 let settings: SyncSettings | null = null;
 let settingsUserId: string | null = null;
+let lastSettingsTimestamp = 0;
+
+function nextSettingsTimestamp(current: SyncSettings): number {
+  // Keep account changes newer than the sync cursor even when both happen in one millisecond.
+  const timestamp = Math.max(Date.now(), current.updatedAt, current.trainerPrefsUpdatedAt, lastSettingsTimestamp) + 1;
+  lastSettingsTimestamp = timestamp;
+  return timestamp;
+}
 
 export const hasAccountTrainerSettings = (): boolean => settings !== null;
 export const getAccountTrainerSettings = (): SyncSettings | null => settings;
@@ -65,6 +73,7 @@ export function getAccountSettingValue(key: string): unknown {
 export function setAccountTrainerSettings(next: SyncSettings, userId: string): void {
   settings = next;
   settingsUserId = userId;
+  lastSettingsTimestamp = Math.max(lastSettingsTimestamp, next.updatedAt, next.trainerPrefsUpdatedAt);
   window.dispatchEvent(new CustomEvent('app-storage-updated', {
     detail: { keys: [...ACCOUNT_KEYS] },
   }));
@@ -81,7 +90,7 @@ export function clearAccountTrainerSettings(userId?: string): void {
 
 export function updateAccountDueOnly(value: boolean): void {
   if (!settings) return;
-  const timestamp = Date.now();
+  const timestamp = nextSettingsTimestamp(settings);
   settings = {
     ...settings,
     updatedAt: timestamp,
@@ -95,7 +104,7 @@ export function updateAccountDueOnly(value: boolean): void {
 
 export function updateAccountDailyGoal(value: number): void {
   if (!settings) return;
-  const timestamp = Date.now();
+  const timestamp = nextSettingsTimestamp(settings);
   settings = { ...settings, dailyGoal: value, updatedAt: timestamp, trainerPrefsUpdatedAt: timestamp };
 }
 
@@ -135,7 +144,7 @@ export function updateAccountSetting(key: string, value: unknown): void {
     }
     default: return;
   }
-  const timestamp = Date.now();
+  const timestamp = nextSettingsTimestamp(settings);
   settings = { ...next, updatedAt: timestamp, trainerPrefsUpdatedAt: timestamp };
   if (settings !== original) window.dispatchEvent(new CustomEvent('app-storage-updated', { detail: { keys: [key] } }));
 }
