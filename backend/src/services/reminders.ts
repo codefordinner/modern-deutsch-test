@@ -2,10 +2,13 @@ import { prisma } from '../db';
 import { progressCountersFromRaw } from './learnerProgress';
 
 export type ReminderMode = 'off' | 'incomplete' | 'always';
+export interface ReminderSchedule {
+  time: string;
+  days: number[];
+}
 export interface ReminderPreferences {
   mode: ReminderMode;
-  times: string[];
-  days: number[];
+  schedule: ReminderSchedule[];
   timezone: string;
 }
 
@@ -18,8 +21,7 @@ export const REMINDER_CATCHUP_MS = 15 * 60 * 1000;
 
 const DEFAULT_PREFERENCES: ReminderPreferences = {
   mode: 'off',
-  times: ['09:00'],
-  days: [0, 1, 2, 3, 4, 5, 6],
+  schedule: [{ time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }],
   timezone: 'UTC',
 };
 
@@ -30,14 +32,26 @@ export function normalizeReminderPreferences(raw: unknown): ReminderPreferences 
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as Record<string, unknown>;
   const mode = value.mode;
-  const times = value.times;
-  const days = value.days;
+  const rawSchedule = value.schedule;
+  const schedule = Array.isArray(rawSchedule) && rawSchedule.every((entry) => entry && typeof entry === 'object')
+    ? rawSchedule
+    : Array.isArray(value.times) && Array.isArray(value.days)
+      ? (value.times as unknown[]).map((time) => ({ time, days: value.days }))
+      : null;
   const timezone = value.timezone;
   if (!['off', 'incomplete', 'always'].includes(String(mode))) return null;
-  if (!Array.isArray(times) || times.length > 8 || !times.every(isTime)) return null;
-  if (!Array.isArray(days) || days.length > 7 || !days.every((day) =>
-    Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6,
-  )) return null;
+  if (!schedule || schedule.length > 8) return null;
+  const normalizedSchedule: ReminderSchedule[] = [];
+  for (const entry of schedule) {
+    if (!entry || typeof entry !== 'object') return null;
+    const item = entry as { time?: unknown; days?: unknown };
+    if (!isTime(item.time) || !Array.isArray(item.days) || item.days.length > 7 || !item.days.every((day) =>
+      Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6,
+    )) return null;
+    const days = [...new Set(item.days as number[])].sort((a, b) => a - b);
+    if (days.length === 0) continue;
+    normalizedSchedule.push({ time: item.time, days });
+  }
   if (typeof timezone !== 'string' || timezone.length > 100) return null;
   try {
     new Intl.DateTimeFormat('en', { timeZone: timezone });
@@ -46,8 +60,14 @@ export function normalizeReminderPreferences(raw: unknown): ReminderPreferences 
   }
   return {
     mode: mode as ReminderMode,
-    times: [...new Set(times as string[])].sort(),
-    days: [...new Set(days as number[])].sort((a, b) => a - b),
+    schedule: normalizedSchedule
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .reduce<ReminderSchedule[]>((result, item) => {
+        const existing = result.find((candidate) => candidate.time === item.time);
+        if (existing) existing.days = [...new Set([...existing.days, ...item.days])].sort((a, b) => a - b);
+        else result.push({ time: item.time, days: [...item.days] });
+        return result;
+      }, []),
     timezone,
   };
 }
@@ -58,6 +78,9 @@ export async function getReminderPreferences(userId: string): Promise<ReminderPr
   try {
     return normalizeReminderPreferences({
       mode: row.mode,
+      schedule: Array.isArray(JSON.parse(row.times)) && JSON.parse(row.times).every((entry: unknown) => entry && typeof entry === 'object' && 'time' in entry)
+        ? JSON.parse(row.times)
+        : undefined,
       times: JSON.parse(row.times),
       days: JSON.parse(row.days),
       timezone: row.timezone,
@@ -75,16 +98,16 @@ export async function saveReminderPreferences(userId: string, raw: unknown) {
     create: {
       userId,
       mode: preferences.mode,
-      times: JSON.stringify(preferences.times),
-      days: JSON.stringify(preferences.days),
+       times: JSON.stringify(preferences.schedule),
+       days: JSON.stringify([]),
       timezone: preferences.timezone,
       lastSentSlot: null,
       snoozeUntil: null,
     },
     update: {
       mode: preferences.mode,
-      times: JSON.stringify(preferences.times),
-      days: JSON.stringify(preferences.days),
+       times: JSON.stringify(preferences.schedule),
+       days: JSON.stringify([]),
       timezone: preferences.timezone,
       lastSentSlot: null,
       snoozeUntil: null,
@@ -178,12 +201,12 @@ function latestDueSlot(
   // Only the learner's current and previous local day can fall inside a 15-minute window.
   for (const dayOffset of [0, -1]) {
     const date = shiftIsoDay(localDay, dayOffset);
-    if (!prefs.days.includes(isoWeekday(date))) continue;
-    for (const time of prefs.times) {
-      const instant = localWallClockInstant(date, time, prefs.timezone);
+    for (const entry of prefs.schedule) {
+      if (!entry.days.includes(isoWeekday(date))) continue;
+      const instant = localWallClockInstant(date, entry.time, prefs.timezone);
       const elapsed = now.getTime() - instant.getTime();
       if (elapsed < 0 || elapsed >= REMINDER_CATCHUP_MS) continue;
-      if (!best || instant.getTime() > best.instant.getTime()) best = { slot: `${date}:${time}`, instant };
+       if (!best || instant.getTime() > best.instant.getTime()) best = { slot: `${date}:${entry.time}`, instant };
     }
   }
   return best;
@@ -225,8 +248,11 @@ export async function takeDueReminders(now = new Date()) {
     try {
       prefs = normalizeReminderPreferences({
         mode: row.mode,
-        times: JSON.parse(row.times),
-        days: JSON.parse(row.days),
+         schedule: Array.isArray(JSON.parse(row.times)) && JSON.parse(row.times).every((entry: unknown) => entry && typeof entry === 'object' && 'time' in entry)
+           ? JSON.parse(row.times)
+           : undefined,
+         times: JSON.parse(row.times),
+         days: JSON.parse(row.days),
         timezone: row.timezone,
       }) ?? DEFAULT_PREFERENCES;
     } catch {

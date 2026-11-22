@@ -1,10 +1,13 @@
 import { request } from './request';
 
 export type ReminderMode = 'off' | 'incomplete' | 'always';
+export interface ReminderSchedule {
+  time: string;
+  days: number[];
+}
 export interface ReminderPreferences {
   mode: ReminderMode;
-  times: string[];
-  days: number[];
+  schedule: ReminderSchedule[];
   timezone: string;
 }
 

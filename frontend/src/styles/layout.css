@@ -74,6 +74,7 @@
    wrap instead of squeezing the step and display options over one another. */
 .time-trainer-toolbar .toolbar-filters {
   flex-wrap: wrap;
+  gap: 8px;
 }
 
 .time-trainer-toolbar .toolbar-filters .mode-switch {

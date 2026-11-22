@@ -36,6 +36,7 @@ export function App() {
   const [authError, setAuthError] = useState('');
   const [logoutError, setLogoutError] = useState('');
   const [focusReminderSettings, setFocusReminderSettings] = useState(false);
+  const isMiniApp = Boolean(typeof window !== 'undefined' && window.Telegram?.WebApp?.initData);
   const miniAppAttempted = useRef(false);
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
@@ -281,11 +282,15 @@ export function App() {
             />
          ) : (
            <TrainerContent
-              activeTab={activeTab}
-              onAnswer={handleAnswer}
-               scores={scores}
-               resetScore={resetScore}
-              profileProps={{
+               activeTab={activeTab}
+               onAnswer={handleAnswer}
+                scores={scores}
+                resetScore={resetScore}
+               onOpenReminders={() => {
+                 setFocusReminderSettings(true);
+                 setIsSettingsOpen(true);
+               }}
+               profileProps={{
                  isAdmin: Boolean(learner?.isAdmin),
                  onOpenSettings: () => {
                    setFocusReminderSettings(false);
@@ -297,7 +302,8 @@ export function App() {
                  },
                 onToggleTheme: () => setIsDark((value) => !value),
                 isDark,
-                onLogout: () => { void handleLearnerLogout(); },
+                 onLogout: () => { void handleLearnerLogout(); },
+                 hideLogout: isMiniApp,
               }}
             />
          )}

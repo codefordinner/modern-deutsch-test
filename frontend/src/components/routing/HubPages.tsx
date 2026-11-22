@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Bell, BookOpenCheck, LogOut, Settings, SunMoon, Target } from 'lucide-react';
+import { ArrowRight, Bell, LogOut, Settings, SunMoon, Target } from 'lucide-react';
 import { APP_TABS } from '../../config/tabs';
 import type { AppTab, ScoredTab } from '../../config/tabs';
 import type { Scores } from '../../hooks/useScores';
@@ -59,9 +59,10 @@ export function TrainerCatalog() {
 interface ProgressPageProps {
   scores: Scores;
   onResetScore: (tab: keyof Scores) => void;
+  onOpenReminders: () => void;
 }
 
-export function ProgressPage({ scores, onResetScore }: ProgressPageProps) {
+export function ProgressPage({ scores, onResetScore, onOpenReminders }: ProgressPageProps) {
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -131,7 +132,10 @@ export function ProgressPage({ scores, onResetScore }: ProgressPageProps) {
             </form>
           )}
         </div>
-      </section>
+       </section>
+       <button className="progress-settings-link" type="button" onClick={onOpenReminders}>
+         Настроить график напоминаний <ArrowRight size={16} aria-hidden="true" />
+       </button>
       <div className="progress-overview">
         <article className="progress-stat"><span>Всего ответов</span><strong>{total}</strong></article>
         <article className="progress-stat"><span>Правильных</span><strong>{total ? `${accuracy}%` : '—'}</strong></article>
@@ -166,9 +170,10 @@ interface ProfilePageProps {
   onToggleTheme: () => void;
   isDark: boolean;
   onLogout: () => void;
+  hideLogout: boolean;
 }
 
-export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggleTheme, isDark, onLogout }: ProfilePageProps) {
+export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
   return (
     <section className="hub-page" aria-labelledby="profile-title">
       <div className="hub-heading">
@@ -176,11 +181,7 @@ export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggle
         <h2 id="profile-title">Профиль</h2>
         <p>Аккаунт и настройки приложения.</p>
       </div>
-      <section className="profile-account-card">
-        <span className="profile-avatar"><BookOpenCheck size={24} aria-hidden="true" /></span>
-        <div><strong>Аккаунт подключён</strong><span>Вход выполнен через Telegram</span></div>
-        {isAdmin && <span className="profile-admin-badge">Администратор</span>}
-      </section>
+       {isAdmin && <span className="profile-admin-badge">Администратор</span>}
       <div className="profile-actions">
         <button className="profile-action" type="button" onClick={onOpenSettings}>
           <span className="profile-action-icon"><Settings size={19} aria-hidden="true" /></span>
@@ -197,11 +198,11 @@ export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggle
           <span><strong>Оформление</strong><small>Сейчас включена {isDark ? 'тёмная' : 'светлая'} тема</small></span>
           <ArrowRight size={17} aria-hidden="true" />
         </button>
-        <button className="profile-action profile-action--danger" type="button" onClick={onLogout}>
+        {!hideLogout && <button className="profile-action profile-action--danger" type="button" onClick={onLogout}>
           <span className="profile-action-icon"><LogOut size={19} aria-hidden="true" /></span>
           <span><strong>Выйти из аккаунта</strong><small>Завершить сеанс на этом устройстве</small></span>
           <ArrowRight size={17} aria-hidden="true" />
-        </button>
+        </button>}
       </div>
     </section>
   );

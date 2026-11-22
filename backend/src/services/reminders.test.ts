@@ -5,26 +5,31 @@ import { normalizeReminderPreferences, zonedReminderTime } from './reminders';
 test('reminder preferences validate and normalize the schedule', () => {
     assert.deepEqual(normalizeReminderPreferences({
       mode: 'always',
-      times: ['18:00', '09:15', '18:00'],
-      days: [1, 0, 1],
+      schedule: [
+        { time: '18:00', days: [1, 0, 1] },
+        { time: '09:15', days: [1, 0, 1] },
+        { time: '18:00', days: [1, 0, 1] },
+      ],
       timezone: 'Europe/Berlin',
     }), {
       mode: 'always',
-      times: ['09:15', '18:00'],
-      days: [0, 1],
+      schedule: [
+        { time: '09:15', days: [0, 1] },
+        { time: '18:00', days: [0, 1] },
+      ],
       timezone: 'Europe/Berlin',
     });
 });
 
 test('reminder preferences reject invalid time, day and time zone values', () => {
     assert.equal(normalizeReminderPreferences({
-      mode: 'always', times: ['24:00'], days: [1], timezone: 'UTC',
+      mode: 'always', schedule: [{ time: '24:00', days: [1] }], timezone: 'UTC',
     }), null);
     assert.equal(normalizeReminderPreferences({
-      mode: 'always', times: ['09:00'], days: [7], timezone: 'UTC',
+      mode: 'always', schedule: [{ time: '09:00', days: [7] }], timezone: 'UTC',
     }), null);
     assert.equal(normalizeReminderPreferences({
-      mode: 'always', times: ['09:00'], days: [1], timezone: 'Not/AZone',
+      mode: 'always', schedule: [{ time: '09:00', days: [1] }], timezone: 'Not/AZone',
     }), null);
 });
 

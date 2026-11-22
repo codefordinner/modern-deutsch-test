@@ -25,8 +25,7 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
   const [goalError, setGoalError] = useState('');
   const [reminders, setReminders] = useState<ReminderPreferences>({
     mode: 'off',
-    times: ['09:00'],
-    days: [0, 1, 2, 3, 4, 5, 6],
+    schedule: [{ time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }],
     timezone: 'UTC',
   });
   const [reminderStatus, setReminderStatus] = useState('');
@@ -179,30 +178,9 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                 </fieldset>
                 <details className="reminder-schedule">
                   <summary>Расписание: дни и время</summary>
-                  <fieldset className="reminder-days">
-                    <legend className="setting-field-label">Дни недели</legend>
-                    <div className="reminder-day-list">
-                      {WEEKDAYS.map((day, index) => (
-                        <label key={day} className="reminder-day">
-                          <input
-                            type="checkbox"
-                            name="reminderDays"
-                            checked={reminders.days.includes(index)}
-                            disabled={remindersLoading}
-                            onChange={(event) => updateReminder({
-                              days: event.target.checked
-                                ? [...reminders.days, index].sort((a, b) => a - b)
-                                : reminders.days.filter((value) => value !== index),
-                            })}
-                          />
-                          {day}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
                   <fieldset className="reminder-times">
-                    <legend className="setting-field-label">Время</legend>
-                    {reminders.times.map((time, index) => (
+                    <legend className="setting-field-label">Время и дни</legend>
+                    {reminders.schedule.map((entry, index) => (
                       <div className="reminder-time-row" key={index}>
                         <label className="sr-only" htmlFor={`reminder-time-${index}`}>Время напоминания {index + 1}</label>
                         <input
@@ -210,28 +188,40 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                           name="reminderTimes"
                           type="time"
                           className="text-input"
-                          value={time}
+                          value={entry.time}
                           disabled={remindersLoading}
                           onChange={(event) => updateReminder({
-                            times: reminders.times.map((value, current) => current === index ? event.target.value : value),
+                            schedule: reminders.schedule.map((value, current) => current === index ? { ...value, time: event.target.value } : value),
                           })}
                         />
                         <button
                           type="button"
                           className="btn-secondary reminder-remove-time"
-                          aria-label={`Удалить время ${time}`}
-                          disabled={reminders.times.length <= 1 || remindersLoading}
-                          onClick={() => updateReminder({ times: reminders.times.filter((_, current) => current !== index) })}
+                          aria-label={`Удалить время ${entry.time}`}
+                          disabled={reminders.schedule.length <= 1 || remindersLoading}
+                          onClick={() => updateReminder({ schedule: reminders.schedule.filter((_, current) => current !== index) })}
                         >
                           <X size={16} />
                         </button>
+                        <div className="reminder-day-list">
+                          {WEEKDAYS.map((day, dayIndex) => (
+                            <label key={day} className="reminder-day">
+                              <input type="checkbox" checked={entry.days.includes(dayIndex)} disabled={remindersLoading}
+                                onChange={(event) => updateReminder({ schedule: reminders.schedule.map((value, current) => current !== index ? value : {
+                                  ...value,
+                                  days: event.target.checked ? [...value.days, dayIndex].sort((a, b) => a - b) : value.days.filter((value) => value !== dayIndex),
+                                }) })} />
+                              {day}
+                            </label>
+                          ))}
+                        </div>
                       </div>
                     ))}
                     <button
                       type="button"
                       className="btn-secondary reminder-add-time"
-                      disabled={reminders.times.length >= 8 || remindersLoading}
-                      onClick={() => updateReminder({ times: [...reminders.times, '18:00'] })}
+                      disabled={reminders.schedule.length >= 8 || remindersLoading}
+                      onClick={() => updateReminder({ schedule: [...reminders.schedule, { time: '18:00', days: [1, 2, 3, 4, 5] }] })}
                     >
                       <Plus size={14} /> Добавить время
                     </button>
