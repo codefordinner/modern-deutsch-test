@@ -42,6 +42,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   const [currentNum, setCurrentNum] = useState<number>(0);
   const [userInput, setUserInput] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [emptySubmitCount, setEmptySubmitCount] = useState(0);
 
   const nextQuestion = useCallback(() => {
     const { min, max } = settings;
@@ -49,6 +50,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
     setCurrentNum(num);
     setUserInput('');
     setFeedback(null);
+    setEmptySubmitCount(0);
 
     if (directionMode === 'mixed') {
       setActiveDirection(Math.random() > 0.5 ? 'num_to_de' : 'de_to_num');
@@ -69,6 +71,11 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (feedback) { nextQuestion(); return; }
+    if (!cleanText(userInput) && emptySubmitCount === 0) {
+      setEmptySubmitCount(1);
+      return;
+    }
+    setEmptySubmitCount(0);
 
     const isCorrect =
       activeDirection === 'num_to_de'
@@ -114,7 +121,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         isGermanToDigits={activeDirection === 'de_to_num'}
         userInput={userInput}
         feedback={feedback}
-        onInputChange={setUserInput}
+        onInputChange={(value) => { setUserInput(value); setEmptySubmitCount(0); }}
         onSubmit={handleSubmit}
         onNext={nextQuestion}
         onInsertChar={(char) => setUserInput((prev) => prev + char)}

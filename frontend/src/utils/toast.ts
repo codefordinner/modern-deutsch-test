@@ -6,6 +6,7 @@ export interface Toast {
   id: number;
   kind: ToastKind;
   message: string;
+  action?: { label: string; onClick: () => void };
 }
 
 type Listener = (toast: Toast) => void;
@@ -21,8 +22,12 @@ export function subscribeToasts(listener: Listener): () => void {
   };
 }
 
-export function showToast(message: string, kind: ToastKind = 'error'): void {
-  const toast: Toast = { id: nextId++, kind, message };
+export function showToast(
+  message: string,
+  kind: ToastKind = 'error',
+  action?: { label: string; onClick: () => void },
+): void {
+  const toast: Toast = { id: nextId++, kind, message, action };
   listeners.forEach((listener) => listener(toast));
 }
 

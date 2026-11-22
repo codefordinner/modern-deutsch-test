@@ -200,7 +200,7 @@ function setStoredLearnerId(userId: string): void {
 }
 
 /** One or more round trips with the server; safe to call at any time (calls made meanwhile are coalesced). */
-export async function syncNow(): Promise<void> {
+export async function syncNow(options: { keepalive?: boolean } = {}): Promise<void> {
   if (timer !== undefined) {
     clearTimeout(timer);
     timer = undefined;
@@ -208,7 +208,7 @@ export async function syncNow(): Promise<void> {
   if (running) {
     rerun = true;
     await new Promise<void>((resolve) => syncWaiters.push(resolve));
-    await syncNow();
+    await syncNow(options);
     return;
   }
   running = true;
@@ -231,7 +231,7 @@ export async function syncNow(): Promise<void> {
       // Never upload a previous account's browser cache into a different account.
       const sent = replaceLocal ? emptySyncData() : readLocal();
       try {
-        const response = await syncLearnerSrs(sent);
+        const response = await syncLearnerSrs(sent, options.keepalive);
         const fromServer = sanitizeSyncData(response.data);
         setStoredLearnerId(accountUserId);
 
@@ -285,7 +285,7 @@ export function scheduleSync(): void {
 
 /** Sends a push that is still waiting for its debounce right away (the tab is being hidden or closed). */
 export function flushPendingSync(): void {
-  if (timer !== undefined) void syncNow();
+  if (timer !== undefined) void syncNow({ keepalive: true });
 }
 
 /** Marks learner settings as changed, then schedules the normal debounced exchange. */

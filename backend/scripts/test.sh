@@ -11,4 +11,4 @@ export TELEGRAM_BOT_TOKEN="test-telegram-bot-token"
 export TELEGRAM_BOT_USERNAME="test_sprachfunke_bot"
 
 npx prisma db push --schema prisma/schema.prisma --skip-generate
-npx tsx --test src/services/*.test.ts src/routes/*.test.ts
+npx tsx --test src/services/*.test.ts src/services/ai/*.test.ts src/routes/*.test.ts

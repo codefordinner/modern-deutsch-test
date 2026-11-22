@@ -20,6 +20,20 @@ describe('request gateway errors', () => {
     } satisfies Partial<ApiError>);
   });
 
+  it('drops keepalive when the body exceeds the browser limit', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('{"ok":true}', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await request('/learner-auth/progress/srs', { method: 'POST', body: { data: 'x'.repeat(70_000) }, keepalive: true });
+    expect((fetchMock.mock.calls[0][1] as RequestInit).keepalive).toBe(false);
+
+    await request('/learner-auth/progress/srs', { method: 'POST', body: { data: 'small' }, keepalive: true });
+    expect((fetchMock.mock.calls[1][1] as RequestInit).keepalive).toBe(true);
+  });
+
   it('stops waiting when a request exceeds its configured timeout', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => new Promise((_resolve, reject) => {

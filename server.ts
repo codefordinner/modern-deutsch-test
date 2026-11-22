@@ -9,6 +9,7 @@ import { backfillPartOfSpeech } from './backend/src/services/backfillPartOfSpeec
 import { backfillNormalizedKeys } from './backend/src/services/backfillNormalizedKeys';
 import { resumeAudioRegeneration } from './backend/src/services/audio';
 import { recoverAIBulkJobs } from './backend/src/services/aiBulkJobs';
+import { startTelegramAuthCleanup } from './backend/src/services/telegramAuthCleanup';
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = 'file:./dev.db';
@@ -18,8 +19,10 @@ function ensureDatabase() {
   try {
     const dbUrl = process.env.DATABASE_URL || '';
     if (dbUrl.startsWith('file:')) {
-      const dbPath = dbUrl.replace(/^file:/, '');
-      const resolved = path.resolve(process.cwd(), dbPath);
+      const dbPath = decodeURIComponent(dbUrl.replace(/^file:/, '').split('?')[0]);
+      // Prisma resolves SQLite paths relative to backend/prisma/schema.prisma,
+      // not to the process working directory.
+      const resolved = path.resolve(process.cwd(), 'backend', 'prisma', dbPath);
       const databaseIsEmpty = !fs.existsSync(resolved) || fs.statSync(resolved).size === 0;
       // Always apply the current schema. Previously this ran only for a new
       // database, so an existing dev.db never received newly added tables
@@ -53,9 +56,10 @@ async function startServer() {
     const app = createApp();
     const PORT = 3000;
 
-    // Set TRUST_PROXY=1 when running behind a reverse proxy, so per-IP limits (login) see the real client IP.
-    const trustProxy = Number(process.env.TRUST_PROXY ?? 0);
+    // A single Cloudflare Tunnel proxy is the default in this entry point.
+    const trustProxy = Number(process.env.TRUST_PROXY ?? 1);
     if (trustProxy > 0) app.set('trust proxy', trustProxy);
+    app.use('/api', (_req, res) => res.status(404).json({ error: 'API-маршрут не найден' }));
 
     // Serve Vite Dev Server or Production Static Build
     if (process.env.NODE_ENV !== 'production') {
@@ -82,6 +86,7 @@ async function startServer() {
           backfillNormalizedKeys().catch((error) => console.error('[normalizedKeys] backfill failed:', error));
           resumeAudioRegeneration().catch((error) => console.error('[audio] regeneration resume failed:', error));
           recoverAIBulkJobs().catch((error) => console.error('[ai] bulk job recovery failed:', error));
+          startTelegramAuthCleanup();
         });
     });
   } catch (err) {

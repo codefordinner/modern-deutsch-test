@@ -35,7 +35,13 @@ export const TimeTrainer: React.FC = () => {
   // Keyboard shortcut listener for space/enter
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || isRulesOpen) return;
+      const target = e.target;
+      if (
+        isRulesOpen ||
+        !(target instanceof HTMLElement) ||
+        target.isContentEditable ||
+        target.closest('input, textarea, select, button, a[href], [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])')
+      ) return;
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         if (!isRevealed) setIsRevealed(true);

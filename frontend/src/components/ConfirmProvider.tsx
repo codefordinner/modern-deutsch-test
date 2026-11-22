@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Modal } from '../components/Modal';
 import { ConfirmContext } from '../hooks/confirmContext';
@@ -11,12 +11,18 @@ interface ConfirmRequest extends ConfirmOptions {
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<ConfirmRequest | null>(null);
+  const pendingRequest = useRef<ConfirmRequest | null>(null);
 
   const confirm = useCallback((message: string, options: ConfirmOptions = {}) => new Promise<boolean>((resolve) => {
-    setRequest({ message, ...options, resolve });
+    pendingRequest.current?.resolve(false);
+    const next = { message, ...options, resolve };
+    pendingRequest.current = next;
+    setRequest(next);
   }), []);
 
   const finish = (confirmed: boolean) => {
+    if (!request || pendingRequest.current !== request) return;
+    pendingRequest.current = null;
     request?.resolve(confirmed);
     setRequest(null);
   };

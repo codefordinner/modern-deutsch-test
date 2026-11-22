@@ -21,6 +21,7 @@ interface RequestOptions {
   auth?: boolean;
   responseType?: 'json' | 'blob';
   timeoutMs?: number;
+  keepalive?: boolean;
 }
 
 export async function request<T>(path: string, {
@@ -29,9 +30,13 @@ export async function request<T>(path: string, {
   auth = false,
   responseType = 'json',
   timeoutMs,
+  keepalive = false,
 }: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const serialized = body === undefined ? undefined : JSON.stringify(body);
+  // Browsers reject keepalive bodies over ~64 KiB; fall back to a normal request rather than failing.
+  const keepaliveAllowed = keepalive && (serialized?.length ?? 0) <= 60_000;
 
   let res: Response;
   const controller = timeoutMs ? new AbortController() : undefined;
@@ -43,8 +48,9 @@ export async function request<T>(path: string, {
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: serialized,
       signal: controller?.signal,
+      keepalive: keepaliveAllowed,
     });
   } catch {
     if (controller?.signal.aborted) {

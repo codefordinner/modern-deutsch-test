@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db';
-import { requireAdmin } from '../middleware/auth.middleware';
+import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { isPrismaError } from '../middleware/errorHandler';
 import { validate } from '../middleware/validate';
 import { createWordSchema, updateWordSchema } from '../validation';
@@ -28,7 +28,7 @@ const readPageNumber = (value: unknown, fallback: number, max: number): number =
   return Number.isSafeInteger(parsed) ? Math.min(Math.max(parsed, 1), max) : fallback;
 };
 
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', requireLearner, async (req: Request, res: Response) => {
   try {
     const { categoryId, search, limit = '200', page = '1' } = req.query;
     // A word matches a category when it is its primary one OR one of its additional ones.

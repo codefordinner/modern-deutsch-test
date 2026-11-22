@@ -20,7 +20,9 @@ export const ToastHost: React.FC = () => {
   useEffect(() => {
     const unsubscribe = subscribeToasts((toast) => {
       setToasts((prev) => [...prev, toast].slice(-MAX_VISIBLE));
-      window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== toast.id)), AUTO_DISMISS_MS);
+      if (!toast.action) {
+        window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== toast.id)), AUTO_DISMISS_MS);
+      }
     });
 
     try {
@@ -43,6 +45,7 @@ export const ToastHost: React.FC = () => {
         <div key={t.id} className={`toast toast--${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
           <span className="toast-icon">{kindIcon[t.kind]}</span>
           <span className="toast-message">{t.message}</span>
+          {t.action && <button type="button" className="toast-close" onClick={t.action.onClick}>{t.action.label}</button>}
           <button
             type="button"
             className="toast-close"

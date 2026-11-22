@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { requireAdmin } from '../middleware/auth.middleware';
+import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import rateLimit from 'express-rate-limit';
 import { audioCacheStats, clearAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudio, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
 import { sanitizeAudioSettings } from '../services/audioSettings';
@@ -51,7 +51,7 @@ router.post('/admin/preview', requireAdmin, async (req: Request, res: Response) 
 
 // Keep this catch-all route after the admin routes: Express treats `/` as a
 // prefix inside a router, so putting it first would intercept `/admin/stats`.
-router.get('/', audioLimiter, async (req: Request, res: Response) => {
+router.get('/', requireLearner, audioLimiter, async (req: Request, res: Response) => {
   const text = typeof req.query.text === 'string' ? req.query.text : '';
   const kind = req.query.kind === 'sentence' ? 'sentence' : 'word';
   if (!text.trim() || text.length > MAX_PUBLIC_AUDIO_TEXT_LENGTH) {

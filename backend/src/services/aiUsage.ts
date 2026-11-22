@@ -1,20 +1,9 @@
 import { prisma } from '../db';
 
-/**
- * Server-side guard against runaway Gemini spend: `/pictures/:id/check-answer` is
- * public and each call bills the provider. A per-IP rate limit alone can be
- * bypassed by rotating IPs, so on top of that we cap the TOTAL number of checks
- * per calendar day (server's local day). The counter lives in the `Setting` table
- * so it survives restarts; it is best-effort (two concurrent requests may both slip
- * through), which is fine for a spending guard, not accounting.
- */
-
-const COUNTER_KEY = 'aiDailyUsage';
 const configuredDailyCap = Number(process.env.AI_DAILY_CHECK_CAP ?? 500);
-const GLOBAL_DAILY_CAP = Number.isFinite(configuredDailyCap) && configuredDailyCap > 0
-  ? Math.floor(configuredDailyCap)
-  : 500;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DAILY_CAP =
+  Number.isFinite(configuredDailyCap) && configuredDailyCap > 0 ? Math.floor(configuredDailyCap) : 500;
+const GLOBAL_USER_ID = '__global__';
 
 const localDay = (date: Date): string => {
   const y = date.getFullYear();
@@ -23,32 +12,25 @@ const localDay = (date: Date): string => {
   return `${y}-${m}-${d}`;
 };
 
-async function readCounter(): Promise<{ day: string; count: number }> {
-  const row = await prisma.setting.findUnique({ where: { key: COUNTER_KEY } });
-  if (!row) return { day: localDay(new Date()), count: 0 };
+/** Atomically reserves one per-learner and one global paid-AI request for today. */
+export async function registerAiUsage(userId: string): Promise<{ allowed: boolean }> {
+  const day = localDay(new Date());
   try {
-    const parsed = JSON.parse(row.value) as { day?: unknown; count?: unknown };
-    const day = typeof parsed.day === 'string' ? parsed.day : localDay(new Date());
-    const count = typeof parsed.count === 'number' && Number.isFinite(parsed.count) && parsed.count >= 0 ? parsed.count : 0;
-    return { day, count };
-  } catch {
-    return { day: localDay(new Date()), count: 0 };
+    return await prisma.$transaction(async (tx) => {
+      const reserve = (id: string) =>
+        tx.$executeRaw`
+          INSERT INTO "AiDailyUsage" ("userId", "day", "count")
+          VALUES (${id}, ${day}, 1)
+          ON CONFLICT("userId", "day") DO UPDATE
+          SET "count" = "count" + 1
+          WHERE "count" < ${DAILY_CAP}
+        `;
+      if ((await reserve(userId)) !== 1) return { allowed: false };
+      if ((await reserve(GLOBAL_USER_ID)) !== 1) throw new Error('AI_DAILY_CAP_REACHED');
+      return { allowed: true };
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'AI_DAILY_CAP_REACHED') return { allowed: false };
+    throw error;
   }
-}
-
-/**
- * Registers one paid AI check. Returns `{ allowed: false }` when the global daily
- * cap is reached; otherwise increments the counter and returns `{ allowed: true }`.
- */
-export async function registerAiUsage(): Promise<{ allowed: boolean }> {
-  const today = localDay(new Date());
-  const current = await readCounter();
-  const count = current.day === today ? current.count + 1 : 1;
-  if (count > GLOBAL_DAILY_CAP) return { allowed: false };
-  await prisma.setting.upsert({
-    where: { key: COUNTER_KEY },
-    create: { key: COUNTER_KEY, value: JSON.stringify({ day: today, count }) },
-    update: { value: JSON.stringify({ day: today, count }) },
-  });
-  return { allowed: true };
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Bell, BookOpenCheck, LogOut, Settings, SunMoon, Target } from 'lucide-react';
-import { APP_TABS, TAB_LABELS } from '../../config/tabs';
+import { APP_TABS } from '../../config/tabs';
 import type { AppTab, ScoredTab } from '../../config/tabs';
 import type { Scores } from '../../hooks/useScores';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
@@ -143,7 +143,7 @@ export function ProgressPage({ scores }: ProgressPageProps) {
             const percent = score.total ? Math.round((score.correct / score.total) * 100) : 0;
             return (
               <a className="progress-row" href={tabHref(tabId)} key={id}>
-                <span>{TAB_LABELS[id]?.replace(/^[^ ]+ /, '') ?? id}</span>
+                <span>{APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId}</span>
                 <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
                 <ArrowRight size={16} aria-hidden="true" />
               </a>

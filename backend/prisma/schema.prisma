@@ -85,6 +85,15 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
+/// Atomic daily quota accounting for paid learner-facing AI operations.
+model AiDailyUsage {
+  userId String
+  day    String
+  count  Int    @default(0)
+
+  @@id([userId, day])
+}
+
 /// Diagnostic records for AI provider calls. Prompt/response traces are stored for administrator debugging;
 /// the logging service redacts API keys and inline image data before saving them.
 model AiErrorLog {

@@ -14,7 +14,18 @@
     <meta name="description" content="Тренажёр немецкого языка: числа, слова, артикли, глаголы, время." />
     <meta property="og:title" content="BlitzDeutsch" />
     <meta property="og:description" content="Тренажёр немецкого языка: числа, слова, артикли, глаголы, время." />
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+      if (/Telegram/i.test(navigator.userAgent)) {
+        const script = document.createElement('script');
+        script.id = 'telegram-web-app-sdk';
+        script.src = 'https://telegram.org/js/telegram-web-app.js';
+        script.async = true;
+        script.fetchPriority = 'low';
+        script.addEventListener('load', () => { script.dataset.loaded = 'true'; }, { once: true });
+        script.addEventListener('error', () => { script.dataset.loaded = 'true'; }, { once: true });
+        document.head.append(script);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

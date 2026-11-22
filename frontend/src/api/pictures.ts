@@ -10,7 +10,7 @@ export interface Picture {
   updatedAt?: string;
 }
 
-export const getPictures = () => request<Picture[]>('/pictures');
+export const getPictures = () => request<Picture[]>('/pictures', { auth: true });
 export const getAdminPictures = () => request<Picture[]>('/pictures/admin', { auth: true });
 export const createPicture = (data: { title?: string; description?: string; dataUrl: string; isActive: boolean }) => request<Picture>('/pictures', { method: 'POST', body: data, auth: true });
 export const updatePicture = (id: string, data: Partial<Pick<Picture, 'title' | 'description' | 'isActive'>> & { dataUrl?: string }) => request<Picture>(`/pictures/${id}`, { method: 'PUT', body: data, auth: true });

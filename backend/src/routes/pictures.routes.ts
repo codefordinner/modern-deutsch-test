@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
-import { requireAdmin } from '../middleware/auth.middleware';
+import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
 import rateLimit from 'express-rate-limit';
 import {
@@ -21,6 +21,7 @@ const pictureCheckLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  keyGenerator: (_req, res) => `learner:${String(res.locals.learner.id)}`,
   message: { error: 'Слишком много проверок описания. Подождите минуту.' },
 });
 const pictureFormatLimiter = rateLimit({
@@ -28,6 +29,7 @@ const pictureFormatLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  keyGenerator: (_req, res) => `learner:${String(res.locals.learner.id)}`,
   message: { error: 'Слишком много обработок диктовки. Подождите минуту.' },
 });
 
@@ -59,7 +61,7 @@ const serializePicture = (
   imageUrl: `/api/pictures/${picture.id}/image?v=${picture.updatedAt.getTime()}`,
 });
 
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', requireLearner, async (_req: Request, res: Response) => {
   try {
     const pictures = await prisma.picture.findMany({
       where: { isActive: true },
@@ -83,7 +85,7 @@ router.get('/admin', requireAdmin, async (_req: Request, res: Response) => {
   }
 });
 
-router.get('/:id/image', async (req: Request, res: Response) => {
+router.get('/:id/image', requireLearner, async (req: Request, res: Response) => {
   try {
     const picture = await prisma.picture.findUnique({
       where: { id: req.params.id },
@@ -210,7 +212,7 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
   }
 });
 
-router.post('/:id/format-answer', pictureFormatLimiter, async (req: Request, res: Response) => {
+router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (req: Request, res: Response) => {
   try {
     const picture = await prisma.picture.findFirst({
       where: { id: req.params.id, isActive: true },
@@ -221,7 +223,7 @@ router.post('/:id/format-answer', pictureFormatLimiter, async (req: Request, res
       return res.status(400).json({ error: 'Введите описание перед обработкой' });
     if (req.body.answer.length > MAX_PICTURE_ANSWER_LENGTH)
       return res.status(400).json({ error: 'Описание не должно быть длиннее 10 000 символов' });
-    const usage = await registerAiUsage();
+    const usage = await registerAiUsage(res.locals.learner.id);
     if (!usage.allowed)
       return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
     return res.json({ answer: await formatPictureAnswer(req.body.answer) });
@@ -245,7 +247,7 @@ router.post('/:id/format-answer', pictureFormatLimiter, async (req: Request, res
   }
 });
 
-router.post('/:id/check-answer', pictureCheckLimiter, async (req: Request, res: Response) => {
+router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req: Request, res: Response) => {
   try {
     const picture = await prisma.picture.findFirst({ where: { id: req.params.id, isActive: true } });
     if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
@@ -261,7 +263,7 @@ router.post('/:id/check-answer', pictureCheckLimiter, async (req: Request, res: 
       return res.status(400).json({ error: 'Некорректная жёсткость проверки' });
     }
     // Spending guard: this endpoint bills Gemini, so cap total daily usage regardless of IP.
-    const usage = await registerAiUsage();
+    const usage = await registerAiUsage(res.locals.learner.id);
     if (!usage.allowed)
       return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
     const result = await checkPictureAnswer({

@@ -9,7 +9,7 @@ export function getWords({ categoryId, search, limit }: WordsQuery = {}): Promis
   if (search) params.set('search', search);
   if (limit) params.set('limit', String(limit));
   const query = params.toString();
-  return request<WordsPage>(`/words${query ? `?${query}` : ''}`);
+  return request<WordsPage>(`/words${query ? `?${query}` : ''}`, { auth: true });
 }
 
 export const WORDS_PAGE_SIZE = 1000;
@@ -25,7 +25,7 @@ export async function getAllWords({ categoryId, search }: Omit<WordsQuery, 'limi
   let total = 0;
   for (let page = 1; page <= MAX_WORD_PAGES; page++) {
     params.set('page', String(page));
-    const result = await request<WordsPage>(`/words?${params.toString()}`);
+    const result = await request<WordsPage>(`/words?${params.toString()}`, { auth: true });
     total = result.total;
     words.push(...result.words);
     if (result.words.length === 0 || words.length >= total) break;
@@ -34,5 +34,5 @@ export async function getAllWords({ categoryId, search }: Omit<WordsQuery, 'limi
 }
 
 export function getCategories(): Promise<Category[]> {
-  return request<Category[]>('/categories');
+  return request<Category[]>('/categories', { auth: true });
 }

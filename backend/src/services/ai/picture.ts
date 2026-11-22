@@ -8,6 +8,48 @@ import {
 import type { PictureCheckResult, PictureCheckSeverity, PictureMetadata } from '../aiSettings';
 import { callGemini, readGeminiText } from './gemini';
 
+type PictureSegment = {
+  text: string;
+  severity: PictureCheckSeverity;
+  note?: string;
+  correction?: string;
+};
+
+/** Restores the exact learner text to the model's segment boundaries when their tokens align. */
+export function alignPictureSegments(answer: string, segments: PictureSegment[]): PictureSegment[] {
+  const answerTokens = [...answer.matchAll(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s]+/gu)];
+  const segmentTokenCounts = segments.map((segment) =>
+    [...segment.text.matchAll(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s]+/gu)].length,
+  );
+  const segmentTokens = segments.flatMap((segment) =>
+    [...segment.text.matchAll(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s]+/gu)].map(([token]) => token),
+  );
+  const sourceTokens = answerTokens.map(([token]) => token);
+  const canAlign =
+    sourceTokens.length > 0 &&
+    sourceTokens.length === segmentTokens.length &&
+    sourceTokens.every((token, index) => token === segmentTokens[index]);
+
+  if (canAlign) {
+    let tokenIndex = 0;
+    return segments.map((segment, index) => {
+      const count = segmentTokenCounts[index];
+      const start = answerTokens[tokenIndex]?.index ?? 0;
+      tokenIndex += count;
+      const end = answerTokens[tokenIndex]?.index ?? answer.length;
+      return { ...segment, text: answer.slice(start, end) };
+    });
+  }
+
+  // Keep evaluation available when the model drops/reorders text, without inventing
+  // corrections that cannot be mapped confidently to the learner's original answer.
+  return [{
+    text: answer,
+    severity: 'neutral',
+    note: 'Оценка приведена к исходному тексту ответа.',
+  }];
+}
+
 /** Generates editable Russian metadata for one picture. All Gemini calls stay in this module. */
 export async function generatePictureMetadata(dataUrl: string): Promise<PictureMetadata> {
   const stored = await readStored();
@@ -129,8 +171,7 @@ export async function checkPictureAnswer(input: {
   if (
     !Array.isArray(result.segments) ||
     typeof result.report !== 'string' ||
-    result.report.length > 5_000 ||
-    !Number.isInteger(result.score)
+    result.report.length > 5_000
   )
     throw new Error('INVALID_AI_RESPONSE');
   const segments = result.segments.map((segment) => {
@@ -157,8 +198,6 @@ export async function checkPictureAnswer(input: {
       ...(typeof item.correction === 'string' ? { correction: item.correction.trim() } : {}),
     };
   });
-  const covered = segments.map((segment) => segment.text).join('');
-  if (covered !== input.answer) throw new Error('INVALID_AI_RESPONSE');
   if (typeof result.categories !== 'object' || result.categories === null)
     throw new Error('INVALID_AI_RESPONSE');
   const rawCategories = result.categories as Record<string, unknown>;
@@ -175,7 +214,7 @@ export async function checkPictureAnswer(input: {
     fluency: category('fluency'),
   };
   const score = categories.content + categories.grammar + categories.vocabulary + categories.fluency;
-  if (result.score !== score) throw new Error('INVALID_AI_RESPONSE');
+  const alignedSegments = alignPictureSegments(input.answer, segments);
   if (typeof result.correctedText !== 'string' || result.correctedText.length > MAX_PICTURE_ANSWER_LENGTH)
     throw new Error('INVALID_AI_RESPONSE');
   if (typeof result.level !== 'string' || !/^(?:A[12]|B[12]|C1)$/.test(result.level))
@@ -198,7 +237,7 @@ export async function checkPictureAnswer(input: {
     return value.slice(0, 300);
   });
   return {
-    segments,
+    segments: alignedSegments,
     report: result.report,
     score,
     maxScore: 100,

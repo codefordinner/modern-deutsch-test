@@ -1,13 +1,13 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
-import { requireAdmin } from '../middleware/auth.middleware';
+import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { isPrismaError } from '../middleware/errorHandler';
 import { validate } from '../middleware/validate';
 import { createCategorySchema, updateCategorySchema } from '../validation';
 import { normalizeCategoryName } from '../services/wordCategories';
 
 const router = Router();
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', requireLearner, async (_req: Request, res: Response) => {
   try {
     const categories = await prisma.category.findMany({
       include: { _count: { select: { words: true, extraWords: true } } },

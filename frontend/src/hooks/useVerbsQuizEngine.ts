@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { FormEvent } from 'react';
+import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { getErrorMessage } from '../api/request';
 import { useVerbs } from './useDictionary';
 import { oneOf, usePersistentState } from './usePersistentState';
@@ -70,6 +70,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   }, []);
 
   const [userInput, setUserInput] = useState('');
+  const [emptySubmitCount, setEmptySubmitCount] = useState(0);
   const [praeteritumInput, setPraeteritumInput] = useState('');
   const [partizip2Input, setPartizip2Input] = useState('');
   const [hilfsverbInput, setHilfsverbInput] = useState('haben');
@@ -105,6 +106,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
 
   const nextQuestion = useCallback(() => {
     setUserInput('');
+    setEmptySubmitCount(0);
     setPraeteritumInput('');
     setPartizip2Input('');
     setHilfsverbInput('haben');
@@ -141,7 +143,11 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     e.preventDefault();
     if (feedback) { nextQuestion(); return; }
     if (!card || card.kind !== 'praesens') return;
-    if (!cleanText(userInput)) return; // an empty field is not an answer
+    if (!cleanText(userInput) && emptySubmitCount === 0) {
+      setEmptySubmitCount(1);
+      return;
+    }
+    setEmptySubmitCount(0);
     const expected = card.form ?? '';
     const ok = answersMatch(userInput, expected, currentMatchOptions());
     setFeedback({
@@ -156,7 +162,11 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     e.preventDefault();
     if (feedback) { nextQuestion(); return; }
     if (!card || !isReverse) return;
-    if (!cleanText(userInput)) return; // an empty field is not an answer
+    if (!cleanText(userInput) && emptySubmitCount === 0) {
+      setEmptySubmitCount(1);
+      return;
+    }
+    setEmptySubmitCount(0);
     const infinitive = card.verb.de.trim();
     const ok = answersMatch(userInput, infinitive, currentMatchOptions());
     // Präsens-sourced forms are shown with their pronoun (ich/du/...);
@@ -219,6 +229,10 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   };
 
   const isPoolEmpty = !isLoading && verbs.length > 0 && pool.length === 0;
+  const handleUserInputChange: Dispatch<SetStateAction<string>> = (value) => {
+    setUserInput(typeof value === 'function' ? value(userInput) : value);
+    setEmptySubmitCount(0);
+  };
 
   return {
     // data
@@ -236,7 +250,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     mcOptions,
     currentSrsItem,
     // inputs
-    userInput, setUserInput,
+    userInput, setUserInput: handleUserInputChange,
     praeteritumInput, setPraeteritumInput, partizip2Input, setPartizip2Input, hilfsverbInput, setHilfsverbInput,
     requiredCaseInput, setRequiredCaseInput,
     feedback,

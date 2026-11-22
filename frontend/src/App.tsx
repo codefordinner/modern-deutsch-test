@@ -72,13 +72,23 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    const webApp = window.Telegram?.WebApp;
-    if (webApp?.initData) {
-      webApp.ready?.();
-      webApp.expand?.();
-    }
     const authenticate = async () => {
       try {
+        if (/Telegram/i.test(navigator.userAgent) && !window.Telegram?.WebApp) {
+          const script = document.getElementById('telegram-web-app-sdk') as HTMLScriptElement | null;
+          if (script && script.dataset.loaded !== 'true') {
+            await new Promise<void>((resolve) => {
+              if (window.Telegram?.WebApp) return resolve();
+              script.addEventListener('load', () => resolve(), { once: true });
+              script.addEventListener('error', () => resolve(), { once: true });
+            });
+          }
+        }
+        const webApp = window.Telegram?.WebApp;
+        if (webApp?.initData) {
+          webApp.ready?.();
+          webApp.expand?.();
+        }
         try {
           await getLearnerAuthConfig();
         } catch (error) {

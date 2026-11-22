@@ -2,7 +2,7 @@ import { request } from './request';
 
 export async function getSpeechAudio(text: string, kind: 'word' | 'sentence' = 'word'): Promise<Blob> {
   const params = new URLSearchParams({ text, kind });
-  return request<Blob>(`/audio?${params.toString()}`, { responseType: 'blob' });
+  return request<Blob>(`/audio?${params.toString()}`, { responseType: 'blob', auth: true });
 }
 
 export interface AudioCacheStats { total: number; words: number; sentences: number }
