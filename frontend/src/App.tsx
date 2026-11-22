@@ -23,7 +23,7 @@ import {
   loginWithMiniApp,
   logoutLearner,
 } from './api/telegramAuth';
-import { ApiError, getErrorMessage } from './api/request';
+import { ApiError, getErrorMessage, UNAUTHORIZED_EVENT } from './api/request';
 import type { LearnerSession } from './api/telegramAuth';
 
 export function App() {
@@ -32,6 +32,7 @@ export function App() {
   const [learner, setLearner] = useState<LearnerSession['user'] | null>(null);
   const [authRequired, setAuthRequired] = useState(true);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authUnavailable, setAuthUnavailable] = useState(false);
   const [authError, setAuthError] = useState('');
   const [logoutError, setLogoutError] = useState('');
   const [focusReminderSettings, setFocusReminderSettings] = useState(false);
@@ -64,6 +65,7 @@ export function App() {
     }
     setIsOnboardingOpen(!hasSeenLearnerOnboarding());
     setLearner(user);
+    setAuthUnavailable(false);
     setAuthError('');
     setAuthLoading(false);
   }, []);
@@ -94,8 +96,13 @@ export function App() {
         try {
           const session = await getLearnerSession();
           if (active) await handleLearnerAuthenticated(session.user);
-        } catch {
+        } catch (error) {
           if (!active) return;
+          if (!(error instanceof ApiError) || error.status !== 401) {
+            setAuthUnavailable(true);
+            setAuthError(error instanceof Error ? error.message : getErrorMessage(error, 'Не удалось проверить вход. Проверьте соединение и попробуйте ещё раз.'));
+            return;
+          }
           const initData = window.Telegram?.WebApp?.initData;
           if (initData && !miniAppAttempted.current) {
             miniAppAttempted.current = true;
@@ -112,6 +119,7 @@ export function App() {
       } catch (error) {
         if (active) {
           setAuthRequired(true);
+          setAuthUnavailable(true);
           setAuthError(getErrorMessage(error, 'Не удалось проверить состояние входа.'));
         }
       } finally {
@@ -121,6 +129,19 @@ export function App() {
     void authenticate();
     return () => { active = false; };
   }, [handleLearnerAuthenticated]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearAccountTrainerSettings(learner?.id);
+      resetAccountStudyPrefs();
+      setLearner(null);
+      setAuthRequired(true);
+      setAuthUnavailable(false);
+      setAuthError('Сеанс завершён. Войдите снова, чтобы продолжить.');
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [learner?.id]);
 
   const handleLearnerLogout = useCallback(async () => {
     setLogoutError('');
@@ -201,6 +222,17 @@ export function App() {
     return (
       <>
         <main className="telegram-login" id="main" aria-live="polite">Загружаем профиль ученика…</main>
+        <ToastHost />
+      </>
+    );
+  }
+  if (authUnavailable && !learner) {
+    return (
+      <>
+        <main className="telegram-login" id="main" role="alert" aria-live="assertive">
+          <p>{authError || 'Не удалось проверить вход. Проверьте соединение.'}</p>
+          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>Повторить проверку</button>
+        </main>
         <ToastHost />
       </>
     );

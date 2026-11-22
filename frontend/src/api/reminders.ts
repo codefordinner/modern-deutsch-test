@@ -8,6 +8,6 @@ export interface ReminderPreferences {
   timezone: string;
 }
 
-export const getReminderPreferences = () => request<ReminderPreferences>('/learner-auth/reminders');
+export const getReminderPreferences = () => request<ReminderPreferences>('/learner-auth/reminders', { auth: true });
 export const saveReminderPreferences = (preferences: ReminderPreferences) =>
-  request<ReminderPreferences>('/learner-auth/reminders', { method: 'PUT', body: preferences });
+  request<ReminderPreferences>('/learner-auth/reminders', { method: 'PUT', body: preferences, auth: true });

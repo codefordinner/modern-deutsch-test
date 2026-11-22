@@ -1,4 +1,4 @@
-/** Dispatched on `window` when the server rejects our admin session. */
+/** Dispatched on `window` when an authenticated API request returns 401. */
 export const UNAUTHORIZED_EVENT = 'api:unauthorized';
 
 export class ApiError extends Error {

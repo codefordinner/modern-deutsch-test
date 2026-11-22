@@ -36,6 +36,15 @@ const DEFAULT_STALE_MS = 60_000;
 
 const entries = new Map<string, Entry<unknown>>();
 
+function hasSameData(previous: unknown, next: unknown): boolean {
+  if (previous === next) return true;
+  try {
+    return JSON.stringify(previous) === JSON.stringify(next);
+  } catch {
+    return false;
+  }
+}
+
 function getEntry<T>(key: string): Entry<T> {
   let entry = entries.get(key);
   if (!entry) {
@@ -71,7 +80,7 @@ function runFetch<T>(entry: Entry<T>, fetcher: () => Promise<T>): Promise<void> 
         entry.updatedAt = Date.now();
         entry.invalidated = false;
         const previous = entry.state.data;
-        if (previous === data) {
+        if (hasSameData(previous, data)) {
           setState(entry, { error: undefined, isFetching: false });
         } else {
           setState(entry, { data, error: undefined, isFetching: false });

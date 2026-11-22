@@ -21,6 +21,7 @@ import {
 import { checkAISettings, fetchGeminiModels, generateWordFill, readAISettings, resetAIProfile, writeAISettings } from '../services/aiSettings';
 import { clearAIErrorLogs, countAIErrorLogs, readAIErrorLogs, recordAIError } from '../services/aiErrorLog';
 import { readAIQueue, retryAI, subscribeAIQueue } from '../services/aiQueue';
+import { startAIBulkJob, readAIBulkJob } from '../services/aiBulkJobs';
 import rateLimit from 'express-rate-limit';
 
 const router = Router();
@@ -118,30 +119,25 @@ router.delete('/ai/logs', requireAdmin, async (_req, res) => {
   }
 });
 
-router.post('/ai/word-fill', requireAdmin, wordFillLimiter, async (req, res) => {
-  try {
-    const words = req.body?.words;
-    const categories = Array.isArray(req.body?.categories) ? req.body.categories.filter((c: unknown): c is string => typeof c === 'string' && Boolean(c.trim())) : [];
-    const defaultCategory = typeof req.body?.defaultCategory === 'string' ? req.body.defaultCategory.trim() : undefined;
-    if (typeof words !== 'string') return res.status(400).json({ error: 'Введите список слов' });
+router.post('/ai/word-fill', requireAdmin, wordFillLimiter, (req, res) => {
+  const words = req.body?.words;
+  const categories = Array.isArray(req.body?.categories) ? req.body.categories.filter((c: unknown): c is string => typeof c === 'string' && Boolean(c.trim())) : [];
+  const defaultCategory = typeof req.body?.defaultCategory === 'string' ? req.body.defaultCategory.trim() : undefined;
+  if (typeof words !== 'string' || !words.trim()) return res.status(400).json({ error: 'Введите список слов' });
+  const job = startAIBulkJob(1, async (currentJob) => {
     const result = await generateWordFill({ words, categories, defaultCategory });
-    res.json(result);
-  } catch (error) {
+    currentJob.result = result;
+    return result.count;
+  }, async (error) => {
     await recordAIError({ operation: 'word-fill', profileId: 'wordFill', error }).catch(() => undefined);
-    const messages: Record<string, [number, string]> = {
-      MISSING_API_KEY: [503, 'ИИ пока не настроен: сохраните ключ Gemini и выберите модель'],
-      MISSING_MODEL: [503, 'Для заполнения слов не выбрана модель Gemini'],
-      EMPTY_WORDS: [400, 'Введите список слов'],
-      WORDS_TOO_LONG: [400, 'Слишком длинный список слов'],
-      WORDS_TOO_MANY: [400, 'Слишком много слов за раз (максимум 1000)'],
-      AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
-      INVALID_API_KEY: [400, 'Ключ Gemini недействителен'],
-      INVALID_AI_RESPONSE: [502, 'ИИ вернул некорректный ответ — попробуйте ещё раз'],
-      GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
-    };
-    const result = error instanceof Error ? messages[error.message] : undefined;
-    return res.status(result?.[0] ?? 500).json({ error: result?.[1] ?? 'Не удалось заполнить слова через ИИ' });
-  }
+  });
+  return res.status(202).json(job);
+});
+
+router.get('/ai/word-fill/jobs/:jobId', requireAdmin, async (req, res) => {
+  const job = await readAIBulkJob(req.params.jobId);
+  if (!job || job.result === undefined && job.status !== 'failed') return res.status(404).json({ error: 'Задача заполнения не найдена' });
+  return res.json(job);
 });
 
 // Audio settings are Piper configuration owned by the admin; the public audio

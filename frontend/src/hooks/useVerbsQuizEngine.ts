@@ -174,27 +174,25 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     e.preventDefault();
     if (feedback) { nextQuestion(); return; }
     if (!card || card.kind !== 'stammformen') return;
-    // Hilfsverb always has a value ("haben" by default), so only the two text fields can be "empty".
-    // An all-empty submit is not an answer — but show why instead of doing nothing.
-    if (!cleanText(praeteritumInput) && !cleanText(partizip2Input)) {
-      setFeedback({ isCorrect: false, message: 'Введите Präteritum и Partizip II' });
+    if (!cleanText(praeteritumInput) && !cleanText(partizip2Input) && !hilfsverbInput) {
+      setFeedback({ isCorrect: false, message: 'Введите Präteritum, Partizip II и выберите Hilfsverb' });
       return;
     }
     const verb = card.verb;
     const options = currentMatchOptions();
-    const expectedHilfsverb = verb.hilfsverb || 'haben';
+    const expectedHilfsverb = verb.hilfsverb ?? '';
     const okPr = answersMatch(praeteritumInput, verb.praeteritum || '', options);
     const okP2 = answersMatch(partizip2Input, verb.partizip2 || '', options);
     const okH = answersMatch(hilfsverbInput, expectedHilfsverb);
     const ok = okPr && okP2 && okH;
     setFeedback({
       isCorrect: ok,
-      message: `${verb.de} – ${verb.praeteritum || '—'} – ${verb.partizip2 || '—'} (${expectedHilfsverb})`,
+      message: `${verb.de} – ${verb.praeteritum || '—'} – ${verb.partizip2 || '—'} (${expectedHilfsverb || 'Hilfsverb не указан'})`,
       // All three fields are listed: the wrong ones as "Вы ввели / Правильно", the right ones as a single ✓ line.
       checks: [
         { label: 'Präteritum', user: praeteritumInput, expected: verb.praeteritum || '', isCorrect: okPr },
         { label: 'Partizip II', user: partizip2Input, expected: verb.partizip2 || '', isCorrect: okP2 },
-        { label: 'Hilfsverb', user: hilfsverbInput, expected: expectedHilfsverb, isCorrect: okH, userLabel: 'Вы выбрали' },
+        { label: 'Hilfsverb', user: hilfsverbInput, expected: expectedHilfsverb || '', isCorrect: okH, userLabel: 'Вы выбрали' },
       ],
     });
     recordResult(ok);

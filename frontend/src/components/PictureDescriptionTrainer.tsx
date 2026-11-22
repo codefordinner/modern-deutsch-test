@@ -1,23 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, RotateCcw, Send, SkipForward } from 'lucide-react';
 import { checkPictureAnswer, formatPictureAnswer, getPictures, type Picture, type PictureCheckResult } from '../api/pictures';
-import { ApiError } from '../api/request';
 import { reportError } from '../utils/toast';
-import { withRetry } from '../utils/withRetry';
 import { useAudioVisualizer } from '../hooks/useAudioVisualizer';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { getSpeechRecognition } from '../utils/dictation';
-
-/**
- * Runs the picture-answer check with a short retry for transient failures.
- * The check goes through Gemini (up to ~60s), so on a flaky mobile connection a
- * single lost request meant the learner's answer was simply gone. Retrying the
- * same request makes those drops recover without bothering the learner.
- */
-const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
-
-const isRetryablePictureError = (error: unknown): boolean =>
-  error instanceof ApiError && (error.status === 0 || RETRYABLE_STATUS.has(error.status));
 
 export function PictureDescriptionTrainer() {
   const speechSupported = Boolean(getSpeechRecognition());
@@ -97,10 +84,7 @@ export function PictureDescriptionTrainer() {
     stopSpeech(); setStartedAt(null); setIsFinished(true); setHasTimedOut(false);
     if (inputMode !== 'voice' || !answer.trim()) return;
     setFormatting(true);
-    void withRetry(() => formatPictureAnswer(picture?.id ?? '', answer).then((response) => response.answer), {
-      delayMs: 900,
-      shouldRetry: isRetryablePictureError,
-    })
+    void formatPictureAnswer(picture?.id ?? '', answer).then((response) => response.answer)
       .then((formatted) => { setAnswer(formatted); answerRef.current = formatted; })
       .catch((error) => { reportError(error, 'Не удалось расставить знаки препинания. Текст можно исправить вручную.'); })
       .finally(() => setFormatting(false));
@@ -109,12 +93,7 @@ export function PictureDescriptionTrainer() {
     if (checking || !picture || !answer.trim()) return;
     setChecking(true);
     try {
-      // Mobile networks drop requests from time to time: retry transient failures
-      // instead of silently eating the learner's answer once in every few checks.
-      const result = await withRetry(() => checkPictureAnswer(picture.id, answer), {
-        delayMs: 1200,
-        shouldRetry: isRetryablePictureError,
-      });
+      const result = await checkPictureAnswer(picture.id, answer);
       setResult(result);
       try { localStorage.removeItem('picture_draft'); } catch { /* storage unavailable */ }
     }

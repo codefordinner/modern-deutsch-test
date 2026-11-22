@@ -50,4 +50,12 @@ export const fetchAIQueue = () => request<AIQueueSnapshot>('/settings/ai/queue/s
 export const retryAIQueueItem = (id: string) => request<{ item: AIQueueItem }>(`/settings/ai/queue/${encodeURIComponent(id)}/retry`, { method: 'POST', auth: true });
 
 export interface WordFillResult { json: string; count: number }
-export const fillWordsViaAI = (words: string, categories: string[], defaultCategory?: string) => request<WordFillResult>('/settings/ai/word-fill', { method: 'POST', body: { words, categories, defaultCategory }, auth: true });
+export interface WordFillJob {
+  id: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  error?: string;
+  result?: WordFillResult;
+  count?: number;
+}
+export const fillWordsViaAI = (words: string, categories: string[], defaultCategory?: string) => request<WordFillJob>('/settings/ai/word-fill', { method: 'POST', body: { words, categories, defaultCategory }, auth: true });
+export const getWordFillJob = (id: string) => request<WordFillJob>(`/settings/ai/word-fill/jobs/${encodeURIComponent(id)}`, { auth: true });

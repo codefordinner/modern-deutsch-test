@@ -12,6 +12,14 @@ describe('German number edge cases', () => {
     expect(numberToGerman(value)).toBe(expected);
   });
 
+  it.each([
+    [101000000, 'einhunderteine Millionen'],
+    [201000000, 'zweihunderteine Millionen'],
+    [101500000, 'einhunderteine Millionen fünfhunderttausend'],
+  ])('uses the feminine million count for %i', (value, expected) => {
+    expect(numberToGerman(value)).toBe(expected);
+  });
+
   it('allows dropped ein only at supported group boundaries', () => {
     expect(germanNumberVariants(101)).toContain('hunderteins');
     expect(germanNumberVariants(1001)).toContain('tausendeins');

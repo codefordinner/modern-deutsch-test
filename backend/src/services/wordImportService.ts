@@ -115,6 +115,7 @@ export async function importWords(options: WordImportOptions): Promise<WordImpor
     return prisma.word.create({
       data: {
         de: row.de,
+        normalizedDe: duplicateKey(row.de),
         ru: row.ru,
         partOfSpeech: resolvePartOfSpeech(row, [primary, ...extra].map((category) => category.name).join(' '), fallbackPos),
         ...row.fields,

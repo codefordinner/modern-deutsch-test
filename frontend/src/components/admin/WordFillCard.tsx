@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle, Sparkles, Upload } from 'lucide-react';
-import { fillWordsViaAI } from '../../api/settings';
+import { fillWordsViaAI, getWordFillJob } from '../../api/settings';
 import { importWords } from '../../api/adminWords';
 import { getErrorMessage } from '../../api/request';
 import type { ImportResult } from '../../api/adminWords';
@@ -41,7 +41,28 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
     setPhase('fill');
     resetResult();
     try {
-      const outcome = await fillWordsViaAI(text, categories.map((c) => c.name), defaultCategory || undefined);
+      const job = await fillWordsViaAI(text, categories.map((c) => c.name), defaultCategory || undefined);
+      let outcomeJob = job;
+      while (outcomeJob.status === 'queued' || outcomeJob.status === 'running') {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 1500));
+        outcomeJob = await getWordFillJob(job.id);
+      }
+      if (outcomeJob.status !== 'completed' || !outcomeJob.result) {
+        const messages: Record<string, string> = {
+          MISSING_API_KEY: 'ИИ пока не настроен: сохраните ключ Gemini и выберите модель',
+          MISSING_MODEL: 'Для заполнения слов не выбрана модель Gemini',
+          EMPTY_WORDS: 'Введите список слов',
+          WORDS_TOO_LONG: 'Список слов слишком длинный',
+          WORDS_TOO_MANY: 'Слишком много слов за раз (максимум 1000)',
+          AI_TIMEOUT: 'ИИ не ответил вовремя. Попробуйте ещё раз.',
+          AI_JOB_INTERRUPTED: 'Задача прервалась после перезапуска сервера. Попробуйте ещё раз.',
+          INVALID_API_KEY: 'Ключ Gemini недействителен',
+          INVALID_AI_RESPONSE: 'ИИ вернул некорректный ответ — попробуйте ещё раз',
+          GEMINI_UNAVAILABLE: 'Gemini временно недоступен',
+        };
+        throw new Error(messages[outcomeJob.error ?? ''] ?? 'Не удалось заполнить слова через ИИ');
+      }
+      const outcome = outcomeJob.result;
       setGenerated(outcome.json);
       setCount(outcome.count);
       showToast(`ИИ заполнил ${outcome.count} слов. Проверьте результат и импортируйте.`, 'success');

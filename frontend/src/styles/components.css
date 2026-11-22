@@ -225,6 +225,15 @@
   font-size: max(1rem, 1em);
 }
 
+.reminder-remove-time {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 48px;
+  min-height: 48px;
+  padding: 0;
+}
+
 .reminder-add-time {
   display: inline-flex;
   align-items: center;

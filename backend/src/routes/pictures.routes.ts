@@ -198,6 +198,7 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
       INVALID_API_KEY: [400, 'Ключ Gemini недействителен'],
       GEMINI_UNAVAILABLE: [502, 'Gemini не смог обработать изображение'],
       AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
+      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
       INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
     };
     const result = error instanceof Error ? messages[error.message] : undefined;
@@ -235,6 +236,7 @@ router.post('/:id/format-answer', pictureFormatLimiter, async (req: Request, res
       EMPTY_ANSWER: [400, 'Введите описание перед обработкой'],
       ANSWER_TOO_LONG: [400, 'Описание не должно быть длиннее 10 000 символов'],
       AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
+      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
       INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
       GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
     };

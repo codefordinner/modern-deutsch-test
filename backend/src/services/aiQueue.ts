@@ -20,6 +20,8 @@ type Task = {
   prompt?: string;
   resolve: (value: unknown) => void;
   reject: (error: unknown) => void;
+  cancelled?: boolean;
+  queueTimeout?: ReturnType<typeof setTimeout>;
 };
 const tasks: Task[] = [];
 const items = new Map<string, AIQueueItem>();
@@ -62,6 +64,22 @@ function trim(): void {
   }
 }
 
+function schedulePictureQueueTimeout(task: Task): void {
+  if (!task.item.operation.startsWith('picture-')) return;
+  task.queueTimeout = setTimeout(() => {
+    if (task.item.status !== 'queued') return;
+    task.cancelled = true;
+    const queuedIndex = tasks.indexOf(task);
+    if (queuedIndex >= 0) tasks.splice(queuedIndex, 1);
+    task.item.status = 'failed';
+    task.item.error = 'AI_QUEUE_TIMEOUT';
+    task.item.finishedAt = new Date().toISOString();
+    task.reject(new Error('AI_QUEUE_TIMEOUT'));
+    notify();
+    void pump();
+  }, 90_000);
+}
+
 async function pump(): Promise<void> {
   while (active + starting < CONCURRENCY && tasks.length > 0) {
     const task = tasks.shift();
@@ -70,8 +88,10 @@ async function pump(): Promise<void> {
     notify();
     let started = false;
     let startedAtMs = 0;
-    void waitForRequestSlot()
+    void waitForRequestSlot(task.item.operation)
       .then(() => {
+        if (task.cancelled) throw new Error('AI_QUEUE_TIMEOUT');
+        if (task.queueTimeout) clearTimeout(task.queueTimeout);
         starting--;
         active++;
         started = true;
@@ -149,6 +169,7 @@ async function pump(): Promise<void> {
         task.reject(failure);
       })
       .finally(() => {
+        if (task.queueTimeout) clearTimeout(task.queueTimeout);
         if (started) active--;
         else starting--;
         trim();
@@ -163,7 +184,9 @@ export function configureAIRequestRateLimit(value: number): void {
   requestsPerMinute = Math.max(1, Math.min(60, Math.round(value)));
 }
 
-async function waitForRequestSlot(): Promise<void> {
+async function waitForRequestSlot(operation: string): Promise<void> {
+  const maxWaitMs = operation.startsWith('picture-') ? 90_000 : 5 * 60_000;
+  const startedWaitingAt = Date.now();
   while (true) {
     const now = Date.now();
     while (requestStarts.length && requestStarts[0] <= now - 60_000) requestStarts.shift();
@@ -171,8 +194,10 @@ async function waitForRequestSlot(): Promise<void> {
       requestStarts.push(now);
       return;
     }
+    const remainingWait = maxWaitMs - (now - startedWaitingAt);
+    if (remainingWait <= 0) throw new Error('AI_QUEUE_TIMEOUT');
     const waitMs = Math.max(50, requestStarts[0] + 60_000 - now);
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, remainingWait)));
   }
 }
 
@@ -195,13 +220,15 @@ export function enqueueAI<T>(
   retryRuns.set(item.id, { operation, profileId, model, prompt: trace?.prompt, run });
   notify();
   return new Promise<T>((resolve, reject) => {
-    tasks.push({
+    const task: Task = {
       item,
       run: run as () => Promise<unknown>,
       prompt: trace?.prompt,
       resolve: resolve as (value: unknown) => void,
       reject,
-    });
+    };
+    tasks.push(task);
+    schedulePictureQueueTimeout(task);
     void pump();
   });
 }
@@ -222,13 +249,15 @@ export function retryAI(id: string): AIQueueItem | null {
   };
   items.set(item.id, item);
   retryRuns.set(item.id, retry);
-  tasks.push({
+  const task: Task = {
     item,
     run: retry.run,
     prompt: retry.prompt,
     resolve: () => undefined,
     reject: () => undefined,
-  });
+  };
+  tasks.push(task);
+  schedulePictureQueueTimeout(task);
   notify();
   void pump();
   return item;

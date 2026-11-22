@@ -2,7 +2,7 @@ import type { AnalyticsStats } from '../types';
 import { ApiError, request } from './request';
 
 export function trackEvent(eventType: string, trainerType?: string, isCorrect?: boolean): void {
-  request('/analytics/event', { method: 'POST', body: { eventType, trainerType, isCorrect } }).catch(() => {});
+  request('/analytics/event', { method: 'POST', body: { eventType, trainerType, isCorrect }, auth: true }).catch(() => {});
 }
 
 export async function getStats(days = 30): Promise<AnalyticsStats> {

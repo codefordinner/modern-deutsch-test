@@ -78,7 +78,8 @@ export function numberToGerman(n: number): string {
     if (millions === 1) {
       result += 'eine Million';
     } else {
-      result += `${threeDigitToGerman(millions, false)} Millionen`;
+      const millionWord = threeDigitToGerman(millions, true);
+      result += `${millions % 100 === 1 ? `${millionWord}e` : millionWord} Millionen`;
     }
     if (remainderAfterMillions > 0) {
       result += ' ';

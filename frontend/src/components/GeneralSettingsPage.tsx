@@ -203,7 +203,7 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                   <fieldset className="reminder-times">
                     <legend className="setting-field-label">Время</legend>
                     {reminders.times.map((time, index) => (
-                      <div className="reminder-time-row" key={`${time}-${index}`}>
+                      <div className="reminder-time-row" key={index}>
                         <label className="sr-only" htmlFor={`reminder-time-${index}`}>Время напоминания {index + 1}</label>
                         <input
                           id={`reminder-time-${index}`}
@@ -218,7 +218,7 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                         />
                         <button
                           type="button"
-                          className="btn-icon"
+                          className="btn-secondary reminder-remove-time"
                           aria-label={`Удалить время ${time}`}
                           disabled={reminders.times.length <= 1 || remindersLoading}
                           onClick={() => updateReminder({ times: reminders.times.filter((_, current) => current !== index) })}

@@ -2,6 +2,7 @@ import { inferPartOfSpeech, isPartOfSpeech } from './partOfSpeech';
 import type { PartOfSpeech } from './partOfSpeech';
 import { normalizeCategoryName } from './wordCategories';
 import { WORD_TEXT_FIELDS } from '@sprachfunke/shared';
+import { REQUIRED_CASES } from '@sprachfunke/shared';
 
 /**
  * Разбор данных для массового импорта слов.
@@ -191,6 +192,14 @@ export function normalizeRows(raw: unknown[]): { rows: ParsedRow[]; errors: RowE
         return;
       }
       fields.hilfsverb = normalized;
+    }
+    if (fields.requiredCase) {
+      const normalized = fields.requiredCase.toLowerCase();
+      if (!REQUIRED_CASES.includes(normalized as (typeof REQUIRED_CASES)[number])) {
+        errors.push({ row: index, de, message: `requiredCase должен быть одним из: ${REQUIRED_CASES.join(', ')}` });
+        return;
+      }
+      fields.requiredCase = normalized;
     }
 
     rows.push({

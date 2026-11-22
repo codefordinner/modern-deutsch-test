@@ -74,7 +74,7 @@ export function buildKnownPraesensCards(verbs: Word[]): PraesensCard[] {
 
 /** Whether `verb` has both Stammformen (Präteritum + Partizip II) filled in — required for the "3 Formen" quiz. */
 export function hasStammformen(verb: Word): boolean {
-  return Boolean(verb.praeteritum && verb.partizip2);
+  return Boolean(verb.praeteritum && verb.partizip2 && verb.hilfsverb);
 }
 
 /** Whether `verb` has a known Präteritum — required for the "Präteritum → Infinitiv" reverse card. */

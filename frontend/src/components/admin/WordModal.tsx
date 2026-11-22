@@ -24,7 +24,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const [feminine, setFeminine] = useState(() => word?.feminine || '');
   const [praeteritum, setPraeteritum] = useState(() => word?.praeteritum || '');
   const [partizip2, setPartizip2] = useState(() => word?.partizip2 || '');
-  const [hilfsverb, setHilfsverb] = useState<'haben' | 'sein'>(() => word?.hilfsverb === 'sein' ? 'sein' : 'haben');
+  const [hilfsverb, setHilfsverb] = useState<'haben' | 'sein' | ''>(() => word?.hilfsverb ?? '');
   const [requiredCase, setRequiredCase] = useState<NonNullable<Word['requiredCase']> | ''>(() => word?.requiredCase || '');
   const [praesensIch, setPraesensIch] = useState(() => word?.praesensIch || '');
   const [praesensDu, setPraesensDu] = useState(() => word?.praesensDu || '');
@@ -68,6 +68,9 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
     } catch {
       // Non-blocking
     }
+    const isVerb = partOfSpeech === 'verb' || (
+      !partOfSpeech && Boolean(hilfsverb || praeteritum || partizip2 || praesensIch || praesensDu || praesensErSieEs || praesensWir || praesensIhr || praesensSie)
+    );
     onSave({
       de,
       ru,
@@ -77,7 +80,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       feminine: feminine || null,
       praeteritum: praeteritum || null,
       partizip2: partizip2 || null,
-      hilfsverb: hilfsverb || null,
+      ...(isVerb ? { hilfsverb: hilfsverb || null } : {}),
       requiredCase: requiredCase || null,
       praesensIch: praesensIch || null,
       praesensDu: praesensDu || null,
@@ -179,7 +182,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
               </div>
               <div>
                 <label className="field-label field-label--sm" htmlFor="word-hilfsverb">Вспомогательный</label>
-                <select id="word-hilfsverb" className="text-input w-full" value={hilfsverb} onChange={(e) => setHilfsverb(e.target.value === 'sein' ? 'sein' : 'haben')}>
+                <select id="word-hilfsverb" className="text-input w-full" value={hilfsverb} onChange={(e) => setHilfsverb(e.target.value as 'haben' | 'sein' | '')}>
+                  <option value="">Не указан</option>
                   <option value="haben">haben</option>
                   <option value="sein">sein</option>
                 </select>
