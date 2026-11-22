@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Tag,
@@ -75,6 +75,7 @@ export const AdminPanel: React.FC = () => {
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [category, setCategory] = useState(initialRoute.category);
   const [editingWord, setEditingWord] = useState<Word | null>(null);
   const [isWordOpen, setIsWordOpen] = useState(false);
@@ -103,14 +104,14 @@ export const AdminPanel: React.FC = () => {
     if (wordsError) reportError(wordsError, "Не удалось загрузить слова");
   }, [wordsError]);
 
-  const words = allWords.filter((w) => {
+  const words = useMemo(() => allWords.filter((w) => {
     // A word with several categories shows up under each of them.
     const matchesCategory = category === "all" || wordInCategory(w, category);
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const matchesSearch =
       !q || w.de.toLowerCase().includes(q) || w.ru.toLowerCase().includes(q);
     return matchesCategory && matchesSearch;
-  });
+  }), [allWords, category, deferredSearch]);
 
   const refreshDictionary = () => invalidateQueries(WORDS_KEY);
   const refreshCategories = () => invalidateQueries(CATEGORIES_KEY);

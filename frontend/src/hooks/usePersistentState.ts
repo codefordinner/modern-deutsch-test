@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { markSyncSettingsChanged } from '../utils/srsSync';
 import { getAccountSettingValue, hasAccountTrainerSettings, readDeviceSetting, refreshDeviceSetting, updateAccountSetting, writeDeviceSetting } from '../utils/trainerSettingsStore';
@@ -29,10 +29,14 @@ export function usePersistentState<T>(
   sanitize: (raw: unknown) => T
 ): [T, Dispatch<SetStateAction<T>>] {
   const isAccountSetting = ACCOUNT_SETTING_KEYS.has(key);
+  const sanitizeRef = useRef(sanitize);
+  useEffect(() => {
+    sanitizeRef.current = sanitize;
+  }, [sanitize]);
   const readCurrent = useCallback((): T => {
-    if (isAccountSetting) return hasAccountTrainerSettings() ? sanitize(getAccountSettingValue(key)) : defaultValue;
-    return readDeviceSetting(key, defaultValue, sanitize);
-  }, [defaultValue, isAccountSetting, key, sanitize]);
+    if (isAccountSetting) return hasAccountTrainerSettings() ? sanitizeRef.current(getAccountSettingValue(key)) : defaultValue;
+    return readDeviceSetting(key, defaultValue, sanitizeRef.current);
+  }, [defaultValue, isAccountSetting, key]);
   const getSnapshot = useCallback((): T => {
     if (!values.has(key)) values.set(key, readCurrent());
     return values.get(key) as T;
@@ -47,7 +51,7 @@ export function usePersistentState<T>(
       try {
         const next = isAccountSetting
           ? readCurrent()
-          : refreshDeviceSetting(key, defaultValue, sanitize);
+          : refreshDeviceSetting(key, defaultValue, sanitizeRef.current);
         if (JSON.stringify(values.get(key)) === JSON.stringify(next)) return;
         values.set(key, next);
         notify(key);
@@ -61,7 +65,7 @@ export function usePersistentState<T>(
       if (keyListeners.size === 0) listeners.delete(key);
       window.removeEventListener('app-storage-updated', onSynced);
     };
-  }, [defaultValue, isAccountSetting, key, readCurrent, sanitize]);
+  }, [defaultValue, isAccountSetting, key, readCurrent]);
   const value = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   const setPersistentValue: Dispatch<SetStateAction<T>> = useCallback((action) => {

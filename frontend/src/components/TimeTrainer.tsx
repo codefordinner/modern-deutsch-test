@@ -9,14 +9,16 @@ import { getGermanTime, generateRandomTime } from '../utils/time-generator';
 
 type DisplayMode = 'analog' | 'digital' | 'both';
 type StepMode = 'any' | '5min';
+const sanitizeDisplayMode = oneOf<DisplayMode>(['analog', 'digital', 'both'], 'analog');
+const sanitizeStepMode = oneOf<StepMode>(['any', '5min'], 'any');
 
 export const TimeTrainer: React.FC = () => {
   const [displayMode, setDisplayMode] = usePersistentState<DisplayMode>(
     'time_display_mode',
     'analog',
-    oneOf<DisplayMode>(['analog', 'digital', 'both'], 'analog')
+    sanitizeDisplayMode
   );
-  const [stepMode, setStepMode] = usePersistentState<StepMode>('time_step_mode', 'any', oneOf<StepMode>(['any', '5min'], 'any'));
+  const [stepMode, setStepMode] = usePersistentState<StepMode>('time_step_mode', 'any', sanitizeStepMode);
   const [time, setTime] = useState({ hours: 14, minutes: 28 });
   const [isRevealed, setIsRevealed] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);

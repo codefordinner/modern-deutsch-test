@@ -63,6 +63,7 @@ export async function syncLearnerProgress(
   store: ProgressStore,
   userId: string,
   incomingRaw: unknown,
+  since = 0,
 ): Promise<{ data: SyncData }> {
   const incoming = sanitizeSyncData(incomingRaw);
 
@@ -77,7 +78,7 @@ export async function syncLearnerProgress(
         await store.learnerProgress.create({
           data: { userId, data, revision: 0, ...counters },
         });
-        return { data: merged };
+        return { data: deltaSince(merged, since) };
       }
 
       const updated = await store.learnerProgress.updateMany({
@@ -85,7 +86,7 @@ export async function syncLearnerProgress(
         data: { data, revision: { increment: 1 }, ...counters },
       });
       if (updated.count === 1) {
-        return { data: merged };
+        return { data: deltaSince(merged, since) };
       }
     } catch (error) {
       if ((error as { code?: string }).code !== 'P2002') throw error;
@@ -95,6 +96,24 @@ export async function syncLearnerProgress(
   }
 
   throw new Error('Синхронизация занята. Повторите попытку.');
+}
+
+function deltaSince(data: SyncData, since: number): SyncData {
+  if (!since) return data;
+  const delta = emptySyncData();
+  for (const trainer of Object.keys(data.srs) as Array<keyof SyncData['srs']>) {
+    delta.resetAt[trainer] = data.resetAt[trainer] > since ? data.resetAt[trainer] : 0;
+    for (const [key, record] of Object.entries(data.srs[trainer])) {
+      if (Date.parse(record.lastReviewed) > since) delta.srs[trainer][key] = record;
+    }
+  }
+  for (const trainer of Object.keys(data.scores) as Array<keyof SyncData['scores']>) {
+    if (data.scores[trainer].updatedAt > since) delta.scores[trainer] = data.scores[trainer];
+  }
+  if (data.settings.updatedAt > since || data.settings.trainerPrefsUpdatedAt > since) delta.settings = data.settings;
+  delta.daily = data.daily;
+  delta.onboardingSeen = data.onboardingSeen;
+  return delta;
 }
 
 /**

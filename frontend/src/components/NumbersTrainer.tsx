@@ -15,6 +15,7 @@ interface NumbersTrainerProps {
 }
 
 type DirectionMode = 'de_to_num' | 'num_to_de' | 'mixed';
+const sanitizeDirection = oneOf<DirectionMode>(['de_to_num', 'num_to_de', 'mixed'], 'num_to_de');
 
 const DEFAULT_RANGE: NumberRangeSettings = { min: 0, max: 100 };
 
@@ -34,7 +35,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   const [directionMode, setDirectionMode] = usePersistentState<DirectionMode>(
     'numbers_direction',
     'num_to_de',
-    oneOf<DirectionMode>(['de_to_num', 'num_to_de', 'mixed'], 'num_to_de')
+    sanitizeDirection
   );
   const [activeDirection, setActiveDirection] = useState<'de_to_num' | 'num_to_de'>('num_to_de');
   const [settings, setSettings] = usePersistentState<NumberRangeSettings>('numbers_range', DEFAULT_RANGE, sanitizeRange);

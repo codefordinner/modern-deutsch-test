@@ -14,6 +14,8 @@ import { getAccountSettingValue, hasAccountTrainerSettings, updateAccountSetting
 
 export type { PraesensSubMode, VerbQuizMode } from '../utils/verbCards';
 
+const sanitizeMode = oneOf<VerbQuizMode>(['praesens', 'stammformen', 'multiple_choice', 'required_case'], 'stammformen');
+
 const SUBMODE_STORAGE_KEY = 'verbs_praesens_submode';
 
 /**
@@ -32,7 +34,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const [mode, setMode] = usePersistentState<VerbQuizMode>(
     'verbs_mode',
     'stammformen',
-    oneOf<VerbQuizMode>(['praesens', 'stammformen', 'multiple_choice', 'required_case'], 'stammformen')
+    sanitizeMode
   );
   const { verbs, error, hasData, isLoading: isFetchingVerbs, refetch } = useVerbs();
   const loadError = !hasData && error !== undefined ? getErrorMessage(error, 'Не удалось загрузить глаголы') : null;

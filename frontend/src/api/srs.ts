@@ -5,10 +5,10 @@ export interface LearnerSrsSyncResponse {
   data: SrsSyncData;
 }
 
-export const syncLearnerSrs = (data: SrsSyncData, keepalive = false) =>
+export const syncLearnerSrs = (data: SrsSyncData, since = 0, keepalive = false) =>
   request<LearnerSrsSyncResponse>('/learner-auth/progress/srs', {
     method: 'POST',
-    body: { data },
+    body: { data, since },
     auth: true,
     keepalive,
   });

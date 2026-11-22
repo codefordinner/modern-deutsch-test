@@ -210,7 +210,7 @@ router.post('/progress/srs', limiter(60_000, 60, 'Слишком много за
         create: (args) => prisma.learnerProgress.create(args),
         updateMany: (args) => prisma.learnerProgress.updateMany(args),
       },
-    }, user.id, req.body?.data);
+      }, user.id, req.body?.data, typeof req.body?.since === 'number' ? req.body.since : 0);
     return res.json(result);
   } catch (error) {
     if (error instanceof Error && error.message === 'Синхронизация занята. Повторите попытку.') {

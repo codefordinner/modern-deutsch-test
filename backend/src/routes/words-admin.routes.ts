@@ -316,16 +316,29 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
     }
     allCategoryIds.delete(keeper.categoryId);
 
-    await prisma.$transaction([
-      prisma.word.update({
+    // SRS keys contain the word id. Move progress before deleting duplicate
+    // words so the learner does not lose cards when a duplicate is merged.
+    const progressRows = await prisma.learnerProgress.findMany({ select: { userId: true, data: true } });
+    await prisma.$transaction(async (tx) => {
+      await tx.word.update({
         where: { id: keepId },
         data: {
           ...(patch as Prisma.WordUpdateInput),
           extraCategories: { set: [...allCategoryIds].map((id) => ({ id })) },
         },
-      }),
-      prisma.word.deleteMany({ where: { id: { in: removeIds } } }),
-    ]);
+      });
+      for (const row of progressRows) {
+        let data = row.data;
+        for (const oldId of removeIds) {
+          // Only replace the id prefix, preserving the card direction/form suffix.
+          data = data.replaceAll(`"${oldId}:`, `"${keepId}:`);
+        }
+        if (data !== row.data) {
+          await tx.learnerProgress.update({ where: { userId: row.userId }, data: { data } });
+        }
+      }
+      await tx.word.deleteMany({ where: { id: { in: removeIds } } });
+    });
 
     res.json({ success: true, removed: removeIds.length, filledFields: Object.keys(patch) });
   } catch (error) {

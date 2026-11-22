@@ -43,12 +43,13 @@ const DEFAULT_SETTINGS: WordsSettings = {
   enablePlural: false,
   enableFeminine: false,
 };
+const sanitizeDirection = oneOf<DirectionMode>(['ru_to_de', 'de_to_ru', 'mixed'], DEFAULT_SETTINGS.directionMode);
 
 function sanitizeSettings(raw: unknown): WordsSettings {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const cats = Array.isArray(r.selectedCats) ? r.selectedCats.filter((c): c is string => typeof c === 'string') : null;
   return {
-    directionMode: oneOf<DirectionMode>(['ru_to_de', 'de_to_ru', 'mixed'], DEFAULT_SETTINGS.directionMode)(r.directionMode),
+    directionMode: sanitizeDirection(r.directionMode),
     selectedCats: cats ?? DEFAULT_SETTINGS.selectedCats,
     requireArticle: asBool(r.requireArticle, DEFAULT_SETTINGS.requireArticle),
     enableBase: asBool(r.enableBase, DEFAULT_SETTINGS.enableBase),
@@ -139,9 +140,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
   // `nextWord` changes exactly when the dictionary, the filters or the SRS
   // switch change, so this re-deals a card whenever any of them does.
   useEffect(() => {
-    if (words.length === 0) return;
-    const task = window.setTimeout(nextWord, 0);
-    return () => window.clearTimeout(task);
+    if (words.length > 0) queueMicrotask(nextWord);
   }, [words.length, nextWord]);
 
   // ---- hint: article first (when the answer has one), then one more letter per press ----

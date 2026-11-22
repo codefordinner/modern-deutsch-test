@@ -27,6 +27,16 @@ function writeJSON(key: string, value: unknown): void {
   }
 }
 
+const persistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function schedulePersist(key: string, value: unknown): void {
+  const previous = persistTimers.get(key);
+  if (previous !== undefined) clearTimeout(previous);
+  persistTimers.set(key, setTimeout(() => {
+    persistTimers.delete(key);
+    writeJSON(key, value);
+  }, 150));
+}
+
 /**
  * Shared SRS (Leitner) state for a trainer: the "use SRS" flag and the
  * per-card progress map, both persisted in localStorage under
@@ -101,7 +111,7 @@ export function useSRSProgress(storagePrefix: string) {
       const next = updateSRS(srsMapRef.current, key, isCorrect, new Date(), threshold);
       srsMapRef.current = next;
       setSrsMap(next);
-      writeJSON(stateKey, next);
+      schedulePersist(stateKey, next);
       scheduleSync();
     },
     [useSRS, stateKey, uiSettings.useAdminSrsPromotionThreshold]

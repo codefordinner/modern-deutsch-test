@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Search, Volume2 } from 'lucide-react';
 import { Modal } from '../Modal';
 import type { Word } from '../../types';
@@ -11,16 +11,17 @@ interface VerbsTableModalProps {
 
 export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose }) => {
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
 
-  const filtered = verbs.filter((v) => {
+  const filtered = useMemo(() => verbs.filter((v) => {
     return (
-      !search ||
-      v.de.toLowerCase().includes(search.toLowerCase()) ||
-      v.ru.toLowerCase().includes(search.toLowerCase()) ||
-      v.praeteritum?.toLowerCase().includes(search.toLowerCase()) ||
-      v.partizip2?.toLowerCase().includes(search.toLowerCase())
+      !deferredSearch ||
+      v.de.toLowerCase().includes(deferredSearch.toLowerCase()) ||
+      v.ru.toLowerCase().includes(deferredSearch.toLowerCase()) ||
+      v.praeteritum?.toLowerCase().includes(deferredSearch.toLowerCase()) ||
+      v.partizip2?.toLowerCase().includes(deferredSearch.toLowerCase())
     );
-  });
+  }), [verbs, deferredSearch]);
 
   return (
     <Modal title={`Таблица 3-х форм глаголов (${verbs.length})`} size="xl" onClose={onClose}>

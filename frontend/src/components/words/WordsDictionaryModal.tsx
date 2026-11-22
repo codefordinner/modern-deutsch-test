@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Search, Volume2 } from 'lucide-react';
 import { Modal } from '../Modal';
 import { ArticleText } from '../ArticleText';
@@ -15,16 +15,17 @@ interface WordsDictionaryModalProps {
 export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ words, categories, onClose }) => {
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState('all');
+  const deferredSearch = useDeferredValue(search);
 
-  const filtered = words.filter((w) => {
+  const filtered = useMemo(() => words.filter((w) => {
     const matchCat = filterCat === 'all' || wordInCategory(w, filterCat);
     const matchSearch =
-      !search ||
-      w.de.toLowerCase().includes(search.toLowerCase()) ||
-      w.ru.toLowerCase().includes(search.toLowerCase()) ||
-      (w.hint || '').toLowerCase().includes(search.toLowerCase());
+      !deferredSearch ||
+      w.de.toLowerCase().includes(deferredSearch.toLowerCase()) ||
+      w.ru.toLowerCase().includes(deferredSearch.toLowerCase()) ||
+      (w.hint || '').toLowerCase().includes(deferredSearch.toLowerCase());
     return matchCat && matchSearch;
-  });
+  }), [words, filterCat, deferredSearch]);
 
   return (
     <Modal title={`Словарь (${words.length} слов)`} size="lg" onClose={onClose}>

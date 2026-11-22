@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { localDayKey } from './srs';
 import {
   hasAccountTrainerSettings,
@@ -105,19 +105,20 @@ function persistDaily(): void {
 
 /** Answers given today (the counter starts over at local midnight). */
 export function getDailyCount(): number {
-  if (daily.day !== localDayKey(new Date())) daily = { day: localDayKey(new Date()), count: 0 };
-  return daily.count;
+  const today = localDayKey(new Date());
+  return daily.day === today ? daily.count : 0;
 }
 
 /** Today's counter together with its day, for the cross-device sync. */
 export function getDailyProgress(): { day: string; count: number } {
-  const count = getDailyCount(); // rolls the day over first
-  return { day: daily.day, count };
+  const today = localDayKey(new Date());
+  return daily.day === today ? { day: today, count: daily.count } : { day: today, count: 0 };
 }
 
 export function incrementDailyCount(): void {
+  const today = localDayKey(new Date());
   const count = getDailyCount() + 1;
-  daily = { day: daily.day, count };
+  daily = { day: today, count };
   persistDaily();
   notify();
 }
@@ -141,5 +142,15 @@ export function applySyncedDailyProgress(day: string, count: number, replace = f
 }
 
 export function useDailyCount(): number {
-  return useSyncExternalStore(subscribe, getDailyCount, getDailyCount);
+  const count = useSyncExternalStore(subscribe, getDailyCount, getDailyCount);
+  // External stores do not receive an event at local midnight by themselves.
+  // Schedule one notification at the next boundary without mutating getSnapshot.
+  useEffect(() => {
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(24, 0, 0, 10);
+    const timer = window.setTimeout(notify, Math.max(1, next.getTime() - now.getTime()));
+    return () => window.clearTimeout(timer);
+  }, [count]);
+  return count;
 }

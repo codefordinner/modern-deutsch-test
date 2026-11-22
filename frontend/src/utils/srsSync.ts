@@ -28,9 +28,8 @@ export const RESET_AT_KEY = 'app_srs_reset_at';
 
 const SCORES_KEY = 'app_scores';
 const LEARNER_PROFILE_ID_KEY = 'app_learner_profile_id';
+const SYNC_CURSOR_KEY = 'app_srs_sync_cursor';
 const PUSH_DELAY_MS = 2500;
-/** How many extra round trips a single syncNow may make on its own to catch up (protects against loops). */
-const MAX_SELF_ROUNDS = 3;
 
 const stateKeyOf = (trainer: SrsTrainer) => `${trainer}_srs_state`;
 
@@ -62,6 +61,31 @@ function readLocal(): SrsSyncData {
     settings: accountSettings ?? defaultSettings,
     onboardingSeen: learnerOnboardingSeen,
   }), emptySyncData());
+}
+
+function readSyncCursor(): number {
+  const value = readJSON(SYNC_CURSOR_KEY);
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+/** Keep uploads small: the server already owns everything before this cursor. */
+function changedSince(data: SrsSyncData, since: number): SrsSyncData {
+  if (!since) return data;
+  const result = emptySyncData();
+  for (const trainer of SRS_TRAINERS) {
+    result.resetAt[trainer] = data.resetAt[trainer] > since ? data.resetAt[trainer] : 0;
+    for (const [key, record] of Object.entries(data.srs[trainer])) {
+      if (Date.parse(record.lastReviewed) > since) result.srs[trainer][key] = record;
+    }
+  }
+  result.scores = Object.fromEntries(Object.entries(data.scores).map(([key, score]) => [
+    key, score.updatedAt > since ? score : emptySyncData().scores[key as keyof typeof data.scores],
+  ])) as SrsSyncData['scores'];
+  result.settings = data.settings.updatedAt > since || data.settings.trainerPrefsUpdatedAt > since
+    ? data.settings : emptySyncData().settings;
+  result.daily = data.daily;
+  result.onboardingSeen = data.onboardingSeen;
+  return result;
 }
 
 /** Writes the merged data into localStorage; returns whether any progress or score actually changed. */
@@ -110,8 +134,6 @@ function writeLocal(data: SrsSyncData, previous: SrsSyncData, force = false): bo
   }
   return changed;
 }
-
-const sameData = (a: SrsSyncData, b: SrsSyncData) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Remembers a reset of a trainer so that it is not undone by the next sync. */
 export function markSrsReset(trainer: SrsTrainer): void {
@@ -212,7 +234,6 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
     return;
   }
   running = true;
-  let selfRounds = 0;
   try {
     do {
       rerun = false;
@@ -229,9 +250,10 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
         || forceReplaceForUserId === accountUserId
       ));
       // Never upload a previous account's browser cache into a different account.
-      const sent = replaceLocal ? emptySyncData() : readLocal();
+      const since = replaceLocal ? 0 : readSyncCursor();
+      const sent = replaceLocal ? emptySyncData() : changedSince(readLocal(), since);
       try {
-        const response = await syncLearnerSrs(sent, options.keepalive);
+        const response = await syncLearnerSrs(sent, since, options.keepalive);
         const fromServer = sanitizeSyncData(response.data);
         setStoredLearnerId(accountUserId);
 
@@ -242,9 +264,10 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
         const localChanged = writeLocal(merged, replaceLocal ? emptySyncData() : current, replaceLocal);
         if (localChanged || replaceLocal) window.dispatchEvent(new Event(SRS_SYNCED_EVENT));
         if (replaceLocal && forceReplaceForUserId === accountUserId) forceReplaceForUserId = null;
-        // The server does not know something we have (new answers meanwhile) → one more round,
-        // but never more than MAX_SELF_ROUNDS on our own, so a disagreement can't become an endless loop.
-        if (!sameData(merged, fromServer) && ++selfRounds <= MAX_SELF_ROUNDS) rerun = true;
+        try { localStorage.setItem(SYNC_CURSOR_KEY, String(Date.now())); } catch { /* non-blocking */ }
+        // A delta response is intentionally smaller than the merged local map;
+        // never compare them as full snapshots (that would recreate the old
+        // 2.5s + 3-round traffic pattern).
         if (learnerUserId !== accountUserId) rerun = true;
         setStatus({ state: 'ok', lastSyncedAt: Date.now() });
       } catch (error) {
@@ -268,6 +291,7 @@ function clearLocalSyncedData(): void {
     localStorage.removeItem(SCORES_KEY);
     localStorage.removeItem(RESET_AT_KEY);
     localStorage.removeItem('app_daily_progress');
+    localStorage.removeItem(SYNC_CURSOR_KEY);
   } catch {
     // The account snapshot remains available on the server.
   }

@@ -74,8 +74,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
 
   // `nextWord` changes exactly when the pool or the SRS switches change, so a fresh card is dealt then.
   useEffect(() => {
-    const task = window.setTimeout(nextWord, 0);
-    return () => window.clearTimeout(task);
+    queueMicrotask(nextWord);
   }, [nextWord]);
 
   const parts = current ? splitArticle(current.de) : null;
