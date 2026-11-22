@@ -5,6 +5,7 @@ import { backfillNormalizedKeys } from './services/backfillNormalizedKeys';
 import { resumeAudioRegeneration } from './services/audio';
 import { recoverAIBulkJobs } from './services/aiBulkJobs';
 import { startTelegramAuthCleanup } from './services/telegramAuthCleanup';
+import { backfillProgressCounters } from './services/learnerProgress';
 
 const PORT = process.env.PORT || 3001;
 
@@ -25,6 +26,7 @@ app.listen(PORT, () => {
       backfillNormalizedKeys().catch((error) => console.error('[normalizedKeys] backfill failed:', error));
       resumeAudioRegeneration().catch((error) => console.error('[audio] regeneration resume failed:', error));
       recoverAIBulkJobs().catch((error) => console.error('[ai] bulk job recovery failed:', error));
+      backfillProgressCounters().catch((error) => console.error('[progress] counter backfill failed:', error));
       startTelegramAuthCleanup();
     });
 });

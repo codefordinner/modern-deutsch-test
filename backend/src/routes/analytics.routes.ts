@@ -109,6 +109,8 @@ router.post('/event', analyticsLimiter, async (req: Request, res: Response) => {
         userAgent: req.headers['user-agent'] || null,
       },
     });
+    // A newly recorded event should be visible on the next manual refresh.
+    statsCache.clear();
     res.json({ status: 'ok' });
   } catch (error) {
     res.status(500).json({ error: 'Не удалось записать событие' });
@@ -121,6 +123,10 @@ const ALLOWED_RANGES = [7, 30, 90, 365];
 const DEFAULT_RANGE = 30;
 const MAX_EVENTS = 200_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+type StatsPayload = Record<string, unknown>;
+const statsCache = new Map<number, { expiresAt: number; value: StatsPayload }>();
+const STATS_CACHE_MS = 2 * 60 * 1000;
 
 const parseDays = (value: unknown): number => {
   const n = Number(Array.isArray(value) ? value[0] : value);
@@ -149,6 +155,8 @@ const toNamed = (map: Map<string, number>) =>
 router.get('/stats', requireAdmin, async (req: Request, res: Response) => {
   try {
     const days = parseDays(req.query.days);
+    const cached = statsCache.get(days);
+    if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
     const weeksCount = Math.min(53, Math.max(8, Math.ceil(days / 7)));
     const windowDays = Math.max(days, weeksCount * 7 + 6);
 
@@ -265,7 +273,7 @@ router.get('/stats', requireAdmin, async (req: Request, res: Response) => {
     const returningLearners = [...learnerDays.values()].filter((set) => [...set].filter((day) => selectedDays.has(day)).length >= 2).length;
     const today = daily.get(todayKey);
 
-    res.json({
+    const payload = {
       days,
       timeZone: zoner.timeZone,
       generatedAt: new Date().toISOString(),
@@ -301,7 +309,9 @@ router.get('/stats', requireAdmin, async (req: Request, res: Response) => {
       tabs: toNamed(tabs),
       devices: toNamed(devices),
       browsers: toNamed(browsers),
-    });
+    } satisfies StatsPayload;
+    statsCache.set(days, { expiresAt: Date.now() + STATS_CACHE_MS, value: payload });
+    res.json(payload);
   } catch (error) {
     console.error('[analytics] stats failed:', error);
     res.status(500).json({ error: 'Не удалось загрузить статистику' });

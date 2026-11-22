@@ -30,6 +30,8 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   sentenceSilence: 0,
 };
 
+let settingsCache: { settings: AudioSettings; isDefault: boolean } | null = null;
+
 const numberInRange = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
@@ -53,18 +55,19 @@ export function isAudioVoice(value: unknown): value is AudioVoice {
 }
 
 export async function readAudioSettings(): Promise<{ settings: AudioSettings; isDefault: boolean }> {
+  if (settingsCache) return settingsCache;
   const row = await prisma.setting.findUnique({ where: { key: AUDIO_SETTINGS_KEY } });
   const legacyRow = row ? null : await prisma.setting.findUnique({ where: { key: 'audioVoice' } });
   if (row || legacyRow) {
     const stored = row ?? legacyRow!;
     try {
       const parsed = sanitizeAudioSettings(JSON.parse(stored.value));
-      if (parsed) return { settings: parsed, isDefault: false };
+      if (parsed) return (settingsCache = { settings: parsed, isDefault: false });
       // Migrate the previous format, which stored only the model name as a string.
-      if (isAudioVoice(stored.value)) return { settings: { ...DEFAULT_AUDIO_SETTINGS, voice: stored.value }, isDefault: false };
+      if (isAudioVoice(stored.value)) return (settingsCache = { settings: { ...DEFAULT_AUDIO_SETTINGS, voice: stored.value }, isDefault: false });
     } catch { /* use defaults */ }
   }
-  return { settings: DEFAULT_AUDIO_SETTINGS, isDefault: true };
+  return (settingsCache = { settings: DEFAULT_AUDIO_SETTINGS, isDefault: true });
 }
 
 export async function writeAudioSettings(settings: AudioSettings): Promise<void> {
@@ -73,10 +76,12 @@ export async function writeAudioSettings(settings: AudioSettings): Promise<void>
     create: { key: AUDIO_SETTINGS_KEY, value: JSON.stringify(settings) },
     update: { value: JSON.stringify(settings) },
   });
+  settingsCache = { settings, isDefault: false };
 }
 
 export async function resetAudioSettings(): Promise<void> {
   await prisma.setting.deleteMany({ where: { key: AUDIO_SETTINGS_KEY, } });
+  settingsCache = null;
 }
 
 export const readAudioVoice = async () => {

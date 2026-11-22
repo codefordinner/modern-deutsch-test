@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import rateLimit from 'express-rate-limit';
-import { audioCacheStats, clearAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudio, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
+import { audioCacheStats, clearAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudioWithKey, resolveAudioCacheKey, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
 import { sanitizeAudioSettings } from '../services/audioSettings';
 
 const router = Router();
@@ -58,10 +58,15 @@ router.get('/', requireLearner, audioLimiter, async (req: Request, res: Response
     return res.status(400).json({ error: 'Текст для озвучки должен быть не длиннее 200 символов' });
   }
   try {
-    const audio = await getOrCreateAudio(text, kind);
-    // The audio is cached server-side. Do not let browsers keep an immutable
-    // copy after an administrator clears or regenerates the server cache.
-    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }).send(audio);
+    const cacheKey = await resolveAudioCacheKey(text, kind);
+    if (req.query.k !== cacheKey) {
+      const params = new URLSearchParams({ text, kind, k: cacheKey });
+      return res.redirect(302, `${req.baseUrl}${req.path}?${params.toString()}`);
+    }
+    const result = await getOrCreateAudioWithKey(text, kind);
+    // The content-addressed key changes when text, voice or synthesis settings change.
+    // It is therefore safe to keep successful responses in browser/proxy caches.
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=31536000, immutable', ETag: `"${result.cacheKey}"` }).send(result.audio);
   } catch (error) {
     console.error('[audio] generation failed:', error);
     res.status(502).json({ error: 'Не удалось сгенерировать озвучку' });

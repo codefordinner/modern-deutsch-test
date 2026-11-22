@@ -1,13 +1,35 @@
 import { prisma } from '../db';
+import path from 'node:path';
+import fs from 'node:fs/promises';
 
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const ANALYTICS_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
+const AI_LOG_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 export async function cleanupExpiredTelegramAuth(): Promise<void> {
   const now = new Date();
+  const analyticsBefore = new Date(now.getTime() - ANALYTICS_RETENTION_MS);
+  const aiLogsBefore = new Date(now.getTime() - AI_LOG_RETENTION_MS);
   await Promise.all([
     prisma.userSession.deleteMany({ where: { OR: [{ expiresAt: { lte: now } }, { revokedAt: { not: null } }] } }),
     prisma.telegramChallenge.deleteMany({ where: { expiresAt: { lte: now } } }),
+    prisma.analyticsEvent.deleteMany({ where: { timestamp: { lt: analyticsBefore } } }),
+    prisma.aiErrorLog.deleteMany({ where: { createdAt: { lt: aiLogsBefore } } }),
   ]);
+}
+
+/** Optional local SQLite maintenance. Set SQLITE_BACKUP_DIR to enable daily VACUUM INTO backups. */
+async function backupSqlite(): Promise<void> {
+  const dbUrl = process.env.DATABASE_URL ?? '';
+  const backupDir = process.env.SQLITE_BACKUP_DIR;
+  if (!dbUrl.startsWith('file:') || !backupDir) return;
+  const targetDir = path.resolve(backupDir);
+  await fs.mkdir(targetDir, { recursive: true });
+  const target = path.join(targetDir, `backup-${new Date().toISOString().slice(0, 10)}.db`);
+  await fs.rm(target, { force: true });
+  await prisma.$executeRawUnsafe('VACUUM INTO ?', target);
+  console.log(`[db] SQLite backup created: ${target}`);
 }
 
 /** Starts periodic cleanup without keeping the Node process alive on its own. */
@@ -15,10 +37,15 @@ export function startTelegramAuthCleanup(): void {
   void cleanupExpiredTelegramAuth().catch((error) =>
     console.error('[telegram-auth] expired record cleanup failed:', error),
   );
+  void backupSqlite().catch((error) => console.error('[db] SQLite backup failed:', error));
   const timer = setInterval(() => {
     void cleanupExpiredTelegramAuth().catch((error) =>
       console.error('[telegram-auth] expired record cleanup failed:', error),
     );
   }, CLEANUP_INTERVAL_MS);
   timer.unref();
+  const backupTimer = setInterval(() => {
+    void backupSqlite().catch((error) => console.error('[db] SQLite backup failed:', error));
+  }, BACKUP_INTERVAL_MS);
+  backupTimer.unref();
 }

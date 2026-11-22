@@ -1,4 +1,5 @@
 import { prisma } from '../db';
+import { progressCountersFromRaw } from './learnerProgress';
 
 export type ReminderMode = 'off' | 'incomplete' | 'always';
 export interface ReminderPreferences {
@@ -7,6 +8,13 @@ export interface ReminderPreferences {
   days: number[];
   timezone: string;
 }
+
+/**
+ * How late a missed schedule slot may still be delivered. The bot polls roughly
+ * every half a minute but may be down for a while; without this window a slot
+ * that fell into a maintenance gap would be lost forever.
+ */
+export const REMINDER_CATCHUP_MS = 15 * 60 * 1000;
 
 const DEFAULT_PREFERENCES: ReminderPreferences = {
   mode: 'off',
@@ -105,34 +113,112 @@ export const zonedReminderTime = (date: Date, timezone: string) => {
   };
 };
 
-function syncedDailyProgress(raw: string | undefined, localDay: string) {
-  if (!raw) return { count: 0, goal: 0 };
-  try {
-    const data = JSON.parse(raw) as {
-      settings?: { dailyGoal?: number };
-      daily?: { day?: string; count?: number };
-    };
-    return {
-      count: data.daily?.day === localDay && Number.isFinite(data.daily.count) ? Number(data.daily.count) : 0,
-      goal: Number.isFinite(data.settings?.dailyGoal) ? Number(data.settings?.dailyGoal) : 0,
-    };
-  } catch {
-    return { count: 0, goal: 0 };
+/** Shifts a `YYYY-MM-DD` key by whole days without any timezone-dependent rounding. */
+const shiftIsoDay = (key: string, delta: number): string => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+};
+
+/** Weekday (Sunday = 0) of a plain calendar date, independent of any timezone. */
+const isoWeekday = (key: string): number => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+};
+
+/** Offset (ms) of a time zone at a given instant: local wall-clock minus UTC. */
+function zonedOffsetMs(instant: Date, timezone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instant);
+  const values: Record<string, string> = {};
+  for (const part of parts) values[part.type] = part.value;
+  const asUtc = Date.UTC(
+    Number(values.year), Number(values.month) - 1, Number(values.day),
+    Number(values.hour), Number(values.minute), Number(values.second),
+  );
+  return asUtc - instant.getTime();
+}
+
+/** The absolute instant when a local wall-clock date + time occurs in a time zone. */
+export function localWallClockInstant(localDate: string, time: string, timezone: string): Date {
+  const [y, m, d] = localDate.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  return new Date(guess - zonedOffsetMs(new Date(guess), timezone));
+}
+
+interface ProgressCounters {
+  dailyGoal: number;
+  dailyDay: string | null;
+  dailyCount: number;
+}
+
+function dailyProgress(counters: ProgressCounters | null | undefined, localDay: string) {
+  const goal = counters && Number.isFinite(counters.dailyGoal) ? counters.dailyGoal : 0;
+  const count = counters && counters.dailyDay === localDay && Number.isFinite(counters.dailyCount)
+    ? counters.dailyCount
+    : 0;
+  return { count, goal };
+}
+
+/** The latest schedule slot whose instant has passed within the catch-up window. */
+function latestDueSlot(
+  prefs: ReminderPreferences,
+  now: Date,
+): { slot: string; instant: Date } | null {
+  const localDay = zonedReminderTime(now, prefs.timezone).date;
+  let best: { slot: string; instant: Date } | null = null;
+  // Only the learner's current and previous local day can fall inside a 15-minute window.
+  for (const dayOffset of [0, -1]) {
+    const date = shiftIsoDay(localDay, dayOffset);
+    if (!prefs.days.includes(isoWeekday(date))) continue;
+    for (const time of prefs.times) {
+      const instant = localWallClockInstant(date, time, prefs.timezone);
+      const elapsed = now.getTime() - instant.getTime();
+      if (elapsed < 0 || elapsed >= REMINDER_CATCHUP_MS) continue;
+      if (!best || instant.getTime() > best.instant.getTime()) best = { slot: `${date}:${time}`, instant };
+    }
   }
+  return best;
 }
 
 export async function takeDueReminders(now = new Date()) {
+  // The SRS blob (LearnerProgress.data) can be large; the reminder poller must
+  // never load it for every learner. Daily goal/count live in dedicated columns.
   const rows = await prisma.reminderSettings.findMany({
     where: { mode: { not: 'off' } },
-    include: {
+    select: {
+      userId: true,
+      mode: true,
+      times: true,
+      days: true,
+      timezone: true,
+      lastSentSlot: true,
+      snoozeUntil: true,
       user: {
         select: {
           telegramId: true,
-          progress: { select: { data: true } },
+          progress: { select: { dailyGoal: true, dailyDay: true, dailyCount: true } },
         },
       },
     },
   });
+  // Compatibility path for rows created before the denormalised columns were
+  // introduced. It is deliberately a second, narrow query: current rows never
+  // cause their full SRS blob to be loaded by the poller.
+  const legacyIds = rows.filter(({ user }) => user.progress && user.progress.dailyDay === null && user.progress.dailyGoal === 0).map(({ userId }) => userId);
+  const legacyProgress = legacyIds.length === 0 ? [] : await prisma.learnerProgress.findMany({
+    where: { userId: { in: legacyIds } },
+    select: { userId: true, data: true },
+  });
+  const legacyByUser = new Map(legacyProgress.map((progress) => [progress.userId, progressCountersFromRaw(progress.data)]));
   const due: Array<{ telegramId: string; text: string }> = [];
   for (const row of rows) {
     let prefs = DEFAULT_PREFERENCES;
@@ -146,16 +232,23 @@ export async function takeDueReminders(now = new Date()) {
     } catch {
       // Corrupted stored settings are treated as disabled defaults.
     }
+
+    const snoozeElapsed = row.snoozeUntil ? now.getTime() - row.snoozeUntil.getTime() : -1;
+    const snoozeDue = row.snoozeUntil && snoozeElapsed >= 0 && snoozeElapsed < REMINDER_CATCHUP_MS;
+    const scheduled = snoozeDue ? null : latestDueSlot(prefs, now);
+    if (!snoozeDue && !scheduled) continue;
+    if (scheduled && row.lastSentSlot === scheduled.slot) continue;
+
     const local = zonedReminderTime(now, prefs.timezone);
-    const snoozeDue = row.snoozeUntil && row.snoozeUntil <= now;
-    const scheduledTime = prefs.days.includes(local.day) && prefs.times.includes(local.minute);
-    if (!snoozeDue && !scheduledTime) continue;
-    const slot = snoozeDue
-      ? `snooze:${row.snoozeUntil!.toISOString()}`
-      : `${local.date}:${local.minute}`;
-    if (row.lastSentSlot === slot) continue;
-    const progress = syncedDailyProgress(row.user.progress?.data, local.date);
+    const progress = dailyProgress(
+      row.user.progress && row.user.progress.dailyDay === null && row.user.progress.dailyGoal === 0
+        ? legacyByUser.get(row.userId)
+        : row.user.progress,
+      local.date,
+    );
     if (prefs.mode === 'incomplete' && !snoozeDue && progress.goal > 0 && progress.count >= progress.goal) continue;
+
+    const slot = snoozeDue ? `snooze:${row.snoozeUntil!.toISOString()}` : scheduled!.slot;
     const update = await prisma.reminderSettings.updateMany({
       where: {
         userId: row.userId,

@@ -22,7 +22,8 @@ const apiUrl = `https://api.telegram.org/bot${token}`;
 let stopping = false;
 let nextOffset = 0;
 let retryDelayMs = 1_000;
-const longPollTimeoutSeconds = 5;
+const longPollTimeoutSeconds = 30;
+const reminderCheckIntervalMs = 30_000;
 
 const telegramRequest = async <T>(method: string, body: unknown, signal?: AbortSignal): Promise<T> => {
   const response = await fetch(`${apiUrl}/${method}`, {
@@ -146,11 +147,6 @@ const poll = async () => {
           }
         }
       }
-      try {
-        await notifyDueReminders();
-      } catch {
-        console.error('[telegram-bot] Reminder delivery check failed');
-      }
     } catch {
       if (stopping) break;
       console.error('[telegram-bot] Poll failed; retrying');
@@ -162,8 +158,20 @@ const poll = async () => {
   }
 };
 
+const reminderLoop = async () => {
+  while (!stopping) {
+    try {
+      await notifyDueReminders();
+    } catch {
+      console.error('[telegram-bot] Reminder delivery check failed');
+    }
+    await new Promise((resolve) => setTimeout(resolve, reminderCheckIntervalMs));
+  }
+};
+
 process.once('SIGTERM', () => { stopping = true; });
 process.once('SIGINT', () => { stopping = true; });
 
 console.log('[telegram-bot] Long polling started');
 void poll();
+void reminderLoop();

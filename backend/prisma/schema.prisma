@@ -166,8 +166,15 @@ model LearnerProgress {
   user      TelegramUser @relation(fields: [userId], references: [id], onDelete: Cascade)
   data      String
   revision  Int          @default(0)
+  /// Denormalised copies of `data.settings.dailyGoal` / `data.daily` so the reminder
+  /// poller never has to parse the whole SRS JSON blob for every learner.
+  dailyGoal Int          @default(0)
+  dailyDay  String?
+  dailyCount Int         @default(0)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+
+  @@index([dailyDay])
 }
 
 /// Images used by the picture-description trainer.

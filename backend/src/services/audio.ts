@@ -8,6 +8,7 @@ const inFlight = new Map<string, Promise<Buffer>>();
 const AUDIO_DB_RETRIES = 6;
 const AUDIO_DB_RETRY_DELAY_MS = 250;
 const WORD_ATTEMPTS = 2;
+const PIPER_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.PIPER_CONCURRENCY) || 2));
 /** Сколько слов Piper синтезирует одновременно при массовой генерации (CPU-bound, 2 обычно достаточно). */
 const REGEN_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.AUDIO_REGEN_CONCURRENCY) || 2));
 
@@ -15,6 +16,18 @@ const REGEN_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.AUDIO_REGEN
 // but writing several (potentially large) WAV blobs and job updates in parallel
 // makes the Prisma SQLite connector wait for its busy timeout.
 let audioDbWriteQueue: Promise<void> = Promise.resolve();
+let piperSlots = PIPER_CONCURRENCY;
+const piperWaiters: Array<() => void> = [];
+
+async function withPiperSlot<T>(operation: () => Promise<T>): Promise<T> {
+  if (piperSlots === 0) await new Promise<void>((resolve) => piperWaiters.push(resolve));
+  piperSlots -= 1;
+  try { return await operation(); }
+  finally {
+    piperSlots += 1;
+    piperWaiters.shift()?.();
+  }
+}
 
 async function withAudioDbWriteLock<T>(operation: () => Promise<T>): Promise<T> {
   const previous = audioDbWriteQueue;
@@ -45,7 +58,16 @@ export function audioCacheKey(text: string, kind: AudioKind, settings: AudioSett
   return crypto.createHash('sha256').update(`${kind}\0${JSON.stringify(settings)}\0${normalizeAudioText(text)}`).digest('hex');
 }
 
+export async function resolveAudioCacheKey(text: string, kind: AudioKind): Promise<string> {
+  const { settings } = await readAudioSettings();
+  return audioCacheKey(normalizeAudioText(text), kind, settings);
+}
+
 export async function generateAudioPreview(text: string, settings: AudioSettings): Promise<Buffer> {
+  return withPiperSlot(() => generateAudioPreviewUnbounded(text, settings));
+}
+
+async function generateAudioPreviewUnbounded(text: string, settings: AudioSettings): Promise<Buffer> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Number(process.env.PIPER_TIMEOUT_MS || 30_000));
   try {
@@ -77,15 +99,19 @@ async function audioExists(cacheKey: string): Promise<boolean> {
 }
 
 export async function getOrCreateAudio(text: string, kind: AudioKind = 'word'): Promise<Buffer> {
+  return (await getOrCreateAudioWithKey(text, kind)).audio;
+}
+
+export async function getOrCreateAudioWithKey(text: string, kind: AudioKind = 'word'): Promise<{ audio: Buffer; cacheKey: string }> {
   const normalized = normalizeAudioText(text);
   if (!normalized || normalized.length > MAX_AUDIO_TEXT_LENGTH) throw new Error('Invalid audio text');
   const { settings } = await readAudioSettings();
   const cacheKey = audioCacheKey(normalized, kind, settings);
   const cached = await prisma.audioCache.findUnique({ where: { cacheKey } });
-  if (cached) return Buffer.from(cached.audio);
+  if (cached) return { audio: Buffer.from(cached.audio), cacheKey };
 
   const existing = inFlight.get(cacheKey);
-  if (existing) return existing;
+  if (existing) return { audio: await existing, cacheKey };
   const pending = generateAudioPreview(normalized, settings).then(async (audio) => {
     await withAudioDbWriteLock(() => prisma.audioCache.upsert({
         where: { cacheKey },
@@ -95,7 +121,7 @@ export async function getOrCreateAudio(text: string, kind: AudioKind = 'word'): 
     return audio;
   }).finally(() => inFlight.delete(cacheKey));
   inFlight.set(cacheKey, pending);
-  return pending;
+  return { audio: await pending, cacheKey };
 }
 
 let activeRegeneration: Promise<void> | null = null;
