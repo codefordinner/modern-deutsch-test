@@ -5,7 +5,7 @@ import type { AppTab, ScoredTab } from '../../config/tabs';
 import type { Scores } from '../../hooks/useScores';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
 import { tabHref } from '../../hooks/useHashRoute';
-import { markSyncSettingsChanged } from '../../utils/srsSync';
+import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srsSync';
 
 const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
@@ -67,6 +67,9 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(dailyGoal));
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalError, setGoalError] = useState('');
+  const [goalStatus, setGoalStatus] = useState('');
   const total = Object.values(scores).reduce((sum, score) => sum + score.total, 0);
   const correct = Object.values(scores).reduce((sum, score) => sum + score.correct, 0);
   const accuracy = total ? Math.round((correct / total) * 100) : 0;
@@ -105,9 +108,27 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
               className="progress-goal-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                setPrefs({ dailyGoal: Number(goalDraft) });
+                const goal = Number(goalDraft);
+                setGoalError('');
+                setGoalStatus('');
+                if (!Number.isInteger(goal) || goal < 0 || goal > MAX_DAILY_GOAL) {
+                  setGoalError(`Укажите целое число от 0 до ${MAX_DAILY_GOAL}.`);
+                  return;
+                }
+                setGoalSaving(true);
+                setPrefs({ dailyGoal: goal });
                 markSyncSettingsChanged();
-                setIsEditingGoal(false);
+                void syncNow().then(() => {
+                  const status = getSyncStatus();
+                  if (status.state === 'error') {
+                    setGoalError(`${status.message}. Проверьте соединение и вход в аккаунт, затем сохраните цель ещё раз.`);
+                  } else if (status.state === 'off') {
+                    setGoalError('Войдите через Telegram, чтобы сохранить цель в аккаунте.');
+                  } else {
+                    setGoalStatus('Цель сохранена.');
+                    setIsEditingGoal(false);
+                  }
+                }).finally(() => setGoalSaving(false));
               }}
             >
               <label htmlFor="progress-daily-goal">Цель в ответах за день</label>
@@ -125,8 +146,10 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                 value={goalDraft}
                 onChange={(event) => setGoalDraft(event.target.value)}
               />
+              {goalError && <p className="status-msg status-msg--error" role="alert">{goalError}</p>}
+              {goalStatus && <p className="status-msg status-msg--success" role="status">{goalStatus}</p>}
               <div className="progress-goal-form-actions">
-                <button className="btn-primary" type="submit">Сохранить цель</button>
+                <button className="btn-primary" type="submit" disabled={goalSaving}>{goalSaving ? 'Сохраняем…' : 'Сохранить цель'}</button>
                 <button className="btn-secondary" type="button" onClick={() => setIsEditingGoal(false)}>Отмена</button>
               </div>
             </form>

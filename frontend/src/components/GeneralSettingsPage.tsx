@@ -73,12 +73,22 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
     event.preventDefault();
     setGoalStatus('');
     setGoalError('');
+    const goal = Number(goalDraft);
+    if (!Number.isInteger(goal) || goal < 0 || goal > MAX_DAILY_GOAL) {
+      setGoalError(`Укажите целое число от 0 до ${MAX_DAILY_GOAL}.`);
+      return;
+    }
+    if (!isLearnerSignedIn) {
+      setGoalError('Войдите через Telegram, чтобы сохранить цель в аккаунте.');
+      return;
+    }
+
     setPrefs({ dailyGoal: Number(goalDraft) });
     markSyncSettingsChanged();
     setGoalSaving(true);
     await syncNow();
     const status = getSyncStatus();
-    if (status.state === 'error') setGoalError(status.message);
+    if (status.state === 'error') setGoalError(`${status.message}. Проверьте соединение и вход в аккаунт, затем сохраните цель ещё раз.`);
     else setGoalStatus('Цель сохранена.');
     setGoalSaving(false);
   };
