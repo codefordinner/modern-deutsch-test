@@ -53,6 +53,8 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            id="numbers-answer"
+            name="answer"
             type="text"
             inputMode={isGermanToDigits ? 'numeric' : 'text'}
             // Constant on purpose: changing the hint on a focused field makes iOS rebuild the keyboard and re-scroll the page.
@@ -66,6 +68,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
             autoCapitalize="off"
             spellCheck={false}
             autoFocus={settings.autoFocus}
+            aria-label="Ваш ответ"
           />
           {feedback ? (
             <button

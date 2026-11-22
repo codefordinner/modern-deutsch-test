@@ -44,7 +44,7 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{verb.de}</h2>
+        <h2 className="question-text" lang="de">{verb.de}</h2>
         <button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить">
           <Volume2 size={18} />
         </button>
@@ -55,6 +55,8 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            id="praesens-answer"
+            name="answer"
             type="text"
             className="text-input"
             placeholder={`Форма для "${pronoun}"`}
@@ -65,6 +67,7 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
             autoCapitalize="off"
             spellCheck={false}
             autoFocus={settings.autoFocus}
+            aria-label={`Форма глагола для «${pronoun}»`}
           />
           {feedback ? (
             <button

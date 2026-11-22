@@ -18,7 +18,7 @@
 │     ├─ db.ts               PrismaClient
 │     ├─ middleware/         auth (Telegram session cookie), csrf (Origin/Referer), normalizeWordBody
 │     ├─ routes/             telegram-auth, users-admin, words, words-admin, categories, pictures, audio, analytics, settings, internal
-│     └─ services/           audio, audioSettings, aiSettings + ai/{gemini,picture,words}, aiBulkJobs, aiUsage, wordImport, wordImportService, wordCategories, partOfSpeech, hilfsverb, backfill*, reminders, srs*, visitor, userAgent
+│     └─ services/           audio, audioSettings, aiSettings + ai/{gemini,picture,words}, aiBulkJobs, aiUsage, wordImport, wordImportService, wordCategories, partOfSpeech, hilfsverb, backfill*, reminders, srs*, userAgent
 ├─ packages/shared/            @sprachfunke/shared (TypeScript, CJS/ESM): SRS-синхронизация/веса, типы Word, enum’ы и общие списки
 ├─ packages/telegram-bot/       общий long-polling бот; обработчик подтверждения входа, без доступа к SQLite
 ├─ deploy/                       примеры Quadlet и runbook (не применяются автоматически)
@@ -35,8 +35,8 @@
       │                      useUISettings, usePersistentState, useServiceWorkerUpdates, use{Words,Verbs}QuizEngine
       ├─ utils/              чистая логика (см. «Утилиты»)
       ├─ components/         Navbar, *Trainer (включая PictureDescriptionTrainer), admin/, words/, verbs/, numbers/, time/, articles/, srs/,
-       │                      Modal, ModeSwitch, ToolbarButton, FeedbackBox, StatsPanel, GeneralSettingsPage,
-      │                      ToastHost, ArticleText, UmlautBar, Scorebar, …
+       │                      Modal, ModeSwitch, ToolbarButton, FeedbackBox, GeneralSettingsPage,
+       │                      ToastHost, ArticleText, UmlautBar, …
       └─ styles/             components.css, import-export.css, features.css, srs-settings.css, layout.css, mobile.css (последним)
 ```
 
@@ -44,7 +44,7 @@
 - **Category** `{id, name, normalizedName, icon, color, isBuiltin}` — основная связь 1:N с **Word** (`categoryId`) и дополнительная связь M:N через `extraCategories` (каскадное удаление основной категории).
 - **Word** `{de, normalizedDe, ru, hint, partOfSpeech, plural, feminine, praeteritum, partizip2, hilfsverb ('haben'|'sein'), requiredCase, praesensIch, praesensDu, praesensErSieEs, praesensWir, praesensIhr, praesensSie, categoryId}`. `requiredCase` используется в режиме управления глаголов и принимает `nominativ|akkusativ|dativ|genitiv`. Формы Präsens хранятся отдельными полями, а не вложенным объектом.
   `partOfSpeech` ∈ noun|verb|adjective|adverb|other (валидируется в API; пусто → выводится `inferPartOfSpeech`).
-- **AnalyticsEvent** `{eventType: visit|tab_switch|quiz_answer, trainerType, isCorrect, learnerId, visitorId (legacy), ipAddress, userAgent, browser, os, device, timestamp}`; новые события требуют Telegram-сессию и используют внутренний ID ученика (не Telegram ID), публичная запись ограничена rate limit и принимает только известные типы событий. Админская аналитика исключает legacy-события без `learnerId`.
+- **AnalyticsEvent** `{eventType: visit|tab_switch|quiz_answer, trainerType, isCorrect, learnerId, visitorId (legacy), ipAddress, userAgent, browser, os, device, timestamp}`; новые события требуют Telegram-сессию и используют внутренний ID ученика (не Telegram ID), публичная запись ограничена rate limit и принимает только известные типы событий. Админская аналитика исключает legacy-события без `learnerId`; поле `visitorId` оставлено только для чтения старых записей.
 - **Setting** `{key, value (JSON), updatedAt}` — общие настройки, редактируемые в админке. Ключи: `srsBoxWeights`, `srsPromotionThreshold`, `audioSettings` и `aiSettings` (провайдер Gemini, API-ключ, общий лимит запросов в минуту и registry профилей `{profileId: {model, prompt}}`). AI-ключ никогда не возвращается клиенту.
 - **AiErrorLog** `{operation, profileId, model, errorCode, providerStatus, message, prompt, response, durationMs, createdAt}` — журнал вызовов AI-операций для админки; промпт и ответ Gemini сохраняются для диагностики, API-ключи и inline-данные изображений перед сохранением удаляются.
 - **AiBulkJob** `{id, status, total, completed, count, result, error, createdAt, finishedAt}` — устойчивый статус фонового заполнения слов и массовых AI-задач. Незавершённые при рестарте становятся ошибкой `AI_JOB_INTERRUPTED`; хранятся последние 100 задач.
@@ -160,7 +160,7 @@
 - **Синхронизация между устройствами** (`hooks/useSrsSync.ts`, `utils/srsSync.ts`): при Telegram-входе снимок SRS, счёт, ответы за день, цель, категории и аккаунтные настройки тренажёров синхронизируются по сессии. Тренажёры не монтируются до начальной загрузки настроек; аккаунтные настройки далее живут только в памяти клиента, отправляются на сервер после изменения и не кэшируются в `localStorage`. Локальные настройки устройства не используются для заполнения аккаунтного профиля. SRS/счёт и другие данные прогресса сохраняют локальный кэш. На устройстве кэш прогресса помечается `app_learner_profile_id`, чтобы не слить данные предыдущего аккаунта в новый. Повторные pull-запросы при возвращении во вкладку или восстановлении сети ограничены интервалом 30 секунд.
 
 ### Проверка ответов
-`answerMatch.ts`: регистр, пробелы, Unicode-форма, `ae/oe/ue/ss` (настройка), `е/ё`. Числа: `parseTypedInteger`, `germanNumberVariants` (+`hundert`/`tausend`). Подсветка ошибок — LCS в `answerDiff.ts`.
+`answerMatch.ts`: регистр, пробелы, Unicode-форма, `ae/oe/ue/ss` (настройка), `е/ё`; варианты перевода с пояснением в скобках принимаются и без пояснения, а варианты мужского/женского рода разделяются по `/`. Числа: `parseTypedInteger`, `germanNumberVariants` (+`hundert`/`tausend`). Подсветка ошибок — LCS в `answerDiff.ts`.
 
 ### Хранилище браузера (localStorage)
 | Ключ | Что |
@@ -174,6 +174,8 @@
 | `app_learner_profile_id` | Telegram-профиль, которому принадлежит локальный кэш синхронизируемого прогресса |
 | `app_srs_sync_cursor` | курсор последней синхронизации SRS; позволяет отправлять только дельту |
 | `admin_last_word_category_id` | последняя категория в форме слова |
+
+Поля ответов тренажёров имеют явное имя (`name`) и доступное описание (`aria-label`); немецкие задания помечаются `lang="de"`.
 
 Тема (`theme`) и UI-параметры, включая громкость озвучки, являются устройственными и не синхронизируются аккаунтом. Направление/формы слов, режимы чисел/глаголов/времени, диапазон чисел, выбранные категории, флаги SRS и дневная цель принадлежат аккаунту; `onboardingSeen` хранится только в `LearnerProgress`. Настройки тренажёров не читаются и не записываются в `localStorage`; старые локальные значения не импортируются в аккаунт и удаляются при загрузке серверных настроек. Вход обязателен. SRS-карточки, счёт и ответы за день по-прежнему имеют отдельный локальный кэш.
 

@@ -81,7 +81,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{direction === 'de_to_ru' ? <ArticleText text={mainText} /> : mainText}</h2>
+        <h2 className="question-text">{direction === 'de_to_ru' ? <ArticleText text={mainText} /> : <span lang="de">{mainText}</span>}</h2>
         {direction === 'de_to_ru' && (
           <button type="button" className="icon-btn" onClick={() => speakGerman(audioTarget)} title="Озвучить" aria-label="Озвучить">
             <Volume2 size={18} />
@@ -99,6 +99,8 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            id="words-answer"
+            name="answer"
             type="text"
             className="text-input"
             placeholder={direction === 'de_to_ru' ? 'Введите перевод...' : formType === 'plural' ? 'die Tische...' : formType === 'feminine' ? 'die Ärztin...' : 'der / die / das...'}
@@ -109,6 +111,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
             autoCapitalize="off"
             spellCheck={false}
             autoFocus={settings.autoFocus}
+            aria-label="Ваш ответ"
           />
           {feedback ? (
             <button

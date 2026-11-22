@@ -9,14 +9,13 @@ import { buildVerbCards, isCardInSelection, selectVerbCards } from '../utils/ver
 import type { PraesensSubMode, VerbCard, VerbQuizMode } from '../utils/verbCards';
 import { buildPartizip2Options } from '../utils/verbQuiz';
 import type { Feedback, SRSRecord } from '../types';
-import { markSyncSettingsChanged } from '../utils/srsSync';
-import { getAccountSettingValue, hasAccountTrainerSettings, updateAccountSetting } from '../utils/trainerSettingsStore';
 
 export type { PraesensSubMode, VerbQuizMode } from '../utils/verbCards';
 
 const sanitizeMode = oneOf<VerbQuizMode>(['praesens', 'stammformen', 'multiple_choice', 'required_case'], 'stammformen');
 
 const SUBMODE_STORAGE_KEY = 'verbs_praesens_submode';
+const sanitizeSubMode = oneOf<PraesensSubMode>(['praesens', 'form_to_infinitive', 'both'], 'both');
 
 /**
  * State and rules of the verbs trainer: loading, choosing the next question,
@@ -41,35 +40,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const isLoading = !loadError && isFetchingVerbs;
 
   const [currentCard, setCurrentCard] = useState<VerbCard | null>(null);
-  const [praesensSubMode, setPraesensSubMode] = useState<PraesensSubMode>(() => {
-    if (hasAccountTrainerSettings()) {
-      const saved = getAccountSettingValue(SUBMODE_STORAGE_KEY);
-      return saved === 'praesens' || saved === 'form_to_infinitive' || saved === 'both' ? saved : 'both';
-    }
-    try {
-      const saved = localStorage.getItem(SUBMODE_STORAGE_KEY);
-      return saved === 'praesens' || saved === 'form_to_infinitive' || saved === 'both' ? saved : 'both';
-    } catch {
-      return 'both';
-    }
-  });
-  useEffect(() => {
-    const onSettingsUpdated = () => {
-      if (hasAccountTrainerSettings()) {
-        const saved = getAccountSettingValue(SUBMODE_STORAGE_KEY);
-        if (saved === 'praesens' || saved === 'form_to_infinitive' || saved === 'both') setPraesensSubMode(saved);
-        return;
-      }
-      try {
-        const saved = localStorage.getItem(SUBMODE_STORAGE_KEY);
-        setPraesensSubMode(saved === 'praesens' || saved === 'form_to_infinitive' || saved === 'both' ? saved : 'both');
-      } catch {
-        setPraesensSubMode('both');
-      }
-    };
-    window.addEventListener('app-storage-updated', onSettingsUpdated);
-    return () => window.removeEventListener('app-storage-updated', onSettingsUpdated);
-  }, []);
+  const [praesensSubMode, setPraesensSubMode] = usePersistentState<PraesensSubMode>(SUBMODE_STORAGE_KEY, 'both', sanitizeSubMode);
 
   const [userInput, setUserInput] = useState('');
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
@@ -87,15 +58,6 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
 
   const handleSetPraesensSubMode = (val: PraesensSubMode) => {
     setPraesensSubMode(val);
-    if (hasAccountTrainerSettings()) updateAccountSetting(SUBMODE_STORAGE_KEY, val);
-    markSyncSettingsChanged();
-    if (!hasAccountTrainerSettings()) {
-      try {
-        localStorage.setItem(SUBMODE_STORAGE_KEY, val);
-      } catch {
-        // Non-blocking: the choice just won't persist across reloads.
-      }
-    }
   };
 
   const allCards = useMemo(() => buildVerbCards(verbs), [verbs]);

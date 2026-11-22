@@ -9,14 +9,10 @@ import {
   writeSrsWeights,
 } from '../services/srsSettings';
 import {
-  isAudioVoice,
   readAudioSettings,
-  readAudioVoice,
   resetAudioSettings,
-  resetAudioVoice,
   sanitizeAudioSettings,
   writeAudioSettings,
-  writeAudioVoice,
 } from '../services/audioSettings';
 import { checkAISettings, fetchGeminiModels, generateWordFill, readAISettings, resetAIProfile, writeAISettings } from '../services/aiSettings';
 import { clearAIErrorLogs, countAIErrorLogs, readAIErrorLogs, recordAIError } from '../services/aiErrorLog';
@@ -140,17 +136,6 @@ router.get('/ai/word-fill/jobs/:jobId', requireAdmin, async (req, res) => {
   return res.json(job);
 });
 
-// Audio settings are Piper configuration owned by the admin; the public audio
-// endpoint applies them server-side, so learners never need to read them.
-router.get('/audio-voice', requireAdmin, async (_req, res) => {
-  try {
-    res.setHeader('Cache-Control', 'no-store');
-    res.json(await readAudioVoice());
-  } catch {
-    res.status(500).json({ error: 'Не удалось загрузить настройку голоса' });
-  }
-});
-
 router.get('/audio-settings', requireAdmin, async (_req, res) => {
   try { res.setHeader('Cache-Control', 'no-store'); res.json(await readAudioSettings()); }
   catch { res.status(500).json({ error: 'Не удалось загрузить настройки озвучки' }); }
@@ -166,26 +151,6 @@ router.put('/audio-settings', requireAdmin, async (req, res) => {
 router.delete('/audio-settings', requireAdmin, async (_req, res) => {
   try { await resetAudioSettings(); res.json(await readAudioSettings()); }
   catch { res.status(500).json({ error: 'Не удалось сбросить настройки озвучки' }); }
-});
-
-router.put('/audio-voice', requireAdmin, async (req, res) => {
-  const voice = req.body?.voice;
-  if (!isAudioVoice(voice)) return res.status(400).json({ error: 'Выбран неизвестный голос' });
-  try {
-    await writeAudioVoice(voice);
-    res.json({ voice, isDefault: false });
-  } catch {
-    res.status(500).json({ error: 'Не удалось сохранить настройку голоса' });
-  }
-});
-
-router.delete('/audio-voice', requireAdmin, async (_req, res) => {
-  try {
-    await resetAudioVoice();
-    res.json(await readAudioVoice());
-  } catch {
-    res.status(500).json({ error: 'Не удалось сбросить настройку голоса' });
-  }
 });
 
 /** Public: every learner's browser reads the box weights to pick the next card. */

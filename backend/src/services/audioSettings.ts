@@ -1,8 +1,6 @@
 import { prisma } from '../db';
 
 export const AUDIO_SETTINGS_KEY = 'audioSettings';
-/** Kept for compatibility with code/configuration that referred to the old key. */
-export const AUDIO_VOICE_SETTING_KEY = AUDIO_SETTINGS_KEY;
 export const DEFAULT_AUDIO_VOICE = process.env.PIPER_VOICE || 'de_DE-thorsten-medium';
 
 // The Piper container must have the selected model available. Keep this list
@@ -83,10 +81,3 @@ export async function resetAudioSettings(): Promise<void> {
   await prisma.setting.deleteMany({ where: { key: AUDIO_SETTINGS_KEY, } });
   settingsCache = null;
 }
-
-export const readAudioVoice = async () => {
-  const result = await readAudioSettings();
-  return { voice: result.settings.voice, isDefault: result.isDefault };
-};
-export const writeAudioVoice = (voice: AudioVoice) => writeAudioSettings({ ...DEFAULT_AUDIO_SETTINGS, voice });
-export const resetAudioVoice = resetAudioSettings;

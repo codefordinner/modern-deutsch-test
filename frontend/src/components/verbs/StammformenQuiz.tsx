@@ -56,7 +56,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{verb.de}</h2>
+        <h2 className="question-text" lang="de">{verb.de}</h2>
         <button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить">
           <Volume2 size={18} />
         </button>
@@ -65,6 +65,8 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
       <form onSubmit={onSubmit} className="question-form question-form--wide">
         <div className="quiz-grid-3 quiz-fields">
           <input
+            id="praeteritum-answer"
+            name="praeteritum"
             type="text"
             className="text-input"
             placeholder="Präteritum (ging)"
@@ -76,8 +78,11 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
             autoCapitalize="off"
             spellCheck={false}
             autoFocus={settings.autoFocus}
+            aria-label="Форма Präteritum"
           />
           <input
+            id="partizip2-answer"
+            name="partizip2"
             type="text"
             className="text-input"
             placeholder="Partizip II (gegangen)"
@@ -88,6 +93,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
+            aria-label="Форма Partizip II"
           />
           <select
             className="text-input"

@@ -15,6 +15,7 @@ interface TrainerContentProps {
   activeTab: AppTab;
   onAnswer: (isCorrect: boolean) => void;
   scores: Scores;
+  resetScore: (tab: keyof Scores) => void;
   profileProps: {
     isAdmin: boolean;
     onOpenSettings: () => void;
@@ -26,9 +27,9 @@ interface TrainerContentProps {
 }
 
 /** Keeps the app shell independent from the growing list of trainer screens. */
-export function TrainerContent({ activeTab, onAnswer, scores, profileProps }: TrainerContentProps) {
+export function TrainerContent({ activeTab, onAnswer, scores, resetScore, profileProps }: TrainerContentProps) {
   if (activeTab === 'trainers') return <TrainerCatalog />;
-  if (activeTab === 'progress') return <ProgressPage scores={scores} />;
+  if (activeTab === 'progress') return <ProgressPage scores={scores} onResetScore={resetScore} />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
   if (activeTab === 'numbers') return <NumbersTrainer onAnswer={onAnswer} />;
   if (activeTab === 'words') return <WordsTrainer onAnswer={onAnswer} />;

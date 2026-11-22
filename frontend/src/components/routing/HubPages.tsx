@@ -58,9 +58,10 @@ export function TrainerCatalog() {
 
 interface ProgressPageProps {
   scores: Scores;
+  onResetScore: (tab: keyof Scores) => void;
 }
 
-export function ProgressPage({ scores }: ProgressPageProps) {
+export function ProgressPage({ scores, onResetScore }: ProgressPageProps) {
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -141,13 +142,16 @@ export function ProgressPage({ scores }: ProgressPageProps) {
           {Object.entries(scores).map(([id, score]) => {
             const tabId = id as ScoredTab;
             const percent = score.total ? Math.round((score.correct / score.total) * 100) : 0;
-            return (
-              <a className="progress-row" href={tabHref(tabId)} key={id}>
-                <span>{APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId}</span>
-                <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
-                <ArrowRight size={16} aria-hidden="true" />
-              </a>
-            );
+              return (
+                <div className="progress-row" key={id}>
+                  <a href={tabHref(tabId)}>
+                    <span>{APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId}</span>
+                    <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </a>
+                  <button type="button" className="btn-secondary btn-xs" onClick={() => onResetScore(tabId)}>Сбросить</button>
+                </div>
+              );
           })}
         </div>
       </section>

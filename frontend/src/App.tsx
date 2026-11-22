@@ -171,7 +171,7 @@ export function App() {
     }
   }, [learner]);
 
-  const { scores, recordAnswer } = useScores();
+  const { scores, recordAnswer, resetScore } = useScores();
   const scoredTab: ScoredTab | null = getTabDefinition(activeTab).scored ? activeTab as ScoredTab : null;
 
   // Leitner box probabilities configured by the admin (defaults until loaded).
@@ -283,7 +283,8 @@ export function App() {
            <TrainerContent
               activeTab={activeTab}
               onAnswer={handleAnswer}
-              scores={scores}
+               scores={scores}
+               resetScore={resetScore}
               profileProps={{
                  isAdmin: Boolean(learner?.isAdmin),
                  onOpenSettings: () => {

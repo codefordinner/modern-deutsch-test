@@ -44,7 +44,7 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{pronoun ? `${pronoun} ${formText}` : formText}</h2>
+        <h2 className="question-text" lang="de">{pronoun ? `${pronoun} ${formText}` : formText}</h2>
         <button type="button" className="icon-btn" onClick={() => speakGerman(formText)} title="Озвучить" aria-label="Озвучить">
           <Volume2 size={18} />
         </button>
@@ -55,6 +55,8 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            id="infinitive-answer"
+            name="answer"
             type="text"
             className="text-input"
             placeholder="gehen, sein, machen..."
@@ -65,6 +67,7 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
             autoCapitalize="off"
             spellCheck={false}
             autoFocus={settings.autoFocus}
+            aria-label="Глагол в инфинитиве"
           />
           {feedback ? (
             <button

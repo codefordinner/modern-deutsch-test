@@ -181,10 +181,14 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     let isCorrect: boolean;
     if (activeDirection === 'ru_to_de') {
       // Without the article requirement both "der Tisch" and "Tisch" are right.
-      const accepted = requireArticle ? [expectedTarget] : [expectedTarget, expectedTarget.replace(ARTICLE_PREFIX, '')];
+      const targetVariants = expectedTarget.split('/').map((variant) => variant.trim()).filter(Boolean);
+      const withoutParenthetical = targetVariants.map((variant) => variant.replace(/\s*\([^)]*\)/g, '').trim());
+      const accepted = [...targetVariants, ...withoutParenthetical];
+      if (!requireArticle) accepted.push(...targetVariants.map((variant) => variant.replace(ARTICLE_PREFIX, '')));
       isCorrect = answersMatch(userInput, accepted, currentMatchOptions());
     } else {
-      isCorrect = answersMatch(userInput, splitTranslations(currentWord.ru), { foldYo: true });
+      const translations = splitTranslations(currentWord.ru);
+      isCorrect = answersMatch(userInput, [...translations, ...translations.map((variant) => variant.replace(/\s*\([^)]*\)/g, '').trim())], { foldYo: true });
     }
 
     if (!isCorrect || hintLevel === 0) {

@@ -1293,38 +1293,6 @@
   margin: 0 0 16px;
 }
 
-.bar-chart {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  height: 140px;
-}
-
-.bar-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.bar-value {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.bar {
-  width: 100%;
-  max-width: 36px;
-  border-radius: 4px;
-  background: var(--accent-primary);
-}
-
-.bar-label {
-  font-size: 10px;
-  color: var(--text-muted);
-}
-
 .hbar-list {
   display: flex;
   flex-direction: column;

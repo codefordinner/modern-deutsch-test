@@ -42,7 +42,7 @@ export const RequiredCaseQuiz: React.FC<RequiredCaseQuizProps> = ({ verb, srsIte
   return (
     <div className="question-card">
       <div className="question-header"><div className="question-prompt-label">Управление глагола</div><LeitnerBadge box={srsItem?.box ?? 1} useSRS={useSRS} /></div>
-      <div className="question-title-row"><h2 className="question-text">{verb.de}</h2><button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить"><Volume2 size={18} /></button></div>
+       <div className="question-title-row"><h2 className="question-text" lang="de">{verb.de}</h2><button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить"><Volume2 size={18} /></button></div>
       <div className="question-subtext">Выберите падеж, которого требует глагол</div>
       <div className="case-answers">
         <div className="case-grid" role="group" aria-label="Выберите падеж">

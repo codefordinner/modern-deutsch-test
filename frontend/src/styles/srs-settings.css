@@ -41,8 +41,3 @@
   font-weight: 700;
   color: var(--accent-primary);
 }
-
-.import-actions button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
