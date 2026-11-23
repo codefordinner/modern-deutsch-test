@@ -7,6 +7,7 @@ import {
   clearAccountTrainerSettings,
   clearLocalAccountSettings,
   getAccountTrainerSettings,
+  hasAccountTrainerSettings,
   setAccountTrainerSettings,
 } from './trainerSettingsStore';
 
@@ -88,6 +89,15 @@ function changedSince(data: SrsSyncData, since: number): SrsSyncData {
   return result;
 }
 
+/**
+ * The first request after a reload must include the complete server snapshot.
+ * The cursor only tracks the last exchange, so it cannot prove that the current
+ * in-memory account settings have already been hydrated in this page instance.
+ */
+export function shouldRequestFullAccountSnapshot(replaceLocal: boolean, accountSettingsLoaded: boolean): boolean {
+  return replaceLocal || !accountSettingsLoaded;
+}
+
 /** Writes the merged data into localStorage; returns whether any progress or score actually changed. */
 function writeLocal(data: SrsSyncData, previous: SrsSyncData, force = false): boolean {
   let changed = false;
@@ -120,17 +130,15 @@ function writeLocal(data: SrsSyncData, previous: SrsSyncData, force = false): bo
 
   try {
     localStorage.setItem(RESET_AT_KEY, JSON.stringify(data.resetAt));
-    if (learnerUserId) {
-      setAccountTrainerSettings(data.settings, learnerUserId);
-      clearLocalAccountSettings();
-      // Categories and trainer mode values are owned by the Telegram profile now.
-      changed = true;
-    }
-    if (learnerUserId) {
-      applySyncedStudyPrefs(data.settings.dailyGoal, data.settings.trainerPrefs.srs.dueOnly);
-    }
   } catch {
-    // ignore
+    // Progress remains available on the server when browser storage is unavailable.
+  }
+  if (learnerUserId) {
+    setAccountTrainerSettings(data.settings, learnerUserId);
+    clearLocalAccountSettings();
+    // Categories and trainer mode values are owned by the Telegram profile now.
+    changed = true;
+    applySyncedStudyPrefs(data.settings.dailyGoal, data.settings.trainerPrefs.srs.dueOnly);
   }
   return changed;
 }
@@ -250,8 +258,11 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
         || forceReplaceForUserId === accountUserId
       ));
       // Never upload a previous account's browser cache into a different account.
-      const since = replaceLocal ? 0 : readSyncCursor();
-      const sent = replaceLocal ? emptySyncData() : changedSince(readLocal(), since);
+      // On a fresh page load, request the full response: the sync cursor is not
+      // sufficient to hydrate account settings that exist only in memory.
+      const fullSnapshot = shouldRequestFullAccountSnapshot(replaceLocal, hasAccountTrainerSettings());
+      const since = fullSnapshot ? 0 : readSyncCursor();
+      const sent = replaceLocal ? emptySyncData() : fullSnapshot ? readLocal() : changedSince(readLocal(), since);
       try {
         const response = await syncLearnerSrs(sent, since, options.keepalive);
         const fromServer = sanitizeSyncData(response.data);
