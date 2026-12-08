@@ -74,7 +74,7 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
     profileId: AI_PROFILE_PICTURE_DESCRIPTION,
     operation: 'picture-description',
     prompt: profile.prompt,
-    timeout: 60_000,
+    timeout: 120_000,
     parts: [{ text: profile.prompt }, { inline_data: { mime_type: match[1], data: match[2] } }],
     schema: {
       type: 'OBJECT',
@@ -130,7 +130,7 @@ export async function formatPictureAnswer(answer: string): Promise<string> {
     profileId: AI_PROFILE_PICTURE_FORMAT,
     operation: 'picture-format',
     prompt,
-    timeout: 120_000,
+    timeout: 240_000,
     parts: [{ text: prompt }],
   });
   const text = await readGeminiText(response);
@@ -186,7 +186,7 @@ export async function checkPictureAnswer(input: {
     profileId: AI_PROFILE_PICTURE_CHECK,
     operation: 'picture-check',
     prompt,
-    timeout: 120_000,
+    timeout: 240_000,
     parts: [{ text: prompt }, { inline_data: { mime_type: match[1], data: match[2] } }],
     json: true,
   });

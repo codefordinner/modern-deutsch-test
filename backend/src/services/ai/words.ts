@@ -48,7 +48,7 @@ export async function generateWordFill(input: {
     profileId: AI_PROFILE_WORD_FILL,
     operation: 'word-fill',
     prompt,
-    timeout: 240_000,
+    timeout: 480_000,
     parts: [{ text: prompt }],
   });
   const raw = await readGeminiText(response);
@@ -128,7 +128,7 @@ async function generateBatchJson(
       profileId,
       operation,
       prompt,
-      timeout: 240_000,
+      timeout: 480_000,
       parts: [{ text: prompt }],
       json: true,
     });

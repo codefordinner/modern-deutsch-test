@@ -77,7 +77,7 @@ function schedulePictureQueueTimeout(task: Task): void {
     task.reject(new Error('AI_QUEUE_TIMEOUT'));
     notify();
     void pump();
-  }, 90_000);
+  }, 180_000);
 }
 
 async function pump(): Promise<void> {
@@ -178,7 +178,7 @@ export function configureAIRequestRateLimit(value: number): void {
 }
 
 async function waitForRequestSlot(operation: string): Promise<void> {
-  const maxWaitMs = operation.startsWith('picture-') ? 90_000 : 5 * 60_000;
+  const maxWaitMs = operation.startsWith('picture-') ? 180_000 : 10 * 60_000;
   const startedWaitingAt = Date.now();
   while (true) {
     const now = Date.now();

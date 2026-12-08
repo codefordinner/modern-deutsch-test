@@ -394,7 +394,7 @@ export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInf
     const response = await enqueueAI('models', undefined, () =>
       fetch('https://generativelanguage.googleapis.com/v1beta/models', {
         headers: { 'x-goog-api-key': key },
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(30_000),
       }),
     );
     if (!response.ok)
