@@ -55,10 +55,15 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
           WORDS_TOO_LONG: 'Список слов слишком длинный',
           WORDS_TOO_MANY: 'Слишком много слов за раз (максимум 1000)',
           AI_TIMEOUT: 'ИИ не ответил вовремя. Попробуйте ещё раз.',
+          AI_QUEUE_TIMEOUT: 'Очередь ИИ перегружена. Попробуйте отправить запрос позже.',
+          AI_RATE_LIMITED: 'Gemini временно ограничил запросы. Попробуйте позже.',
+          AI_RESPONSE_BLOCKED: 'Gemini не смог обработать этот список. Проверьте текст и попробуйте ещё раз.',
+          AI_RESPONSE_TRUNCATED: 'Ответ Gemini получился неполным. Попробуйте уменьшить список слов.',
           AI_JOB_INTERRUPTED: 'Задача прервалась после перезапуска сервера. Попробуйте ещё раз.',
           INVALID_API_KEY: 'Ключ Gemini недействителен',
           INVALID_AI_RESPONSE: 'ИИ вернул некорректный ответ — попробуйте ещё раз',
           GEMINI_UNAVAILABLE: 'Gemini временно недоступен',
+          GEMINI_REQUEST_FAILED: 'Gemini отклонил запрос. Проверьте настройки профиля ИИ.',
         };
         throw new Error(messages[outcomeJob.error ?? ''] ?? 'Не удалось заполнить слова через ИИ');
       }

@@ -6,7 +6,7 @@ import {
   readStored,
 } from '../aiSettings';
 import type { PictureCheckResult, PictureCheckSeverity, PictureMetadata } from '../aiSettings';
-import { callGemini, readGeminiText } from './gemini';
+import { callGemini, readGeminiText, recordGeminiSuccess } from './gemini';
 
 type PictureSegment = {
   text: string;
@@ -67,6 +67,7 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
   if (!profile?.model) throw new Error('MISSING_MODEL');
   const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/.exec(dataUrl);
   if (!match) throw new Error('INVALID_IMAGE');
+  const startedAt = Date.now();
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
@@ -101,7 +102,17 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
     !result.description.trim()
   )
     throw new Error('INVALID_AI_RESPONSE');
-  return { title: result.title.trim().slice(0, 200), description: result.description.trim().slice(0, 5000) };
+  const metadata = { title: result.title.trim().slice(0, 200), description: result.description.trim().slice(0, 5000) };
+  await recordGeminiSuccess({
+    operation: 'picture-description',
+    profileId: AI_PROFILE_PICTURE_DESCRIPTION,
+    model: profile.model,
+    prompt: profile.prompt,
+    responseText: text,
+    responseStatus: response.status,
+    durationMs: Date.now() - startedAt,
+  });
+  return metadata;
 }
 
 export async function formatPictureAnswer(answer: string): Promise<string> {
@@ -112,6 +123,7 @@ export async function formatPictureAnswer(answer: string): Promise<string> {
   if (!answer.trim()) throw new Error('EMPTY_ANSWER');
   if (answer.length > MAX_PICTURE_ANSWER_LENGTH) throw new Error('ANSWER_TOO_LONG');
   const prompt = `${profile.prompt}\n\nТекст пользователя:\n${answer}`;
+  const startedAt = Date.now();
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
@@ -135,6 +147,15 @@ export async function formatPictureAnswer(answer: string): Promise<string> {
     sourceWords.some((word, index) => word !== formattedWords[index])
   )
     throw new Error('INVALID_AI_RESPONSE');
+  await recordGeminiSuccess({
+    operation: 'picture-format',
+    profileId: AI_PROFILE_PICTURE_FORMAT,
+    model: profile.model,
+    prompt,
+    responseText: text,
+    responseStatus: response.status,
+    durationMs: Date.now() - startedAt,
+  });
   return formatted;
 }
 
@@ -158,6 +179,7 @@ export async function checkPictureAnswer(input: {
     reference: input.reference,
     answer: input.answer,
   });
+  const startedAt = Date.now();
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
@@ -252,14 +274,24 @@ export async function checkPictureAnswer(input: {
     if (!value) throw new Error('INVALID_AI_RESPONSE');
     return value.slice(0, 300);
   });
-  return {
+  const checked = {
     segments: alignedSegments,
     report: result.report,
     score,
-    maxScore: 100,
+    maxScore: 100 as const,
     categories,
     correctedText: result.correctedText,
     level: result.level,
     usefulExpressions,
   };
+  await recordGeminiSuccess({
+    operation: 'picture-check',
+    profileId: AI_PROFILE_PICTURE_CHECK,
+    model: profile.model,
+    prompt,
+    responseText: text,
+    responseStatus: response.status,
+    durationMs: Date.now() - startedAt,
+  });
+  return checked;
 }

@@ -53,6 +53,11 @@ const AI_ERROR_LABELS: Record<string, string> = {
   MISSING_API_KEY: "Не задан API-ключ Gemini.",
   MISSING_MODEL: "Для профиля не выбрана модель Gemini.",
   AI_TIMEOUT: "Gemini не ответил вовремя.",
+  AI_QUEUE_TIMEOUT: "Очередь ИИ перегружена.",
+  AI_RATE_LIMITED: "Gemini временно ограничил запросы.",
+  AI_RESPONSE_BLOCKED: "Gemini заблокировал ответ.",
+  AI_RESPONSE_TRUNCATED: "Ответ Gemini получился неполным.",
+  GEMINI_REQUEST_FAILED: "Gemini отклонил запрос. Проверьте настройки профиля.",
   GEMINI_UNAVAILABLE: "Gemini временно недоступен.",
 };
 const AI_QUEUE_STATUS_LABELS: Record<string, string> = {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AIServiceError, normalizeAIError, recordAIError, recordAIRequest } from './aiErrorLog';
+import { AIServiceError, normalizeAIError, recordAIError } from './aiErrorLog';
 
 export type AIQueueStatus = 'queued' | 'running' | 'completed' | 'failed';
 export interface AIQueueItem {
@@ -103,11 +103,8 @@ async function pump(): Promise<void> {
       })
       .then(async (result) => {
         const response =
-          result instanceof Response
-            ? await result
-                .clone()
-                .text()
-                .catch(() => undefined)
+          result instanceof Response && !result.ok
+            ? await result.clone().text().catch(() => undefined)
             : undefined;
         if (result instanceof Response && !result.ok) {
           if (task.item.operation === 'models') {
@@ -118,7 +115,15 @@ async function pump(): Promise<void> {
             return;
           }
           throw new AIServiceError(
-            result.status === 401 || result.status === 403 ? 'INVALID_API_KEY' : 'GEMINI_UNAVAILABLE',
+            result.status === 401 || result.status === 403
+              ? 'INVALID_API_KEY'
+              : result.status === 429
+                ? 'AI_RATE_LIMITED'
+                : result.status === 408 || result.status === 504
+                  ? 'AI_TIMEOUT'
+                  : result.status >= 500
+                    ? 'GEMINI_UNAVAILABLE'
+                    : 'GEMINI_REQUEST_FAILED',
             {
               providerStatus: result.status,
               model: task.item.model,
@@ -129,18 +134,6 @@ async function pump(): Promise<void> {
         }
 
         task.item.status = 'completed';
-        if (task.item.operation !== 'models') {
-          await recordAIRequest({
-            operation: task.item.operation,
-            profileId: task.item.profileId,
-            model: task.item.model,
-            responseStatus: result instanceof Response ? result.status : undefined,
-            prompt: task.prompt,
-            response,
-            durationMs: Date.now() - startedAtMs,
-            success: true,
-          });
-        }
         task.item.finishedAt = new Date().toISOString();
         task.resolve(result);
       })

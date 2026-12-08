@@ -60,9 +60,14 @@ router.post('/word-import', requireHermesToken, async (req, res) => {
         WORDS_TOO_LONG: [400, 'Слишком длинный список слов'],
         WORDS_TOO_MANY: [400, 'Слишком много слов за раз (максимум 1000)'],
         AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
+        AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте позже.'],
+        AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
+        AI_RESPONSE_BLOCKED: [502, 'Gemini заблокировал ответ. Проверьте список слов и попробуйте ещё раз.'],
+        AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным. Уменьшите список слов.'],
         INVALID_API_KEY: [400, 'Ключ Gemini недействителен'],
         INVALID_AI_RESPONSE: [502, 'ИИ вернул некорректный ответ — попробуйте ещё раз'],
         GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
+        GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки профиля ИИ.'],
       };
       const result = messages[error.message];
       if (result) return res.status(result[0]).json({ error: result[1] });

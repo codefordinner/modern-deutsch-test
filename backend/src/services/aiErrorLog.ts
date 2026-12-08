@@ -38,8 +38,11 @@ export function normalizeAIError(error: unknown, context: { model?: string; prom
   if (!(error instanceof Error)) return error;
   const timedOut = error.name === 'TimeoutError'
     || /operation was aborted due to timeout|abort(ed)? due to timeout/i.test(error.message);
-  if (!timedOut) return error;
-  return new AIServiceError('AI_TIMEOUT', { ...context, cause: error });
+  if (timedOut) return new AIServiceError('AI_TIMEOUT', { ...context, cause: error });
+  if (error instanceof TypeError || /fetch failed|network|socket|connection reset/i.test(error.message)) {
+    return new AIServiceError('GEMINI_UNAVAILABLE', { ...context, cause: error });
+  }
+  return error;
 }
 
 const redact = (value: string): string => value

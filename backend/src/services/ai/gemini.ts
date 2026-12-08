@@ -1,4 +1,4 @@
-import { AIServiceError, normalizeAIError } from '../aiErrorLog';
+import { AIServiceError, normalizeAIError, recordAIRequest } from '../aiErrorLog';
 import { enqueueAI } from '../aiQueue';
 
 export interface GeminiProfile {
@@ -7,6 +7,20 @@ export interface GeminiProfile {
 }
 
 export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
+
+export interface GeminiSuccessTrace {
+  operation: string;
+  profileId: string;
+  model: string;
+  prompt: string;
+  responseText: string;
+  responseStatus: number;
+  durationMs: number;
+}
+
+export async function recordGeminiSuccess(trace: GeminiSuccessTrace): Promise<void> {
+  await recordAIRequest({ ...trace, response: trace.responseText, success: true });
+}
 
 export async function callGemini(input: {
   profile: GeminiProfile;
@@ -53,10 +67,18 @@ export async function callGemini(input: {
   }
 
   if (!response.ok) {
-    throw new AIServiceError(
+    const code =
       response.status === 401 || response.status === 403
         ? 'INVALID_API_KEY'
-        : `HTTP_${response.status}`,
+        : response.status === 429
+          ? 'AI_RATE_LIMITED'
+          : response.status === 408 || response.status === 504
+            ? 'AI_TIMEOUT'
+            : response.status >= 500
+              ? 'GEMINI_UNAVAILABLE'
+              : 'GEMINI_REQUEST_FAILED';
+    throw new AIServiceError(
+      code,
       {
         providerStatus: response.status,
         model: profile.model,
@@ -72,10 +94,34 @@ export async function callGemini(input: {
 }
 
 export async function readGeminiText(response: Response): Promise<string> {
-  const body = (await response.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
-  };
-  const text = body.candidates?.[0]?.content?.parts?.find((part) => typeof part.text === 'string')?.text;
-  if (typeof text !== 'string') throw new Error('INVALID_AI_RESPONSE');
+  const raw = await response.text().catch(() => '');
+  let body: {
+    promptFeedback?: { blockReason?: unknown };
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: unknown }> };
+      finishReason?: unknown;
+    }>;
+  } | null;
+  try {
+    body = JSON.parse(raw) as typeof body;
+  } catch (cause) {
+    throw new AIServiceError('INVALID_AI_RESPONSE', { response: raw, cause });
+  }
+  if (!body || typeof body !== 'object') {
+    throw new AIServiceError('INVALID_AI_RESPONSE', { response: raw });
+  }
+  const candidate = Array.isArray(body.candidates) ? body.candidates[0] : undefined;
+  if (
+    body.promptFeedback?.blockReason ||
+    candidate?.finishReason === 'SAFETY' ||
+    candidate?.finishReason === 'RECITATION'
+  ) {
+    throw new AIServiceError('AI_RESPONSE_BLOCKED', { response: raw });
+  }
+  if (candidate?.finishReason === 'MAX_TOKENS') {
+    throw new AIServiceError('AI_RESPONSE_TRUNCATED', { response: raw });
+  }
+  const text = candidate?.content?.parts?.find((part) => typeof part.text === 'string')?.text;
+  if (typeof text !== 'string') throw new AIServiceError('INVALID_AI_RESPONSE', { response: raw });
   return text;
 }

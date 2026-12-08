@@ -379,6 +379,13 @@ async function readApiKey(): Promise<string | null> {
   return stored?.apiKey ?? null;
 }
 
+/** Validates provider configuration before reserving a learner's paid-AI quota. */
+export async function assertAIProfileConfigured(profileId: AIProfileId): Promise<void> {
+  const stored = await readStored();
+  if (!stored?.apiKey) throw new Error('MISSING_API_KEY');
+  if (!stored.profiles[profileId]?.model) throw new Error('MISSING_MODEL');
+}
+
 /** Gets the current model catalog from Gemini. It never calls generateContent. */
 export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInfo[]> {
   const key = apiKey ?? (await readApiKey());
@@ -394,7 +401,13 @@ export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInf
       throw new AIServiceError(
         response.status === 401 || response.status === 403
           ? 'INVALID_API_KEY'
-          : `HTTP_${response.status}`,
+          : response.status === 429
+            ? 'AI_RATE_LIMITED'
+            : response.status === 408 || response.status === 504
+              ? 'AI_TIMEOUT'
+              : response.status >= 500
+                ? 'GEMINI_UNAVAILABLE'
+                : 'GEMINI_REQUEST_FAILED',
         {
           providerStatus: response.status,
           response: await response

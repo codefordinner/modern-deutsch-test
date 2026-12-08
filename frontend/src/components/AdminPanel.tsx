@@ -244,6 +244,12 @@ export const AdminPanel: React.FC = () => {
               "Gemini вернул неполный или некорректный ответ для одного из пакетов",
             GEMINI_UNAVAILABLE: "Gemini временно недоступен",
             AI_TIMEOUT: "Один из AI-пакетов превысил время ожидания",
+            AI_QUEUE_TIMEOUT: "Очередь ИИ перегружена. Попробуйте позже.",
+            AI_RATE_LIMITED: "Gemini временно ограничил запросы. Попробуйте позже.",
+            AI_RESPONSE_BLOCKED: "Gemini заблокировал один из ответов. Проверьте входные данные и повторите задачу.",
+            AI_RESPONSE_TRUNCATED: "Ответ Gemini получился неполным. Уменьшите размер пакета.",
+            INVALID_API_KEY: "Ключ Gemini недействителен",
+            GEMINI_REQUEST_FAILED: "Gemini отклонил запрос. Проверьте настройки профиля ИИ.",
           };
           showToast(
             messages[result.error ?? ""] ??
@@ -288,6 +294,12 @@ export const AdminPanel: React.FC = () => {
               "Gemini вернул неполный или некорректный ответ",
             GEMINI_UNAVAILABLE: "Gemini временно недоступен",
             AI_TIMEOUT: "Проверка слов превысила время ожидания",
+            AI_QUEUE_TIMEOUT: "Очередь ИИ перегружена. Попробуйте позже.",
+            AI_RATE_LIMITED: "Gemini временно ограничил запросы. Попробуйте позже.",
+            AI_RESPONSE_BLOCKED: "Gemini заблокировал проверку. Проверьте входные данные и повторите задачу.",
+            AI_RESPONSE_TRUNCATED: "Ответ Gemini получился неполным. Уменьшите размер пакета.",
+            INVALID_API_KEY: "Ключ Gemini недействителен",
+            GEMINI_REQUEST_FAILED: "Gemini отклонил запрос. Проверьте настройки профиля ИИ.",
           };
           showToast(
             messages[result.error ?? ""] ??

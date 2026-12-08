@@ -7,9 +7,12 @@ import {
   checkPictureAnswer,
   formatPictureAnswer,
   generatePictureMetadata,
+  assertAIProfileConfigured,
+  AI_PROFILE_PICTURE_CHECK,
+  AI_PROFILE_PICTURE_FORMAT,
   MAX_PICTURE_ANSWER_LENGTH,
 } from '../services/aiSettings';
-import { registerAiUsage } from '../services/aiUsage';
+import { registerAiUsage, releaseAiUsage } from '../services/aiUsage';
 import { recordAIError } from '../services/aiErrorLog';
 
 const router = Router();
@@ -199,6 +202,8 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
       MISSING_MODEL: [400, 'Сначала выберите модель Gemini'],
       INVALID_API_KEY: [400, 'Ключ Gemini недействителен'],
       GEMINI_UNAVAILABLE: [502, 'Gemini не смог обработать изображение'],
+      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
+      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
       AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
       AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
       INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
@@ -213,6 +218,7 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
 });
 
 router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (req: Request, res: Response) => {
+  let reservationDay: string | undefined;
   try {
     const picture = await prisma.picture.findFirst({
       where: { id: req.params.id, isActive: true },
@@ -223,11 +229,18 @@ router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (r
       return res.status(400).json({ error: 'Введите описание перед обработкой' });
     if (req.body.answer.length > MAX_PICTURE_ANSWER_LENGTH)
       return res.status(400).json({ error: 'Описание не должно быть длиннее 10 000 символов' });
+    await assertAIProfileConfigured(AI_PROFILE_PICTURE_FORMAT);
     const usage = await registerAiUsage(res.locals.learner.id);
     if (!usage.allowed)
       return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
+    reservationDay = usage.day;
     return res.json({ answer: await formatPictureAnswer(req.body.answer) });
   } catch (error) {
+    if (reservationDay) {
+      await releaseAiUsage(res.locals.learner.id, reservationDay).catch((releaseError) => {
+        console.error('[ai] could not release learner quota reservation:', releaseError);
+      });
+    }
     await recordAIError({ operation: 'picture-format', profileId: 'pictureAnswerFormat', error }).catch(
       () => undefined,
     );
@@ -239,8 +252,12 @@ router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (r
       ANSWER_TOO_LONG: [400, 'Описание не должно быть длиннее 10 000 символов'],
       AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
       AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
-      INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
+      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
+      AI_RESPONSE_BLOCKED: [502, 'Gemini не смог обработать этот текст. Попробуйте переформулировать ответ.'],
+      AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным. Попробуйте ещё раз.'],
       GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
+      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
+      INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
     };
     const result = error instanceof Error ? messages[error.message] : undefined;
     return res.status(result?.[0] ?? 500).json({ error: result?.[1] ?? 'Не удалось обработать диктовку' });
@@ -248,6 +265,7 @@ router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (r
 });
 
 router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req: Request, res: Response) => {
+  let reservationDay: string | undefined;
   try {
     const picture = await prisma.picture.findFirst({ where: { id: req.params.id, isActive: true } });
     if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
@@ -263,9 +281,11 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
       return res.status(400).json({ error: 'Некорректная жёсткость проверки' });
     }
     // Spending guard: this endpoint bills Gemini, so cap total daily usage regardless of IP.
+    await assertAIProfileConfigured(AI_PROFILE_PICTURE_CHECK);
     const usage = await registerAiUsage(res.locals.learner.id);
     if (!usage.allowed)
       return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
+    reservationDay = usage.day;
     const result = await checkPictureAnswer({
       imageDataUrl: picture.dataUrl,
       reference: picture.description || '',
@@ -274,6 +294,11 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
     });
     return res.json(result);
   } catch (error) {
+    if (reservationDay) {
+      await releaseAiUsage(res.locals.learner.id, reservationDay).catch((releaseError) => {
+        console.error('[ai] could not release learner quota reservation:', releaseError);
+      });
+    }
     await recordAIError({ operation: 'picture-check', profileId: 'pictureAnswerCheck', error }).catch(
       () => undefined,
     );
@@ -283,6 +308,12 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
       EMPTY_ANSWER: [400, 'Введите описание перед отправкой'],
       ANSWER_TOO_LONG: [400, 'Описание не должно быть длиннее 10 000 символов'],
       AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
+      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
+      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
+      AI_RESPONSE_BLOCKED: [502, 'Gemini не смог проверить этот текст. Попробуйте переформулировать ответ.'],
+      AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным. Попробуйте ещё раз.'],
+      INVALID_API_KEY: [503, 'Ключ Gemini недействителен'],
+      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
       INVALID_AI_RESPONSE: [502, 'ИИ вернул некорректный результат проверки'],
       GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
     };
@@ -320,7 +351,21 @@ router.post('/prompt-test', requireAdmin, async (req: Request, res: Response) =>
     await recordAIError({ operation: 'prompt-test', profileId: 'pictureAnswerCheck', error }).catch(
       () => undefined,
     );
-    return res.status(502).json({ error: 'Не удалось протестировать промпт' });
+    const messages: Record<string, [number, string]> = {
+      MISSING_API_KEY: [503, 'Сначала настройте API-ключ Gemini'],
+      MISSING_MODEL: [503, 'Для проверки не выбрана модель Gemini'],
+      INVALID_API_KEY: [503, 'Ключ Gemini недействителен'],
+      AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
+      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте позже.'],
+      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
+      AI_RESPONSE_BLOCKED: [502, 'Gemini заблокировал ответ проверки.'],
+      AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным.'],
+      GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
+      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
+      INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный результат проверки'],
+    };
+    const result = error instanceof Error ? messages[error.message] : undefined;
+    return res.status(result?.[0] ?? 500).json({ error: result?.[1] ?? 'Не удалось протестировать промпт' });
   }
 });
 

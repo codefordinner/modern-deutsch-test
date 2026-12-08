@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 
 test('trainer resources and paid picture AI require a learner session; quota is per learner', async (t) => {
-  const [{ createApp }, { prisma }, { createUserSession, USER_SESSION_COOKIE }, { registerAiUsage }] =
+  const [{ createApp }, { prisma }, { createUserSession, USER_SESSION_COOKIE }, { registerAiUsage, releaseAiUsage }] =
     await Promise.all([
       import('../app'),
       import('../db'),
@@ -47,4 +47,10 @@ test('trainer resources and paid picture AI require a learner session; quota is 
   ]);
   assert.equal(firstCount?.count, 2);
   assert.equal(secondCount?.count, 1);
+  const reservation = await registerAiUsage(first.id);
+  assert.equal(reservation.allowed, true);
+  assert.ok(reservation.day);
+  await releaseAiUsage(first.id, reservation.day!);
+  const afterRelease = await prisma.aiDailyUsage.findFirst({ where: { userId: first.id } });
+  assert.equal(afterRelease?.count, 2);
 });

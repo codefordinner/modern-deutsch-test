@@ -10,7 +10,8 @@ import {
   readStored,
 } from '../aiSettings';
 import type { WordCheckCorrection, WordCheckField, WordCheckResult } from '../aiSettings';
-import { callGemini, readGeminiText } from './gemini';
+import { callGemini, readGeminiText, recordGeminiSuccess } from './gemini';
+import type { GeminiSuccessTrace } from './gemini';
 import { normalizeCategoryName } from '../wordCategories';
 
 /**
@@ -40,6 +41,7 @@ export async function generateWordFill(input: {
 
   const prompt = `${profile.prompt}\n\nДоступные категории: ${categoryLine}.${input.defaultCategory ? ` Если в слове не указана категория — используй «${input.defaultCategory}».` : ''}\n\nСписок слов:\n${text}`;
 
+  const startedAt = Date.now();
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
@@ -62,9 +64,33 @@ export async function generateWordFill(input: {
   } catch {
     throw new Error('INVALID_AI_RESPONSE');
   }
-  if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('INVALID_AI_RESPONSE');
+  const isGeneratedWord = (value: unknown): value is Record<string, unknown> & { de: string; ru: string } => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+    const row = value as Record<string, unknown>;
+    return (
+      typeof row.de === 'string' &&
+      Boolean(row.de.trim()) &&
+      typeof row.ru === 'string' &&
+      Boolean(row.ru.trim())
+    );
+  };
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length === 0 ||
+    parsed.some((row) => !isGeneratedWord(row))
+  )
+    throw new Error('INVALID_AI_RESPONSE');
   if (parsed.length > MAX_WORD_FILL_WORDS) throw new Error('WORDS_TOO_MANY');
 
+  await recordGeminiSuccess({
+    operation: 'word-fill',
+    profileId: AI_PROFILE_WORD_FILL,
+    model: profile.model,
+    prompt,
+    responseText: raw,
+    responseStatus: response.status,
+    durationMs: Date.now() - startedAt,
+  });
   return { json, count: parsed.length };
 }
 
@@ -74,7 +100,7 @@ async function generateBatchJson(
   profileId: string,
   words: AiWordInput[],
   context: string,
-): Promise<unknown[]> {
+): Promise<{ results: unknown[]; traces: GeminiSuccessTrace[] }> {
   const stored = await readStored();
   if (!stored?.apiKey) throw new Error('MISSING_API_KEY');
   const profile = stored.profiles[profileId];
@@ -89,6 +115,7 @@ async function generateBatchJson(
   for (let i = 0; i < words.length; i += batchSize) chunks.push(words.slice(i, i + batchSize));
   const generate = async (chunk: AiWordInput[]) => {
     const prompt = `${profile.prompt}\n\n${context}\n\nСлова:\n${JSON.stringify(chunk)}`;
+    const startedAt = Date.now();
     const operation =
       profileId === AI_PROFILE_REQUIRED_CASE
         ? 'required-case'
@@ -105,11 +132,23 @@ async function generateBatchJson(
       parts: [{ text: prompt }],
       json: true,
     });
-    return readGeminiText(response);
+    const raw = await readGeminiText(response);
+    return {
+      raw,
+      trace: {
+        operation,
+        profileId,
+        model: profile.model,
+        prompt,
+        responseText: raw,
+        responseStatus: response.status,
+        durationMs: Date.now() - startedAt,
+      } satisfies GeminiSuccessTrace,
+    };
   };
   const responses = await Promise.all(chunks.map(generate));
   const all: unknown[] = [];
-  for (const raw of responses) {
+  for (const { raw } of responses) {
     try {
       const parsed = JSON.parse(
         raw
@@ -123,18 +162,19 @@ async function generateBatchJson(
       throw new Error('INVALID_AI_RESPONSE');
     }
   }
-  return all;
+  return { results: all, traces: responses.map(({ trace }) => trace) };
 }
 
 export async function redistributeCategories(
   words: AiWordInput[],
   categories: string[],
 ): Promise<Array<{ id: string; categories: string[] }>> {
-  const result = await generateBatchJson(
+  const generated = await generateBatchJson(
     AI_PROFILE_CATEGORY_REDISTRIBUTION,
     words,
     `Разрешённые категории: ${JSON.stringify(categories)}`,
   );
+  const result = generated.results;
   const allowed = new Map(categories.map((category) => [normalizeCategoryName(category), category]));
   const expected = new Set(words.map((word) => word.id));
   if (result.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
@@ -158,17 +198,19 @@ export async function redistributeCategories(
     seen.add(row.id);
     return { id: row.id, categories: [...new Set(names)] };
   });
+  for (const trace of generated.traces) await recordGeminiSuccess(trace);
   return normalized;
 }
 
 export async function detectRequiredCases(
   words: AiWordInput[],
 ): Promise<Array<{ id: string; requiredCase: 'nominativ' | 'akkusativ' | 'dativ' | 'genitiv' | null }>> {
-  const result = await generateBatchJson(
+  const generated = await generateBatchJson(
     AI_PROFILE_REQUIRED_CASE,
     words,
     'Допустимые значения requiredCase: nominativ, akkusativ, dativ, genitiv или null.',
   );
+  const result = generated.results;
   const valid = new Set(['nominativ', 'akkusativ', 'dativ', 'genitiv']);
   const expected = new Set(words.map((word) => word.id));
   if (result.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
@@ -195,6 +237,7 @@ export async function detectRequiredCases(
       requiredCase: requiredCase as 'nominativ' | 'akkusativ' | 'dativ' | 'genitiv' | null,
     };
   });
+  for (const trace of generated.traces) await recordGeminiSuccess(trace);
   return normalized;
 }
 
@@ -246,15 +289,16 @@ function parseWordCheckCorrections(value: unknown): WordCheckCorrection[] {
 }
 
 export async function checkWordsWithAI(words: AiWordInput[]): Promise<WordCheckResult[]> {
-  const result = await generateBatchJson(
+  const generated = await generateBatchJson(
     AI_PROFILE_WORD_CHECK,
     words,
     'Проверяй каждую запись полностью, включая все переданные формы и категорию. Помимо issues обязательно верни corrections: массив безопасных исправлений с полями field и value. Добавляй туда только изменения, в которых уверен; если уверенного исправления нет, верни corrections=[].',
   );
+  const result = generated.results;
   const expected = new Set(words.map((word) => word.id));
   if (result.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
   const seen = new Set<string>();
-  return result.map((item) => {
+  const checked = result.map((item) => {
     if (typeof item !== 'object' || item === null) throw new Error('INVALID_AI_RESPONSE');
     const row = item as Record<string, unknown>;
     if (typeof row.id !== 'string' || !expected.has(row.id) || seen.has(row.id) || !Array.isArray(row.issues))
@@ -279,4 +323,6 @@ export async function checkWordsWithAI(words: AiWordInput[]): Promise<WordCheckR
     });
     return { id: row.id, issues, corrections: parseWordCheckCorrections(row.corrections) };
   });
+  for (const trace of generated.traces) await recordGeminiSuccess(trace);
+  return checked;
 }
