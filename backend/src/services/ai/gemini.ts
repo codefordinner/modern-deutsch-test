@@ -16,6 +16,12 @@ export interface GeminiSuccessTrace {
   responseText: string;
   responseStatus: number;
   durationMs: number;
+  queueWaitMs?: number;
+}
+
+const geminiTiming = new WeakMap<Response, { durationMs: number; queueWaitMs: number; model?: string; prompt?: string }>();
+export function getGeminiTiming(response: Response): { durationMs: number; queueWaitMs: number; model?: string; prompt?: string } {
+  return geminiTiming.get(response) ?? { durationMs: 0, queueWaitMs: 0 };
 }
 
 export async function recordGeminiSuccess(trace: GeminiSuccessTrace): Promise<void> {
@@ -32,33 +38,51 @@ export async function callGemini(input: {
   operation: string;
   profileId: string;
   prompt: string;
+  maxOutputTokens?: number;
+  thinkingBudget?: number;
 }): Promise<Response> {
   const { profile, apiKey, parts, schema, json, timeout, operation, profileId, prompt } = input;
   let response: Response;
+  const queuedAt = Date.now();
   try {
     response = await enqueueAI(
       operation,
       profileId,
-      () =>
-        fetch(
+      async () => {
+        const requestStartedAt = Date.now();
+        try {
+          const result = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(profile.model)}:generateContent`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify({
               contents: [{ parts }],
-              ...(schema || json
+              ...(schema || json || input.maxOutputTokens || input.thinkingBudget
                 ? {
                     generationConfig: {
-                      responseMimeType: 'application/json',
+                      ...(schema || json ? { responseMimeType: 'application/json' } : {}),
                       ...(schema ? { responseSchema: schema } : {}),
+                      ...(input.maxOutputTokens ? { maxOutputTokens: input.maxOutputTokens } : {}),
+                      ...(input.thinkingBudget ? { thinkingConfig: { thinkingBudget: input.thinkingBudget } } : {}),
                     },
                   }
                 : {}),
             }),
             signal: AbortSignal.timeout(timeout),
           },
-        ),
+          );
+          geminiTiming.set(result, { durationMs: Date.now() - requestStartedAt, queueWaitMs: requestStartedAt - queuedAt, model: profile.model, prompt });
+          return result;
+        } catch (error) {
+          const normalized = normalizeAIError(error, { model: profile.model, prompt });
+          if (normalized && typeof normalized === 'object') {
+            (normalized as { durationMs?: number }).durationMs = Date.now() - requestStartedAt;
+            (normalized as { queueWaitMs?: number }).queueWaitMs ??= requestStartedAt - queuedAt;
+          }
+          throw normalized;
+        }
+      },
       profile.model,
       { prompt },
     );
@@ -95,6 +119,12 @@ export async function callGemini(input: {
 
 export async function readGeminiText(response: Response): Promise<string> {
   const raw = await response.text().catch(() => '');
+  const timing = getGeminiTiming(response);
+  const invalid = (code: string, cause?: unknown) => {
+    const error = new AIServiceError(code, { model: timing.model, prompt: timing.prompt, response: raw, queueWaitMs: timing.queueWaitMs, cause });
+    error.durationMs = timing.durationMs;
+    return error;
+  };
   let body: {
     promptFeedback?: { blockReason?: unknown };
     candidates?: Array<{
@@ -105,10 +135,10 @@ export async function readGeminiText(response: Response): Promise<string> {
   try {
     body = JSON.parse(raw) as typeof body;
   } catch (cause) {
-    throw new AIServiceError('INVALID_AI_RESPONSE', { response: raw, cause });
+    throw invalid('INVALID_AI_RESPONSE', cause);
   }
   if (!body || typeof body !== 'object') {
-    throw new AIServiceError('INVALID_AI_RESPONSE', { response: raw });
+    throw invalid('INVALID_AI_RESPONSE');
   }
   const candidate = Array.isArray(body.candidates) ? body.candidates[0] : undefined;
   if (
@@ -116,12 +146,12 @@ export async function readGeminiText(response: Response): Promise<string> {
     candidate?.finishReason === 'SAFETY' ||
     candidate?.finishReason === 'RECITATION'
   ) {
-    throw new AIServiceError('AI_RESPONSE_BLOCKED', { response: raw });
+    throw invalid('AI_RESPONSE_BLOCKED');
   }
   if (candidate?.finishReason === 'MAX_TOKENS') {
-    throw new AIServiceError('AI_RESPONSE_TRUNCATED', { response: raw });
+    throw invalid('AI_RESPONSE_TRUNCATED');
   }
   const text = candidate?.content?.parts?.find((part) => typeof part.text === 'string')?.text;
-  if (typeof text !== 'string') throw new AIServiceError('INVALID_AI_RESPONSE', { response: raw });
+  if (typeof text !== 'string') throw invalid('INVALID_AI_RESPONSE');
   return text;
 }

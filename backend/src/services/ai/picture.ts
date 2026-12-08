@@ -6,7 +6,8 @@ import {
   readStored,
 } from '../aiSettings';
 import type { PictureCheckResult, PictureCheckSeverity, PictureMetadata } from '../aiSettings';
-import { callGemini, readGeminiText, recordGeminiSuccess } from './gemini';
+import { callGemini, getGeminiTiming, readGeminiText, recordGeminiSuccess } from './gemini';
+import { AIServiceError } from '../aiErrorLog';
 
 type PictureSegment = {
   text: string;
@@ -67,7 +68,6 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
   if (!profile?.model) throw new Error('MISSING_MODEL');
   const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/.exec(dataUrl);
   if (!match) throw new Error('INVALID_IMAGE');
-  const startedAt = Date.now();
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
@@ -81,6 +81,8 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
       properties: { title: { type: 'STRING' }, description: { type: 'STRING' } },
       required: ['title', 'description'],
     },
+    maxOutputTokens: 4096,
+    thinkingBudget: 256,
   });
   const text = await readGeminiText(response);
   const jsonText = text
@@ -91,17 +93,29 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
   try {
     parsed = JSON.parse(jsonText);
   } catch {
-    throw new Error('INVALID_AI_RESPONSE');
+    const timing = getGeminiTiming(response);
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt: profile.prompt, response: text, queueWaitMs: timing.queueWaitMs });
+    error.durationMs = timing.durationMs;
+    throw error;
   }
-  if (typeof parsed !== 'object' || parsed === null) throw new Error('INVALID_AI_RESPONSE');
+  if (typeof parsed !== 'object' || parsed === null) {
+    const timing = getGeminiTiming(response);
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt: profile.prompt, response: text, queueWaitMs: timing.queueWaitMs });
+    error.durationMs = timing.durationMs;
+    throw error;
+  }
   const result = parsed as Record<string, unknown>;
   if (
     typeof result.title !== 'string' ||
     typeof result.description !== 'string' ||
     !result.title.trim() ||
     !result.description.trim()
-  )
-    throw new Error('INVALID_AI_RESPONSE');
+  ) {
+    const timing = getGeminiTiming(response);
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt: profile.prompt, response: text, queueWaitMs: timing.queueWaitMs });
+    error.durationMs = timing.durationMs;
+    throw error;
+  }
   const metadata = { title: result.title.trim().slice(0, 200), description: result.description.trim().slice(0, 5000) };
   await recordGeminiSuccess({
     operation: 'picture-description',
@@ -110,7 +124,7 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
     prompt: profile.prompt,
     responseText: text,
     responseStatus: response.status,
-    durationMs: Date.now() - startedAt,
+    ...getGeminiTiming(response),
   });
   return metadata;
 }
@@ -123,30 +137,37 @@ export async function formatPictureAnswer(answer: string): Promise<string> {
   if (!answer.trim()) throw new Error('EMPTY_ANSWER');
   if (answer.length > MAX_PICTURE_ANSWER_LENGTH) throw new Error('ANSWER_TOO_LONG');
   const prompt = `${profile.prompt}\n\nТекст пользователя:\n${answer}`;
-  const startedAt = Date.now();
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
     profileId: AI_PROFILE_PICTURE_FORMAT,
     operation: 'picture-format',
     prompt,
-    timeout: 240_000,
+    timeout: 90_000,
     parts: [{ text: prompt }],
+    maxOutputTokens: 2048,
+    thinkingBudget: 128,
   });
   const text = await readGeminiText(response);
-  if (!text.trim()) throw new Error('INVALID_AI_RESPONSE');
+  const invalidResponse = () => {
+    const timing = getGeminiTiming(response);
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt, response: text, queueWaitMs: timing.queueWaitMs });
+    error.durationMs = timing.durationMs;
+    return error;
+  };
+  if (!text.trim()) throw invalidResponse();
   const formatted = text
     .replace(/^```(?:text)?\s*/i, '')
     .replace(/\s*```$/, '')
     .trim();
-  if (formatted.length > MAX_PICTURE_ANSWER_LENGTH) throw new Error('INVALID_AI_RESPONSE');
+  if (formatted.length > MAX_PICTURE_ANSWER_LENGTH) throw invalidResponse();
   const sourceWords = answer.match(/[\p{L}\p{N}]+/gu) ?? [];
   const formattedWords = formatted.match(/[\p{L}\p{N}]+/gu) ?? [];
-  if (
+  const preservedAnswer =
     sourceWords.length !== formattedWords.length ||
-    sourceWords.some((word, index) => word !== formattedWords[index])
-  )
-    throw new Error('INVALID_AI_RESPONSE');
+    sourceWords.some((word, index) => word.toLowerCase() !== formattedWords[index].toLowerCase())
+      ? answer
+      : formatted;
   await recordGeminiSuccess({
     operation: 'picture-format',
     profileId: AI_PROFILE_PICTURE_FORMAT,
@@ -154,9 +175,9 @@ export async function formatPictureAnswer(answer: string): Promise<string> {
     prompt,
     responseText: text,
     responseStatus: response.status,
-    durationMs: Date.now() - startedAt,
+    ...getGeminiTiming(response),
   });
-  return formatted;
+  return preservedAnswer;
 }
 
 export async function checkPictureAnswer(input: {
@@ -179,18 +200,36 @@ export async function checkPictureAnswer(input: {
     reference: input.reference,
     answer: input.answer,
   });
-  const startedAt = Date.now();
+  let responseText = '';
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
     profileId: AI_PROFILE_PICTURE_CHECK,
     operation: 'picture-check',
     prompt,
-    timeout: 240_000,
+    timeout: 90_000,
     parts: [{ text: prompt }, { inline_data: { mime_type: match[1], data: match[2] } }],
-    json: true,
+    schema: {
+      type: 'OBJECT',
+      properties: {
+        segments: { type: 'ARRAY', items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, severity: { type: 'STRING', enum: ['neutral', 'good', 'style', 'error', 'lie'] }, note: { type: 'STRING' }, correction: { type: 'STRING' } }, required: ['text', 'severity'] } },
+        report: { type: 'STRING' },
+        categories: { type: 'OBJECT', properties: { content: { type: 'INTEGER' }, grammar: { type: 'INTEGER' }, vocabulary: { type: 'INTEGER' }, fluency: { type: 'INTEGER' } }, required: ['content', 'grammar', 'vocabulary', 'fluency'] },
+        correctedText: { type: 'STRING' }, level: { type: 'STRING' }, usefulExpressions: { type: 'ARRAY', items: { type: 'STRING' } },
+      },
+      required: ['segments', 'report', 'categories', 'correctedText', 'level', 'usefulExpressions'],
+    },
+    maxOutputTokens: 4096,
+    thinkingBudget: 512,
   });
   const text = await readGeminiText(response);
+  responseText = text;
+  const timing = getGeminiTiming(response);
+  const invalidResponse = () => {
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt, response: responseText, queueWaitMs: timing.queueWaitMs });
+    error.durationMs = timing.durationMs;
+    return error;
+  };
   let parsed: unknown;
   try {
     parsed = JSON.parse(
@@ -200,50 +239,28 @@ export async function checkPictureAnswer(input: {
         .trim(),
     );
   } catch {
-    throw new Error('INVALID_AI_RESPONSE');
+    throw invalidResponse();
   }
-  if (typeof parsed !== 'object' || parsed === null) throw new Error('INVALID_AI_RESPONSE');
+  if (typeof parsed !== 'object' || parsed === null) throw invalidResponse();
   const result = parsed as Record<string, unknown>;
-  if (
-    !Array.isArray(result.segments) ||
-    typeof result.report !== 'string' ||
-    result.report.length > 5_000
-  )
-    throw new Error('INVALID_AI_RESPONSE');
-  const segments = result.segments.map((segment) => {
-    if (typeof segment !== 'object' || segment === null) throw new Error('INVALID_AI_RESPONSE');
+  const rawSegments = Array.isArray(result.segments) ? result.segments : [];
+  const segments = rawSegments.flatMap((segment) => {
+    if (typeof segment !== 'object' || segment === null) return [];
     const item = segment as Record<string, unknown>;
-    const severity = item.severity;
-    if (
-      typeof item.text !== 'string' ||
-      !item.text ||
-      !['neutral', 'good', 'style', 'error', 'lie'].includes(String(severity))
-    )
-      throw new Error('INVALID_AI_RESPONSE');
-    if (item.note !== undefined && (typeof item.note !== 'string' || item.note.length > 500))
-      throw new Error('INVALID_AI_RESPONSE');
-    if (['style', 'error', 'lie'].includes(String(severity)) && (typeof item.note !== 'string' || !item.note.trim()))
-      throw new Error('INVALID_AI_RESPONSE');
-    if (
-      item.correction !== undefined &&
-      (typeof item.correction !== 'string' || !item.correction.trim() || item.correction.length > 500)
-    )
-      throw new Error('INVALID_AI_RESPONSE');
+    if (typeof item.text !== 'string' || !item.text.trim()) return [];
+    const validSeverity = ['neutral', 'good', 'style', 'error', 'lie'].includes(String(item.severity));
+    const severity = validSeverity ? item.severity as PictureCheckSeverity : 'neutral';
     return {
-      text: item.text,
-      severity: severity as PictureCheckSeverity,
-      ...(typeof item.note === 'string' ? { note: item.note } : {}),
-      ...(typeof item.correction === 'string' ? { correction: item.correction.trim() } : {}),
+      text: item.text.slice(0, MAX_PICTURE_ANSWER_LENGTH),
+      severity,
+      ...(typeof item.note === 'string' && item.note.trim() ? { note: item.note.trim().slice(0, 500) } : {}),
+      ...(typeof item.correction === 'string' && item.correction.trim() ? { correction: item.correction.trim().slice(0, 500) } : {}),
     };
   });
-  if (typeof result.categories !== 'object' || result.categories === null)
-    throw new Error('INVALID_AI_RESPONSE');
-  const rawCategories = result.categories as Record<string, unknown>;
+  const rawCategories = typeof result.categories === 'object' && result.categories !== null ? result.categories as Record<string, unknown> : {};
   const category = (key: string) => {
-    const value = rawCategories[key];
-    if (!Number.isInteger(value) || Number(value) < 0 || Number(value) > 25)
-      throw new Error('INVALID_AI_RESPONSE');
-    return Number(value);
+    const value = Number(rawCategories[key]);
+    return Number.isFinite(value) ? Math.max(0, Math.min(25, Math.round(value))) : 0;
   };
   const categories = {
     content: category('content'),
@@ -253,35 +270,27 @@ export async function checkPictureAnswer(input: {
   };
   const score = categories.content + categories.grammar + categories.vocabulary + categories.fluency;
   const alignedSegments = alignPictureSegments(input.answer, segments);
-  if (typeof result.correctedText !== 'string' || result.correctedText.length > MAX_PICTURE_ANSWER_LENGTH)
-    throw new Error('INVALID_AI_RESPONSE');
-  if (typeof result.level !== 'string' || !/^(?:A[12]|B[12]|C1)$/.test(result.level))
-    throw new Error('INVALID_AI_RESPONSE');
-  if (
-    !Array.isArray(result.usefulExpressions) ||
-    result.usefulExpressions.length > 5 ||
-    result.usefulExpressions.some(
-      (item) => typeof item !== 'string' && (typeof item !== 'object' || item === null),
-    )
-  )
-    throw new Error('INVALID_AI_RESPONSE');
-  const usefulExpressions = result.usefulExpressions.map((item) => {
-    if (typeof item === 'string') return item.trim().slice(0, 300);
+  const correctedText = typeof result.correctedText === 'string' ? result.correctedText.trim().slice(0, MAX_PICTURE_ANSWER_LENGTH) : input.answer;
+  const levelText = typeof result.level === 'string' ? result.level.trim().toUpperCase() : '';
+  const level = /^(?:A1|A2|B1|B2|C1)$/.test(levelText) ? levelText : levelText.startsWith('A1') ? 'A1' : levelText.startsWith('A2') ? 'A2' : levelText.startsWith('B1') ? 'B1' : levelText.startsWith('B2') ? 'B2' : levelText.startsWith('C') ? 'C1' : categories.content + categories.grammar + categories.vocabulary + categories.fluency < 35 ? 'A2' : 'B1';
+  const expressionItems = Array.isArray(result.usefulExpressions) ? result.usefulExpressions.slice(0, 5) : [];
+  const usefulExpressions = expressionItems.flatMap((item) => {
+    if (typeof item === 'string') return item.trim() ? [item.trim().slice(0, 300)] : [];
     const object = item as Record<string, unknown>;
+    if (!object || typeof object !== 'object') return [];
     const german = typeof object.german === 'string' ? object.german.trim() : '';
     const russian = typeof object.russian === 'string' ? object.russian.trim() : '';
     const value = german && russian ? `${german} — ${russian}` : german || russian;
-    if (!value) throw new Error('INVALID_AI_RESPONSE');
-    return value.slice(0, 300);
+    return value ? [value.slice(0, 300)] : [];
   });
   const checked = {
     segments: alignedSegments,
-    report: result.report,
+    report: typeof result.report === 'string' ? result.report.trim().slice(0, 5000) : 'Проверка завершена. Посмотрите на отдельные замечания и исправления.',
     score,
     maxScore: 100 as const,
     categories,
-    correctedText: result.correctedText,
-    level: result.level,
+    correctedText,
+    level,
     usefulExpressions,
   };
   await recordGeminiSuccess({
@@ -291,7 +300,7 @@ export async function checkPictureAnswer(input: {
     prompt,
     responseText: text,
     responseStatus: response.status,
-    durationMs: Date.now() - startedAt,
+    ...timing,
   });
   return checked;
 }

@@ -10,9 +10,10 @@ import {
   readStored,
 } from '../aiSettings';
 import type { WordCheckCorrection, WordCheckField, WordCheckResult } from '../aiSettings';
-import { callGemini, readGeminiText, recordGeminiSuccess } from './gemini';
+import { callGemini, getGeminiTiming, readGeminiText, recordGeminiSuccess } from './gemini';
 import type { GeminiSuccessTrace } from './gemini';
 import { normalizeCategoryName } from '../wordCategories';
+import { AIServiceError } from '../aiErrorLog';
 
 /**
  * Turns a raw word list into structured word entries via Gemini (the `wordFill`
@@ -41,15 +42,28 @@ export async function generateWordFill(input: {
 
   const prompt = `${profile.prompt}\n\nДоступные категории: ${categoryLine}.${input.defaultCategory ? ` Если в слове не указана категория — используй «${input.defaultCategory}».` : ''}\n\nСписок слов:\n${text}`;
 
-  const startedAt = Date.now();
+  const wordFillSchema = {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: {
+        ...Object.fromEntries(['de','ru','partOfSpeech','hint','plural','feminine','praeteritum','partizip2','hilfsverb','praesensIch','praesensDu','praesensErSieEs','praesensWir','praesensIhr','praesensSie'].map((key) => [key, { type: 'STRING' }])),
+        category: { anyOf: [{ type: 'STRING' }, { type: 'ARRAY', items: { type: 'STRING' } }] },
+      },
+      required: ['de', 'ru'],
+    },
+  };
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
     profileId: AI_PROFILE_WORD_FILL,
     operation: 'word-fill',
     prompt,
-    timeout: 480_000,
+    timeout: 240_000,
     parts: [{ text: prompt }],
+    schema: wordFillSchema,
+    maxOutputTokens: 8192,
+    thinkingBudget: 512,
   });
   const raw = await readGeminiText(response);
 
@@ -62,7 +76,9 @@ export async function generateWordFill(input: {
   try {
     parsed = JSON.parse(json);
   } catch {
-    throw new Error('INVALID_AI_RESPONSE');
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt, response: raw, queueWaitMs: getGeminiTiming(response).queueWaitMs });
+    error.durationMs = getGeminiTiming(response).durationMs;
+    throw error;
   }
   const isGeneratedWord = (value: unknown): value is Record<string, unknown> & { de: string; ru: string } => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -78,8 +94,11 @@ export async function generateWordFill(input: {
     !Array.isArray(parsed) ||
     parsed.length === 0 ||
     parsed.some((row) => !isGeneratedWord(row))
-  )
-    throw new Error('INVALID_AI_RESPONSE');
+  ) {
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt, response: raw, queueWaitMs: getGeminiTiming(response).queueWaitMs });
+    error.durationMs = getGeminiTiming(response).durationMs;
+    throw error;
+  }
   if (parsed.length > MAX_WORD_FILL_WORDS) throw new Error('WORDS_TOO_MANY');
 
   await recordGeminiSuccess({
@@ -89,7 +108,7 @@ export async function generateWordFill(input: {
     prompt,
     responseText: raw,
     responseStatus: response.status,
-    durationMs: Date.now() - startedAt,
+    ...getGeminiTiming(response),
   });
   return { json, count: parsed.length };
 }
@@ -100,6 +119,7 @@ async function generateBatchJson(
   profileId: string,
   words: AiWordInput[],
   context: string,
+  onProgress?: (completed: number) => Promise<void> | void,
 ): Promise<{ results: unknown[]; traces: GeminiSuccessTrace[] }> {
   const stored = await readStored();
   if (!stored?.apiKey) throw new Error('MISSING_API_KEY');
@@ -115,22 +135,28 @@ async function generateBatchJson(
   for (let i = 0; i < words.length; i += batchSize) chunks.push(words.slice(i, i + batchSize));
   const generate = async (chunk: AiWordInput[]) => {
     const prompt = `${profile.prompt}\n\n${context}\n\nСлова:\n${JSON.stringify(chunk)}`;
-    const startedAt = Date.now();
     const operation =
       profileId === AI_PROFILE_REQUIRED_CASE
         ? 'required-case'
         : profileId === AI_PROFILE_WORD_CHECK
           ? 'word-check'
           : 'category-redistribution';
+    const itemSchema = profileId === AI_PROFILE_REQUIRED_CASE
+      ? { type: 'OBJECT', properties: { id: { type: 'STRING' }, requiredCase: { type: 'STRING', enum: ['nominativ', 'akkusativ', 'dativ', 'genitiv', 'null'] } }, required: ['id', 'requiredCase'] }
+      : profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION
+        ? { type: 'OBJECT', properties: { id: { type: 'STRING' }, categories: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['id', 'categories'] }
+        : { type: 'OBJECT', properties: { id: { type: 'STRING' }, issues: { type: 'ARRAY', items: { type: 'OBJECT', properties: { field: { type: 'STRING' }, severity: { type: 'STRING', enum: ['error', 'warning'] }, message: { type: 'STRING' }, suggestion: { type: 'STRING' } }, required: ['field', 'severity', 'message'] } }, corrections: { type: 'ARRAY', items: { type: 'OBJECT', properties: { field: { type: 'STRING' }, value: { anyOf: [{ type: 'STRING' }, { type: 'NULL' }] } }, required: ['field', 'value'] } } }, required: ['id', 'issues', 'corrections'] };
     const response = await callGemini({
       profile,
       apiKey: stored.apiKey,
       profileId,
       operation,
       prompt,
-      timeout: 480_000,
+      timeout: 240_000,
       parts: [{ text: prompt }],
-      json: true,
+      schema: { type: 'ARRAY', items: itemSchema },
+      maxOutputTokens: 8192,
+      thinkingBudget: 512,
     });
     const raw = await readGeminiText(response);
     return {
@@ -142,61 +168,105 @@ async function generateBatchJson(
         prompt,
         responseText: raw,
         responseStatus: response.status,
-        durationMs: Date.now() - startedAt,
+        ...getGeminiTiming(response),
       } satisfies GeminiSuccessTrace,
     };
   };
-  const responses = await Promise.all(chunks.map(generate));
+  const responses = new Array<Awaited<ReturnType<typeof generate>> | null>(chunks.length).fill(null);
+  let nextIndex = 0;
+  let completedWords = 0;
+  const worker = async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= chunks.length) return;
+      try { responses[index] = await generate(chunks[index]); } catch { responses[index] = null; }
+      completedWords += chunks[index].length;
+      await onProgress?.(completedWords);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
   const all: unknown[] = [];
-  for (const { raw } of responses) {
+  for (const response of responses) {
+    if (!response) continue;
     try {
       const parsed = JSON.parse(
-        raw
+        response.raw
           .replace(/^```json\s*/i, '')
           .replace(/\s*```$/, '')
           .trim(),
       );
       if (!Array.isArray(parsed)) throw new Error();
       all.push(...parsed);
-    } catch {
-      throw new Error('INVALID_AI_RESPONSE');
-    }
+    } catch { /* Missing records are retried individually below. */ }
   }
-  return { results: all, traces: responses.map(({ trace }) => trace) };
+  let allowedCategoryNames: Set<string> | undefined;
+  if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) {
+    const categoryContext = /^Разрешённые категории:\s*(\[.*\])$/s.exec(context)?.[1];
+    try {
+      const categories = categoryContext ? JSON.parse(categoryContext) : [];
+      if (Array.isArray(categories)) allowedCategoryNames = new Set(categories.filter((value): value is string => typeof value === 'string').map(normalizeCategoryName));
+    } catch { allowedCategoryNames = new Set(); }
+  }
+  const isCompleteItem = (item: unknown): item is Record<string, unknown> => {
+    if (typeof item !== 'object' || item === null || typeof (item as Record<string, unknown>).id !== 'string') return false;
+    const row = item as Record<string, unknown>;
+    if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) return Array.isArray(row.categories) && row.categories.length > 0 && row.categories.every((value) => typeof value === 'string' && (!allowedCategoryNames || allowedCategoryNames.has(normalizeCategoryName(value))));
+    if (profileId === AI_PROFILE_REQUIRED_CASE) return row.requiredCase === null || row.requiredCase === 'null' || ['nominativ', 'akkusativ', 'dativ', 'genitiv'].includes(String(row.requiredCase).toLowerCase());
+    return Array.isArray(row.issues);
+  };
+  const returnedIds = new Set(all.flatMap((item) => isCompleteItem(item) ? [item.id as string] : []));
+  const missing = words.filter((word) => !returnedIds.has(word.id));
+  const retryResults = new Array<Awaited<ReturnType<typeof generate>> | null>(missing.length).fill(null);
+  let retryIndex = 0;
+  const retryWorker = async () => {
+    while (true) {
+      const index = retryIndex++;
+      if (index >= missing.length) return;
+      try { retryResults[index] = await generate([missing[index]]); } catch { /* Keep valid records from the original chunks. */ }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, missing.length) }, retryWorker));
+  for (const retried of retryResults) {
+    if (!retried) continue;
+    try {
+      const parsed = JSON.parse(retried.raw.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim());
+      if (Array.isArray(parsed)) all.push(...parsed.filter(isCompleteItem));
+    } catch { /* Keep this id absent so callers can skip it safely. */ }
+  }
+  return { results: all, traces: [...responses.flatMap((response) => response ? [response.trace] : []), ...retryResults.flatMap((retry) => retry ? [retry.trace] : [])] };
 }
 
 export async function redistributeCategories(
   words: AiWordInput[],
   categories: string[],
+  onProgress?: (completed: number) => Promise<void> | void,
 ): Promise<Array<{ id: string; categories: string[] }>> {
   const generated = await generateBatchJson(
     AI_PROFILE_CATEGORY_REDISTRIBUTION,
     words,
     `Разрешённые категории: ${JSON.stringify(categories)}`,
+    onProgress,
   );
   const result = generated.results;
   const allowed = new Map(categories.map((category) => [normalizeCategoryName(category), category]));
   const expected = new Set(words.map((word) => word.id));
-  if (result.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
   const seen = new Set<string>();
-  const normalized = result.map((item) => {
-    if (typeof item !== 'object' || item === null) throw new Error('INVALID_AI_RESPONSE');
+  const normalized = result.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return [];
     const row = item as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !expected.has(row.id) || seen.has(row.id)) return [];
     if (
       !Array.isArray(row.categories) ||
       row.categories.length === 0 ||
       row.categories.some((value) => typeof value !== 'string' || !allowed.has(normalizeCategoryName(value)))
-    ) {
-      throw new Error('INVALID_AI_RESPONSE');
-    }
+    ) return [];
     const names = row.categories.flatMap((value) => {
       const canonical = allowed.get(normalizeCategoryName(value as string));
       return canonical ? [canonical] : [];
     });
-    if (typeof row.id !== 'string' || !expected.has(row.id) || seen.has(row.id) || names.length === 0)
-      throw new Error('INVALID_AI_RESPONSE');
+    if (names.length === 0) return [];
     seen.add(row.id);
-    return { id: row.id, categories: [...new Set(names)] };
+    return [{ id: row.id, categories: [...new Set(names)] }];
   });
   for (const trace of generated.traces) await recordGeminiSuccess(trace);
   return normalized;
@@ -204,20 +274,22 @@ export async function redistributeCategories(
 
 export async function detectRequiredCases(
   words: AiWordInput[],
+  onProgress?: (completed: number) => Promise<void> | void,
 ): Promise<Array<{ id: string; requiredCase: 'nominativ' | 'akkusativ' | 'dativ' | 'genitiv' | null }>> {
   const generated = await generateBatchJson(
     AI_PROFILE_REQUIRED_CASE,
     words,
     'Допустимые значения requiredCase: nominativ, akkusativ, dativ, genitiv или null.',
+    onProgress,
   );
   const result = generated.results;
   const valid = new Set(['nominativ', 'akkusativ', 'dativ', 'genitiv']);
   const expected = new Set(words.map((word) => word.id));
-  if (result.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
   const seen = new Set<string>();
-  const normalized = result.map((item) => {
-    if (typeof item !== 'object' || item === null) throw new Error('INVALID_AI_RESPONSE');
+  const normalized = result.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return [];
     const row = item as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !expected.has(row.id) || seen.has(row.id)) return [];
     const requiredCase =
       row.requiredCase === null || row.requiredCase === 'null'
         ? null
@@ -225,17 +297,13 @@ export async function detectRequiredCases(
           ? row.requiredCase.trim().toLowerCase()
           : row.requiredCase;
     if (
-      typeof row.id !== 'string' ||
-      !expected.has(row.id) ||
-      seen.has(row.id) ||
       (requiredCase !== null && (typeof requiredCase !== 'string' || !valid.has(requiredCase)))
-    )
-      throw new Error('INVALID_AI_RESPONSE');
+    ) return [];
     seen.add(row.id);
-    return {
+    return [{
       id: row.id,
       requiredCase: requiredCase as 'nominativ' | 'akkusativ' | 'dativ' | 'genitiv' | null,
-    };
+    }];
   });
   for (const trace of generated.traces) await recordGeminiSuccess(trace);
   return normalized;
@@ -263,65 +331,63 @@ const PART_OF_SPEECH_VALUES = new Set(['noun', 'verb', 'adjective', 'adverb', 'o
 const REQUIRED_CASE_VALUES = new Set(['nominativ', 'akkusativ', 'dativ', 'genitiv']);
 
 function parseWordCheckCorrections(value: unknown): WordCheckCorrection[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value)) throw new Error('INVALID_AI_RESPONSE');
+  if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  return value.map((item) => {
-    if (typeof item !== 'object' || item === null) throw new Error('INVALID_AI_RESPONSE');
+  return value.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return [];
     const row = item as Record<string, unknown>;
     const field = row.field;
     const rawValue = row.value;
     if (typeof field !== 'string' || !WORD_CHECK_FIELDS.has(field as WordCheckField) || seen.has(field))
-      throw new Error('INVALID_AI_RESPONSE');
-    if (rawValue !== null && typeof rawValue !== 'string') throw new Error('INVALID_AI_RESPONSE');
-    if (typeof rawValue === 'string' && rawValue.length > 2000) throw new Error('INVALID_AI_RESPONSE');
+      return [];
+    if (rawValue !== null && typeof rawValue !== 'string') return [];
+    if (typeof rawValue === 'string' && rawValue.length > 2000) return [];
     if ((field === 'de' || field === 'ru') && (typeof rawValue !== 'string' || !rawValue.trim()))
-      throw new Error('INVALID_AI_RESPONSE');
+      return [];
     if (field === 'partOfSpeech' && rawValue !== null && !PART_OF_SPEECH_VALUES.has(rawValue))
-      throw new Error('INVALID_AI_RESPONSE');
+      return [];
     if (field === 'hilfsverb' && rawValue !== null && rawValue !== 'haben' && rawValue !== 'sein')
-      throw new Error('INVALID_AI_RESPONSE');
+      return [];
     if (field === 'requiredCase' && rawValue !== null && !REQUIRED_CASE_VALUES.has(rawValue))
-      throw new Error('INVALID_AI_RESPONSE');
+      return [];
     seen.add(field);
-    return { field: field as WordCheckField, value: typeof rawValue === 'string' ? rawValue.trim() : null };
+    return [{ field: field as WordCheckField, value: typeof rawValue === 'string' ? rawValue.trim() : null }];
   });
 }
 
-export async function checkWordsWithAI(words: AiWordInput[]): Promise<WordCheckResult[]> {
+export async function checkWordsWithAI(words: AiWordInput[], onProgress?: (completed: number) => Promise<void> | void): Promise<WordCheckResult[]> {
   const generated = await generateBatchJson(
     AI_PROFILE_WORD_CHECK,
     words,
     'Проверяй каждую запись полностью, включая все переданные формы и категорию. Помимо issues обязательно верни corrections: массив безопасных исправлений с полями field и value. Добавляй туда только изменения, в которых уверен; если уверенного исправления нет, верни corrections=[].',
+    onProgress,
   );
   const result = generated.results;
   const expected = new Set(words.map((word) => word.id));
-  if (result.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
   const seen = new Set<string>();
-  const checked = result.map((item) => {
-    if (typeof item !== 'object' || item === null) throw new Error('INVALID_AI_RESPONSE');
+  const checked = result.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return [];
     const row = item as Record<string, unknown>;
-    if (typeof row.id !== 'string' || !expected.has(row.id) || seen.has(row.id) || !Array.isArray(row.issues))
-      throw new Error('INVALID_AI_RESPONSE');
+    if (typeof row.id !== 'string' || !expected.has(row.id) || seen.has(row.id) || !Array.isArray(row.issues)) return [];
     seen.add(row.id);
-    const issues = row.issues.map((issue) => {
-      if (typeof issue !== 'object' || issue === null) throw new Error('INVALID_AI_RESPONSE');
+    const issues = row.issues.flatMap((issue) => {
+      if (typeof issue !== 'object' || issue === null) return [];
       const value = issue as Record<string, unknown>;
       if (
-        typeof value.field !== 'string' ||
+        typeof value.field !== 'string' || !WORD_CHECK_FIELDS.has(value.field as WordCheckField) ||
         (value.severity !== 'error' && value.severity !== 'warning') ||
         typeof value.message !== 'string' ||
         (value.suggestion !== undefined && typeof value.suggestion !== 'string')
       )
-        throw new Error('INVALID_AI_RESPONSE');
-      return {
+        return [];
+      return [{
         field: value.field,
         severity: value.severity as 'error' | 'warning',
-        message: value.message,
-        ...(value.suggestion ? { suggestion: value.suggestion } : {}),
-      };
+        message: value.message.slice(0, 1000),
+        ...(value.suggestion ? { suggestion: (value.suggestion as string).slice(0, 1000) } : {}),
+      }];
     });
-    return { id: row.id, issues, corrections: parseWordCheckCorrections(row.corrections) };
+    return [{ id: row.id, issues, corrections: parseWordCheckCorrections(row.corrections) }];
   });
   for (const trace of generated.traces) await recordGeminiSuccess(trace);
   return checked;

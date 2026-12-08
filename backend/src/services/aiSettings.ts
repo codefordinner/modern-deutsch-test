@@ -127,7 +127,7 @@ export const MAX_PICTURE_ANSWER_LENGTH = 10_000;
 export const MAX_WORD_FILL_CHARS = 50_000;
 export const MAX_WORD_FILL_WORDS = 1000;
 export const MAX_AI_BATCH_WORDS = 5000;
-export const DEFAULT_AI_BATCH_SIZE = 100;
+export const DEFAULT_AI_BATCH_SIZE = 40;
 
 export const PROFILES = {
   [AI_PROFILE_PICTURE_DESCRIPTION]: {
@@ -247,18 +247,16 @@ function sanitizeStored(value: unknown): StoredAISettings | null {
 
 export async function readStored(): Promise<StoredAISettings | null> {
   const row = await prisma.setting.findUnique({ where: { key: AI_SETTINGS_KEY } });
-  if (!row) return null;
-  try {
-    return sanitizeStored(JSON.parse(row.value));
-  } catch {
-    return null;
+  let value: StoredAISettings | null = null;
+  if (row) {
+    try { value = sanitizeStored(JSON.parse(row.value)); } catch { value = null; }
   }
+  configureAIRequestRateLimit(value?.requestsPerMinute ?? DEFAULT_AI_REQUESTS_PER_MINUTE);
+  return value;
 }
 
 async function readConfigured(): Promise<StoredAISettings | null> {
-  const value = await readStored();
-  configureAIRequestRateLimit(value?.requestsPerMinute ?? DEFAULT_AI_REQUESTS_PER_MINUTE);
-  return value;
+  return readStored();
 }
 
 export async function readAISettings(): Promise<AISettingsPublic> {

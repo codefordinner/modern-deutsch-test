@@ -11,6 +11,7 @@ import { resumeAudioRegeneration } from './backend/src/services/audio';
 import { recoverAIBulkJobs } from './backend/src/services/aiBulkJobs';
 import { startTelegramAuthCleanup } from './backend/src/services/telegramAuthCleanup';
 import { backfillProgressCounters } from './backend/src/services/learnerProgress';
+import { readStored as readAIStoredSettings } from './backend/src/services/aiSettings';
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = 'file:./dev.db';
@@ -83,6 +84,7 @@ async function startServer() {
       tuneSqlite()
         .catch((error) => console.error('[db] sqlite tuning failed:', error))
         .then(() => {
+          readAIStoredSettings().catch((error) => console.error('[ai] settings initialization failed:', error));
           backfillPartOfSpeech().catch((error) => console.error('[partOfSpeech] backfill failed:', error));
           backfillNormalizedKeys().catch((error) => console.error('[normalizedKeys] backfill failed:', error));
           resumeAudioRegeneration().catch((error) => console.error('[audio] regeneration resume failed:', error));

@@ -6,6 +6,7 @@ import { resumeAudioRegeneration } from './services/audio';
 import { recoverAIBulkJobs } from './services/aiBulkJobs';
 import { startTelegramAuthCleanup } from './services/telegramAuthCleanup';
 import { backfillProgressCounters } from './services/learnerProgress';
+import { readStored as readAIStoredSettings } from './services/aiSettings';
 
 const PORT = process.env.PORT || 3001;
 
@@ -22,6 +23,7 @@ app.listen(PORT, () => {
   tuneSqlite()
     .catch((error) => console.error('[db] sqlite tuning failed:', error))
     .then(() => {
+      readAIStoredSettings().catch((error) => console.error('[ai] settings initialization failed:', error));
       backfillPartOfSpeech().catch((error) => console.error('[partOfSpeech] backfill failed:', error));
       backfillNormalizedKeys().catch((error) => console.error('[normalizedKeys] backfill failed:', error));
       resumeAudioRegeneration().catch((error) => console.error('[audio] regeneration resume failed:', error));

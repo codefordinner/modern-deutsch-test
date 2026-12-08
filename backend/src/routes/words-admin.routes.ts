@@ -20,7 +20,7 @@ import { REQUIRED_CASES } from '@sprachfunke/shared';
 import { recordAIError } from '../services/aiErrorLog';
 import { AIServiceError } from '../services/aiErrorLog';
 import rateLimit from 'express-rate-limit';
-import { listAIBulkJobs, readAIBulkJob, startAIBulkJob } from '../services/aiBulkJobs';
+import { listAIBulkJobs, persistAIBulkJob, readAIBulkJob, startAIBulkJob } from '../services/aiBulkJobs';
 import { resolveWordCheckDuplicates } from '../services/wordCheckDuplicates';
 import { normalizeCategoryName } from '../services/wordCategories';
 
@@ -120,7 +120,7 @@ router.post('/ai/redistribute-categories', requireAdmin, aiBulkLimiter, async (r
     ]);
     if (words.length === 0) return res.json({ success: true, count: 0 });
     const job = startAIBulkJob(words.length, async (state) => {
-        const result = await redistributeCategories(words, categories.map((c) => c.name));
+        const result = await redistributeCategories(words, categories.map((c) => c.name), async (completed) => { state.completed = completed; await persistAIBulkJob(state); });
        const selectedIds = new Set(words.map((word) => word.id));
        const byName = new Map(categories.map((c) => [normalizeCategoryName(c.name), c.id]));
        const updates: Prisma.PrismaPromise<unknown>[] = [];
@@ -151,7 +151,7 @@ router.post('/ai/required-case', requireAdmin, aiBulkLimiter, async (req: Reques
       .map(({ id, de, ru }) => ({ id, de, ru }));
     if (words.length === 0) return res.status(400).json({ error: 'Среди выбранных слов нет глаголов' });
     const job = startAIBulkJob(words.length, async (state) => {
-        const result = await detectRequiredCases(words);
+        const result = await detectRequiredCases(words, async (completed) => { state.completed = completed; await persistAIBulkJob(state); });
        const selectedIds = new Set(words.map((word) => word.id));
        const updates: Prisma.PrismaPromise<unknown>[] = [];
        for (const item of result) if (selectedIds.has(item.id)) updates.push(prisma.word.update({ where: { id: item.id }, data: { requiredCase: item.requiredCase } }));
@@ -190,7 +190,7 @@ router.post('/ai/check', requireAdmin, aiBulkLimiter, async (req: Request, res: 
       return { id: word.id, issues };
     });
     const job = startAIBulkJob(rows.length, async (state) => {
-      const ai = await checkWordsWithAI(rows.map((word) => ({ id: word.id, de: word.de, ru: word.ru, category: categoryNames.get(word.id), partOfSpeech: word.partOfSpeech, plural: word.plural, feminine: word.feminine, praeteritum: word.praeteritum, partizip2: word.partizip2, hilfsverb: word.hilfsverb, praesensIch: word.praesensIch, praesensDu: word.praesensDu, praesensErSieEs: word.praesensErSieEs, praesensWir: word.praesensWir, praesensIhr: word.praesensIhr, praesensSie: word.praesensSie, requiredCase: word.requiredCase })));
+      const ai = await checkWordsWithAI(rows.map((word) => ({ id: word.id, de: word.de, ru: word.ru, category: categoryNames.get(word.id), partOfSpeech: word.partOfSpeech, plural: word.plural, feminine: word.feminine, praeteritum: word.praeteritum, partizip2: word.partizip2, hilfsverb: word.hilfsverb, praesensIch: word.praesensIch, praesensDu: word.praesensDu, praesensErSieEs: word.praesensErSieEs, praesensWir: word.praesensWir, praesensIhr: word.praesensIhr, praesensSie: word.praesensSie, requiredCase: word.requiredCase }), async (completed: number) => { state.completed = completed; await persistAIBulkJob(state); }));
       const byId = new Map(ai.map((item) => [item.id, item]));
       const result = structural.map((item) => {
         const checked = byId.get(item.id);

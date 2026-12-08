@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, RotateCcw, Send, SkipForward } from 'lucide-react';
-import { checkPictureAnswer, formatPictureAnswer, getPictures, type Picture, type PictureCheckResult } from '../api/pictures';
+import { checkPictureAnswer, formatPictureAnswer, getLatestPictureAIJob, getPictures, waitForPictureAIJob, type Picture, type PictureCheckResult } from '../api/pictures';
+import { ApiError } from '../api/request';
 import { reportError } from '../utils/toast';
 import { useAudioVisualizer } from '../hooks/useAudioVisualizer';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { getSpeechRecognition } from '../utils/dictation';
 import { addPictureAttempt, loadPictureProgress, savePictureProgress, type PictureProgress } from '../utils/pictureProgress';
+
+const pictureJobError = (code?: string) => new ApiError(code === 'AI_DAILY_CAP_REACHED'
+  ? 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.'
+  : code === 'AI_JOB_INTERRUPTED'
+    ? 'Задача прервана перезапуском сервера. Отправьте ответ ещё раз.'
+    : 'Проверка завершилась с ошибкой.', code === 'AI_DAILY_CAP_REACHED' ? 429 : 502);
 
 export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | null }) {
   const speechSupported = Boolean(getSpeechRecognition());
@@ -29,6 +36,8 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const [resumeMode, setResumeMode] = useState<'text' | 'voice' | null>(null);
   const [progress, setProgress] = useState<PictureProgress | null>(() => loadPictureProgress(learnerId));
   const answerRef = useRef(answer);
+  const picture = pictures.length ? pictures[index % pictures.length] : null;
+  const pictureId = picture?.id;
   const { start: startAudioVisualizer, stop: stopAudioVisualizer, waveBarRefs } = useAudioVisualizer();
   const { state: speechState, errorMessage: speechError, start: startSpeech, stop: stopSpeech } = useSpeechDictation({
     getCurrentText: () => answerRef.current,
@@ -51,12 +60,39 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   }, []);
 
   useEffect(() => {
+    if (!pictureId) return;
+    let active = true;
+    void getLatestPictureAIJob().then(async (latest) => {
+      if (!latest || !active || latest.resourceId !== pictureId) return;
+      let job = latest;
+      if (job.status === 'queued' || job.status === 'running') {
+        if (job.operation === 'picture-format') setFormatting(true);
+        else setChecking(true);
+        job = await waitForPictureAIJob(job.id);
+      }
+      if (!active) return;
+      if (job.status === 'completed' && job.result?.type === 'check' && job.result.pictureId === pictureId) {
+        setAnswer(job.result.answer);
+        answerRef.current = job.result.answer;
+        setResult(job.result.value);
+      }
+      if (job.status === 'completed' && job.result?.type === 'format') {
+        if (job.result.pictureId === pictureId) {
+          setAnswer(job.result.answer);
+          answerRef.current = job.result.answer;
+        }
+      }
+      if (job.status === 'failed') reportError(pictureJobError(job.error), 'Не удалось восстановить результат проверки');
+    }).catch((error) => { if (active) reportError(error, 'Не удалось восстановить результат проверки'); })
+      .finally(() => { if (active) { setChecking(false); setFormatting(false); } });
+    return () => { active = false; };
+  }, [pictureId]);
+
+  useEffect(() => {
     if (startedAt === null) return;
     const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, [startedAt]);
-  const picture = pictures.length ? pictures[index % pictures.length] : null;
-  const pictureId = picture?.id;
   useEffect(() => {
     answerRef.current = answer;
   }, [answer]);
@@ -86,7 +122,12 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     stopSpeech(); setStartedAt(null); setIsFinished(true); setHasTimedOut(false);
     if (inputMode !== 'voice' || !answer.trim()) return;
     setFormatting(true);
-    void formatPictureAnswer(picture?.id ?? '', answer).then((response) => response.answer)
+    void formatPictureAnswer(picture?.id ?? '', answer)
+      .then(({ jobId }) => waitForPictureAIJob(jobId))
+      .then((job) => {
+        if (job.status !== 'completed' || job.result?.type !== 'format') throw pictureJobError(job.error);
+        return job.result.answer;
+      })
       .then((formatted) => { setAnswer(formatted); answerRef.current = formatted; })
       .catch((error) => { reportError(error, 'Не удалось расставить знаки препинания. Текст можно исправить вручную.'); })
       .finally(() => setFormatting(false));
@@ -95,7 +136,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     if (checking || !picture || !answer.trim()) return;
     setChecking(true);
     try {
-      const result = await checkPictureAnswer(picture.id, answer);
+      const { jobId } = await checkPictureAnswer(picture.id, answer);
+      const job = await waitForPictureAIJob(jobId);
+      if (job.status !== 'completed' || job.result?.type !== 'check') throw pictureJobError(job.error);
+      const result = job.result.value;
       setResult(result);
       setProgress((current) => {
         const updated = addPictureAttempt(current, result);

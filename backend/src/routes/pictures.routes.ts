@@ -13,7 +13,9 @@ import {
   MAX_PICTURE_ANSWER_LENGTH,
 } from '../services/aiSettings';
 import { registerAiUsage, releaseAiUsage } from '../services/aiUsage';
-import { recordAIError } from '../services/aiErrorLog';
+import { AIServiceError, recordAIError } from '../services/aiErrorLog';
+import { claimLearnerJob, persistAIBulkJob, readAIBulkJob, readLatestLearnerJob, releaseLearnerJob, startAIBulkJob } from '../services/aiBulkJobs';
+import type { AIBulkJob } from '../services/aiBulkJobs';
 
 const router = Router();
 const IMAGE_PATTERN = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -35,6 +37,28 @@ const pictureFormatLimiter = rateLimit({
   keyGenerator: (_req, res) => `learner:${String(res.locals.learner.id)}`,
   message: { error: 'Слишком много обработок диктовки. Подождите минуту.' },
 });
+
+const pictureAIErrorMessages: Record<string, [number, string]> = {
+  MISSING_API_KEY: [503, 'Проверка ИИ пока не настроена'],
+  MISSING_MODEL: [503, 'Для проверки не выбрана модель Gemini'],
+  INVALID_API_KEY: [503, 'Ключ Gemini недействителен'],
+  EMPTY_ANSWER: [400, 'Введите описание перед отправкой'],
+  ANSWER_TOO_LONG: [400, 'Описание не должно быть длиннее 10 000 символов'],
+  AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
+  AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
+  AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
+  AI_RESPONSE_BLOCKED: [502, 'Gemini не смог проверить этот текст. Попробуйте переформулировать ответ.'],
+  AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным. Попробуйте ещё раз.'],
+  GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
+  INVALID_AI_RESPONSE: [502, 'ИИ вернул некорректный результат проверки'],
+  GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
+};
+
+function sendPictureAIError(res: Response, error: unknown, fallback: string) {
+  const code = error instanceof AIServiceError ? error.code : error instanceof Error ? error.message : '';
+  const result = pictureAIErrorMessages[code];
+  return res.status(result?.[0] ?? 500).json({ error: result?.[1] ?? fallback });
+}
 
 const META_SELECT = {
   id: true,
@@ -75,6 +99,26 @@ router.get('/', requireLearner, async (_req: Request, res: Response) => {
     res.json(pictures.map((picture) => serializePicture(picture, false)));
   } catch {
     res.status(500).json({ error: 'Не удалось загрузить картинки' });
+  }
+});
+
+router.get('/ai-jobs/latest', requireLearner, async (_req: Request, res: Response) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(await readLatestLearnerJob(res.locals.learner.id));
+  } catch {
+    return res.status(500).json({ error: 'Не удалось загрузить результат проверки' });
+  }
+});
+
+router.get('/ai-jobs/:jobId', requireLearner, async (req: Request, res: Response) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const job = await readAIBulkJob(req.params.jobId);
+    if (!job || job.ownerId !== res.locals.learner.id) return res.status(404).json({ error: 'Задача не найдена' });
+    return res.json(job);
+  } catch {
+    return res.status(500).json({ error: 'Не удалось загрузить результат проверки' });
   }
 });
 
@@ -218,7 +262,9 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
 });
 
 router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (req: Request, res: Response) => {
+  const learnerId = res.locals.learner.id as string;
   let reservationDay: string | undefined;
+  let claimed = false;
   try {
     const picture = await prisma.picture.findFirst({
       where: { id: req.params.id, isActive: true },
@@ -230,42 +276,49 @@ router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (r
     if (req.body.answer.length > MAX_PICTURE_ANSWER_LENGTH)
       return res.status(400).json({ error: 'Описание не должно быть длиннее 10 000 символов' });
     await assertAIProfileConfigured(AI_PROFILE_PICTURE_FORMAT);
-    const usage = await registerAiUsage(res.locals.learner.id);
-    if (!usage.allowed)
-      return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
-    reservationDay = usage.day;
-    return res.json({ answer: await formatPictureAnswer(req.body.answer) });
+    claimed = claimLearnerJob(learnerId);
+    if (!claimed) return res.status(409).json({ error: 'Дождитесь завершения предыдущей проверки.' });
+    const pictureId = picture.id;
+    const answer = req.body.answer as string;
+    let taskJobId: string | undefined;
+    let taskJob: AIBulkJob | undefined;
+    const job = startAIBulkJob(1, async (currentJob) => {
+      taskJob = currentJob;
+      taskJobId = currentJob.id;
+      const usage = await registerAiUsage(learnerId, currentJob.id);
+      if (!usage.allowed) throw new AIServiceError('AI_DAILY_CAP_REACHED');
+      reservationDay = usage.day;
+      currentJob.quotaDay = usage.day;
+      const formatted = await formatPictureAnswer(answer);
+      currentJob.result = { type: 'format', answer: formatted, pictureId };
+      currentJob.completed = 1;
+      await persistAIBulkJob(currentJob);
+      return 1;
+    }, async (error) => {
+      if (reservationDay && taskJobId) {
+        try {
+          await releaseAiUsage(learnerId, reservationDay, taskJobId);
+          reservationDay = undefined;
+          if (taskJob) taskJob.quotaDay = undefined;
+        } catch (releaseError) { console.error('[ai] could not release learner quota reservation:', releaseError); }
+      }
+      await recordAIError({ operation: 'picture-format', profileId: 'pictureAnswerFormat', error }).catch(() => undefined);
+    }, learnerId, undefined, 'picture-format', pictureId);
+    claimed = false;
+    return res.status(202).json({ jobId: job.id });
   } catch (error) {
-    if (reservationDay) {
-      await releaseAiUsage(res.locals.learner.id, reservationDay).catch((releaseError) => {
-        console.error('[ai] could not release learner quota reservation:', releaseError);
-      });
-    }
-    await recordAIError({ operation: 'picture-format', profileId: 'pictureAnswerFormat', error }).catch(
-      () => undefined,
-    );
-    const messages: Record<string, [number, string]> = {
-      MISSING_API_KEY: [503, 'Обработка диктовки пока не настроена'],
-      MISSING_MODEL: [503, 'Для обработки диктовки не выбрана модель Gemini'],
-      INVALID_API_KEY: [503, 'Ключ Gemini недействителен'],
-      EMPTY_ANSWER: [400, 'Введите описание перед обработкой'],
-      ANSWER_TOO_LONG: [400, 'Описание не должно быть длиннее 10 000 символов'],
-      AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
-      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
-      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
-      AI_RESPONSE_BLOCKED: [502, 'Gemini не смог обработать этот текст. Попробуйте переформулировать ответ.'],
-      AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным. Попробуйте ещё раз.'],
-      GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
-      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
-      INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
-    };
-    const result = error instanceof Error ? messages[error.message] : undefined;
-    return res.status(result?.[0] ?? 500).json({ error: result?.[1] ?? 'Не удалось обработать диктовку' });
+    if (claimed) releaseLearnerJob(learnerId);
+    if (error instanceof AIServiceError && error.code === 'AI_DAILY_CAP_REACHED')
+      return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
+    await recordAIError({ operation: 'picture-format', profileId: AI_PROFILE_PICTURE_FORMAT, error }).catch(() => undefined);
+    return sendPictureAIError(res, error, 'Не удалось обработать диктовку');
   }
 });
 
 router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req: Request, res: Response) => {
+  const learnerId = res.locals.learner.id as string;
   let reservationDay: string | undefined;
+  let claimed = false;
   try {
     const picture = await prisma.picture.findFirst({ where: { id: req.params.id, isActive: true } });
     if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
@@ -282,43 +335,47 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
     }
     // Spending guard: this endpoint bills Gemini, so cap total daily usage regardless of IP.
     await assertAIProfileConfigured(AI_PROFILE_PICTURE_CHECK);
-    const usage = await registerAiUsage(res.locals.learner.id);
-    if (!usage.allowed)
-      return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
-    reservationDay = usage.day;
-    const result = await checkPictureAnswer({
+    claimed = claimLearnerJob(learnerId);
+    if (!claimed) return res.status(409).json({ error: 'Дождитесь завершения предыдущей проверки.' });
+    const pictureId = picture.id;
+    const input = {
       imageDataUrl: picture.dataUrl,
       reference: picture.description || '',
-      answer: req.body?.answer,
-      severity,
-    });
-    return res.json(result);
-  } catch (error) {
-    if (reservationDay) {
-      await releaseAiUsage(res.locals.learner.id, reservationDay).catch((releaseError) => {
-        console.error('[ai] could not release learner quota reservation:', releaseError);
-      });
-    }
-    await recordAIError({ operation: 'picture-check', profileId: 'pictureAnswerCheck', error }).catch(
-      () => undefined,
-    );
-    const messages: Record<string, [number, string]> = {
-      MISSING_API_KEY: [503, 'Проверка ИИ пока не настроена'],
-      MISSING_MODEL: [503, 'Для проверки не выбрана модель Gemini'],
-      EMPTY_ANSWER: [400, 'Введите описание перед отправкой'],
-      ANSWER_TOO_LONG: [400, 'Описание не должно быть длиннее 10 000 символов'],
-      AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
-      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
-      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
-      AI_RESPONSE_BLOCKED: [502, 'Gemini не смог проверить этот текст. Попробуйте переформулировать ответ.'],
-      AI_RESPONSE_TRUNCATED: [502, 'Ответ Gemini получился неполным. Попробуйте ещё раз.'],
-      INVALID_API_KEY: [503, 'Ключ Gemini недействителен'],
-      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
-      INVALID_AI_RESPONSE: [502, 'ИИ вернул некорректный результат проверки'],
-      GEMINI_UNAVAILABLE: [502, 'Gemini временно недоступен'],
+      answer: req.body.answer as string,
+      severity: severity as number | undefined,
     };
-    const result = error instanceof Error ? messages[error.message] : undefined;
-    return res.status(result?.[0] ?? 500).json({ error: result?.[1] ?? 'Не удалось проверить описание' });
+    let taskJobId: string | undefined;
+    let taskJob: AIBulkJob | undefined;
+    const job = startAIBulkJob(1, async (currentJob) => {
+      taskJob = currentJob;
+      taskJobId = currentJob.id;
+      const usage = await registerAiUsage(learnerId, currentJob.id);
+      if (!usage.allowed) throw new AIServiceError('AI_DAILY_CAP_REACHED');
+      reservationDay = usage.day;
+      currentJob.quotaDay = usage.day;
+      const result = await checkPictureAnswer(input);
+      currentJob.result = { type: 'check', value: result, answer: input.answer, pictureId };
+      currentJob.completed = 1;
+      await persistAIBulkJob(currentJob);
+      return 1;
+    }, async (error) => {
+      if (reservationDay && taskJobId) {
+        try {
+          await releaseAiUsage(learnerId, reservationDay, taskJobId);
+          reservationDay = undefined;
+          if (taskJob) taskJob.quotaDay = undefined;
+        } catch (releaseError) { console.error('[ai] could not release learner quota reservation:', releaseError); }
+      }
+      await recordAIError({ operation: 'picture-check', profileId: AI_PROFILE_PICTURE_CHECK, error }).catch(() => undefined);
+    }, learnerId, undefined, 'picture-check', pictureId);
+    claimed = false;
+    return res.status(202).json({ jobId: job.id });
+  } catch (error) {
+    if (claimed) releaseLearnerJob(learnerId);
+    if (error instanceof AIServiceError && error.code === 'AI_DAILY_CAP_REACHED')
+      return res.status(429).json({ error: 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.' });
+    await recordAIError({ operation: 'picture-check', profileId: AI_PROFILE_PICTURE_CHECK, error }).catch(() => undefined);
+    return sendPictureAIError(res, error, 'Не удалось проверить описание');
   }
 });
 

@@ -13,12 +13,14 @@ import {
   checkAISettings,
   clearAIErrorLogs,
   fetchAIErrorLogs,
+  fetchAIErrorLog,
   fetchAIModels,
+  fetchAIQueue,
   fetchAISettings,
   resetAIPrompt,
-  retryAIQueueItem,
   saveAISettings,
   type AIErrorLog,
+  type AIErrorLogDetail,
   type AIModel,
   type AISettingsResponse,
   type AIQueueSnapshot,
@@ -55,6 +57,7 @@ const AI_ERROR_LABELS: Record<string, string> = {
   AI_TIMEOUT: "Gemini не ответил вовремя.",
   AI_QUEUE_TIMEOUT: "Очередь ИИ перегружена.",
   AI_RATE_LIMITED: "Gemini временно ограничил запросы.",
+  AI_DAILY_CAP_REACHED: "Исчерпан дневной лимит платных запросов к ИИ.",
   AI_RESPONSE_BLOCKED: "Gemini заблокировал ответ.",
   AI_RESPONSE_TRUNCATED: "Ответ Gemini получился неполным.",
   GEMINI_REQUEST_FAILED: "Gemini отклонил запрос. Проверьте настройки профиля.",
@@ -130,13 +133,15 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   const [requestsPerMinute, setRequestsPerMinute] = useState(10);
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<AIErrorLog[]>([]);
+  const [logDetails, setLogDetails] = useState<Record<string, AIErrorLogDetail>>({});
+  const [logDetailsOpen, setLogDetailsOpen] = useState<string | null>(null);
+  const [logDetailsBusy, setLogDetailsBusy] = useState<string | null>(null);
   const [logsLoaded, setLogsLoaded] = useState(false);
   const [logsBusy, setLogsBusy] = useState(false);
   const [logCounts, setLogCounts] = useState({ completed: 0, errors: 0 });
   const [queue, setQueue] = useState<AIQueueSnapshot | null>(null);
   const [bulkJobs, setBulkJobs] = useState<AIBulkJob[]>([]);
   const [logFilter, setLogFilter] = useState("all");
-  const [retrying, setRetrying] = useState<string | null>(null);
   const [logSubtab, setLogSubtab] = useState<LogSubtab>("errors");
   const [hasChosenLogTab, setHasChosenLogTab] = useState(false);
   const [profiles, setProfiles] = useState<Record<string, ProfileEditors>>({
@@ -144,18 +149,18 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     [PICTURE_FORMAT_PROFILE]: { model: "", prompt: "", severity: 3 },
     [CHECK_PROFILE]: { model: "", prompt: "", severity: 3 },
     [WORD_FILL_PROFILE]: { model: "", prompt: "", severity: 3 },
-    [CATEGORY_PROFILE]: { model: "", prompt: "", severity: 3, batchSize: 100 },
+    [CATEGORY_PROFILE]: { model: "", prompt: "", severity: 3, batchSize: 40 },
     [REQUIRED_CASE_PROFILE]: {
       model: "",
       prompt: "",
       severity: 3,
-      batchSize: 100,
+      batchSize: 40,
     },
     [WORD_CHECK_PROFILE]: {
       model: "",
       prompt: "",
       severity: 3,
-      batchSize: 100,
+      batchSize: 40,
     },
   });
 
@@ -181,7 +186,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
           model: result.profiles[id]?.model ?? "",
           prompt: result.profiles[id]?.prompt ?? "",
           severity: result.profiles[id]?.severity ?? 3,
-          batchSize: result.profiles[id]?.batchSize ?? 100,
+          batchSize: result.profiles[id]?.batchSize ?? 40,
         };
       }
       setProfiles(next);
@@ -240,8 +245,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
       }
     };
     const refresh = () => {
-      void getAIBulkJobs()
-        .then((result) => setBulkJobs(result.jobs))
+      void Promise.all([getAIBulkJobs(), fetchAIQueue()])
+        .then(([jobs, snapshot]) => { setBulkJobs(jobs.jobs); setQueue(snapshot); })
         .catch(() => undefined);
     };
     refresh();
@@ -318,6 +323,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     try {
       await clearAIErrorLogs();
       setLogs([]);
+      setLogDetails({});
+      setLogDetailsOpen(null);
       setLogCounts({ completed: 0, errors: 0 });
       showToast("Журнал ошибок ИИ очищен", "success");
     } catch (error) {
@@ -327,16 +334,17 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     }
   };
 
-  const retry = async (id: string) => {
-    setRetrying(id);
+  const toggleLogDetails = async (id: string) => {
+    if (logDetailsOpen === id) { setLogDetailsOpen(null); return; }
+    setLogDetailsOpen(id);
+    if (logDetails[id]) return;
+    setLogDetailsBusy(id);
     try {
-      await retryAIQueueItem(id);
-      showToast("Запрос снова поставлен в очередь", "success");
-    } catch (error) {
-      reportError(error, "Не удалось повторить запрос");
-    } finally {
-      setRetrying(null);
+      const detail = await fetchAIErrorLog(id);
+      setLogDetails((current) => ({ ...current, [id]: detail }));
     }
+    catch (error) { reportError(error, "Не удалось загрузить детали записи ИИ"); }
+    finally { setLogDetailsBusy(null); }
   };
 
   const profileBlock = (
@@ -436,7 +444,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
               min="10"
               max="1000"
               step="10"
-              value={profiles[id].batchSize ?? 100}
+              value={profiles[id].batchSize ?? 40}
               onChange={(event) =>
                 setProfile(id, { batchSize: Number(event.target.value) })
               }
@@ -582,17 +590,6 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                       {AI_JOB_ERROR_LABELS[item.error] ?? item.error}
                     </div>
                   )}
-                  {item.error !== "AI_JOB_INTERRUPTED" && (
-                    <button
-                      type="button"
-                      className="btn-secondary ai-retry-button"
-                      disabled={retrying === item.id}
-                      onClick={() => void retry(item.id)}
-                    >
-                      <RotateCcw size={14} />{" "}
-                      {retrying === item.id ? "Ставим…" : "Повторить запрос"}
-                    </button>
-                  )}
                 </div>
               ))}
               {failedBulkJobs.map((job) => (
@@ -672,22 +669,21 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                     </dd>
                   </div>
                   <div>
+                    <dt>Ожидание очереди</dt>
+                    <dd>{log.queueWaitMs === null ? "—" : `${log.queueWaitMs} мс`}</dd>
+                  </div>
+                  <div>
                     <dt>Профиль</dt>
                     <dd>{log.profileId ?? "—"}</dd>
                   </div>
                 </dl>
-                {log.prompt && (
-                  <details className="ai-log-details">
-                    <summary>Отправленный промпт</summary>
-                    <pre>{log.prompt}</pre>
-                  </details>
-                )}
-                {log.response && (
-                  <details className="ai-log-details">
-                    <summary>Ответ Gemini</summary>
-                    <pre>{log.response}</pre>
-                  </details>
-                )}
+                <button type="button" className="btn-secondary" aria-expanded={logDetailsOpen === log.id} onClick={() => void toggleLogDetails(log.id)}>
+                  {logDetailsBusy === log.id ? "Загружаем детали…" : logDetailsOpen === log.id ? "Скрыть детали" : "Показать промпт и ответ"}
+                </button>
+                {logDetailsOpen === log.id && logDetails[log.id] && <>
+                  {logDetails[log.id].prompt && <details className="ai-log-details"><summary>Отправленный промпт</summary><pre>{logDetails[log.id].prompt}</pre></details>}
+                  {logDetails[log.id].response && <details className="ai-log-details"><summary>Ответ Gemini</summary><pre>{logDetails[log.id].response}</pre></details>}
+                </>}
                 {log.errorCode !== "AI_OK" && log.message !== log.errorCode && (
                   <details className="ai-log-details">
                     <summary>Техническая информация</summary>

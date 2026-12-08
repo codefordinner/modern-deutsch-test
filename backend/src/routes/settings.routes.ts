@@ -15,8 +15,8 @@ import {
   writeAudioSettings,
 } from '../services/audioSettings';
 import { checkAISettings, fetchGeminiModels, generateWordFill, readAISettings, resetAIProfile, writeAISettings } from '../services/aiSettings';
-import { clearAIErrorLogs, countAIErrorLogs, readAIErrorLogs, recordAIError } from '../services/aiErrorLog';
-import { readAIQueue, retryAI, subscribeAIQueue } from '../services/aiQueue';
+import { clearAIErrorLogs, countAIErrorLogs, readAIErrorLog, readAIErrorLogs, recordAIError } from '../services/aiErrorLog';
+import { readAIQueue, subscribeAIQueue } from '../services/aiQueue';
 import { startAIBulkJob, readAIBulkJob } from '../services/aiBulkJobs';
 import rateLimit from 'express-rate-limit';
 
@@ -84,6 +84,17 @@ router.get('/ai/logs', requireAdmin, async (req, res) => {
   }
 });
 
+router.get('/ai/logs/:id', requireAdmin, async (req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const log = await readAIErrorLog(req.params.id);
+    if (!log) return res.status(404).json({ error: 'Запись журнала не найдена' });
+    return res.json(log);
+  } catch {
+    return res.status(500).json({ error: 'Не удалось загрузить запись журнала ИИ' });
+  }
+});
+
 router.get('/ai/queue', requireAdmin, (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'text/event-stream');
@@ -100,12 +111,6 @@ router.get('/ai/queue', requireAdmin, (req, res) => {
 router.get('/ai/queue/state', requireAdmin, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(readAIQueue());
-});
-
-router.post('/ai/queue/:id/retry', requireAdmin, (req, res) => {
-  const item = retryAI(req.params.id);
-  if (!item) return res.status(404).json({ error: 'Задача уже выполняется, не завершилась с ошибкой или больше недоступна' });
-  return res.status(202).json({ item });
 });
 
 router.delete('/ai/logs', requireAdmin, async (_req, res) => {
@@ -134,7 +139,7 @@ router.post('/ai/word-fill', requireAdmin, wordFillLimiter, (req, res) => {
 
 router.get('/ai/word-fill/jobs/:jobId', requireAdmin, async (req, res) => {
   const job = await readAIBulkJob(req.params.jobId);
-  if (!job || job.result === undefined && job.status !== 'failed') return res.status(404).json({ error: 'Задача заполнения не найдена' });
+  if (!job) return res.status(404).json({ error: 'Задача заполнения не найдена' });
   return res.json(job);
 });
 

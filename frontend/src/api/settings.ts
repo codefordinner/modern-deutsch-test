@@ -28,22 +28,22 @@ export interface AIErrorLog {
   errorCode: string;
   providerStatus: number | null;
   message: string;
-  prompt: string | null;
-  response: string | null;
   durationMs: number | null;
+  queueWaitMs: number | null;
   createdAt: string;
 }
+export interface AIErrorLogDetail extends AIErrorLog { prompt: string | null; response: string | null }
 
 export interface AIErrorLogCounts {
   completed: number;
   errors: number;
 }
 export const fetchAIErrorLogs = (limit = 200) => request<{ logs: AIErrorLog[]; counts: AIErrorLogCounts }>(`/settings/ai/logs?limit=${limit}`, { auth: true });
+export const fetchAIErrorLog = (id: string) => request<AIErrorLogDetail>(`/settings/ai/logs/${encodeURIComponent(id)}`, { auth: true });
 export const clearAIErrorLogs = () => request<{ ok: boolean }>('/settings/ai/logs', { method: 'DELETE', auth: true });
 export interface AIQueueItem { id: string; operation: string; profileId?: string; model?: string; status: 'queued' | 'running' | 'completed' | 'failed'; createdAt: string; startedAt?: string; finishedAt?: string; error?: string }
 export interface AIQueueSnapshot { items: AIQueueItem[]; active: number; waiting: number; concurrency: number }
 export const fetchAIQueue = () => request<AIQueueSnapshot>('/settings/ai/queue/state', { auth: true });
-export const retryAIQueueItem = (id: string) => request<{ item: AIQueueItem }>(`/settings/ai/queue/${encodeURIComponent(id)}/retry`, { method: 'POST', auth: true });
 
 export interface WordFillResult { json: string; count: number }
 export interface WordFillJob {

@@ -107,6 +107,7 @@ model AiErrorLog {
   prompt        String?
   response      String?
   durationMs     Int?
+  queueWaitMs    Int?
   createdAt      DateTime @default(now())
 
   @@index([createdAt])
@@ -148,6 +149,10 @@ model AudioRegenerationJob {
 /// retained as a visible failed record after restart.
 model AiBulkJob {
   id         String   @id
+  ownerId    String?
+  quotaDay   String?
+  operation  String?
+  resourceId String?
   status     String
   total      Int
   completed  Int      @default(0)
