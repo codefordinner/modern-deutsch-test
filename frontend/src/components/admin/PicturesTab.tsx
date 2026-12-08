@@ -78,6 +78,7 @@ export function PicturesTab() {
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const aiBusyRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -146,6 +147,7 @@ export function PicturesTab() {
   const fillWithAI = async (id: string) => {
     if (aiBusyRef.current) return;
     aiBusyRef.current = true;
+    setAiBusy(true);
     setBusy(true);
     try {
       const result = await generatePictureDescription(id);
@@ -159,6 +161,7 @@ export function PicturesTab() {
       reportError(error, "Не удалось заполнить описание через ИИ");
     } finally {
       aiBusyRef.current = false;
+      setAiBusy(false);
       setBusy(false);
     }
   };
@@ -365,7 +368,7 @@ export function PicturesTab() {
                       onClick={() => void fillWithAI(picture.id)}
                     >
                       <Sparkles size={14} />{" "}
-                      {busy ? "ИИ обрабатывает…" : "Заполнить с помощью ИИ"}
+                      {aiBusy ? "ИИ обрабатывает…" : "Заполнить с помощью ИИ"}
                     </button>
                     <button
                       type="button"
