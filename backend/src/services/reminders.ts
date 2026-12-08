@@ -242,7 +242,7 @@ export async function takeDueReminders(now = new Date()) {
     select: { userId: true, data: true },
   });
   const legacyByUser = new Map(legacyProgress.map((progress) => [progress.userId, progressCountersFromRaw(progress.data)]));
-  const due: Array<{ telegramId: string; text: string }> = [];
+  const due: Array<{ telegramId: string; slot: string; text: string }> = [];
   for (const row of rows) {
     let prefs = DEFAULT_PREFERENCES;
     try {
@@ -272,26 +272,51 @@ export async function takeDueReminders(now = new Date()) {
         : row.user.progress,
       local.date,
     );
-    if (prefs.mode === 'incomplete' && !snoozeDue && progress.goal > 0 && progress.count >= progress.goal) continue;
+    if (prefs.mode === 'incomplete' && progress.goal > 0 && progress.count >= progress.goal) {
+      if (snoozeDue) {
+        await prisma.reminderSettings.updateMany({
+          where: { userId: row.userId, snoozeUntil: row.snoozeUntil },
+          data: { snoozeUntil: null },
+        });
+      }
+      continue;
+    }
 
     const slot = snoozeDue ? `snooze:${row.snoozeUntil!.toISOString()}` : scheduled!.slot;
-    const update = await prisma.reminderSettings.updateMany({
-      where: {
-        userId: row.userId,
-        lastSentSlot: row.lastSentSlot,
-        ...(snoozeDue ? { snoozeUntil: row.snoozeUntil } : {}),
-      },
-      data: { lastSentSlot: slot, ...(snoozeDue ? { snoozeUntil: null } : {}) },
-    });
-    if (update.count !== 1) continue;
     due.push({
       telegramId: row.user.telegramId,
+      slot,
       text: prefs.mode === 'incomplete' && progress.goal > 0
         ? `Пора позаниматься немецким! Цель на сегодня: ${progress.count} из ${progress.goal} ответов.`
         : 'Пора позаниматься немецким! Открой BlitzDeutsch и продолжай обучение.',
     });
   }
   return due;
+}
+
+export async function markReminderSent(telegramId: string, slot: string) {
+  const user = await prisma.telegramUser.findUnique({
+    where: { telegramId },
+    select: { id: true },
+  });
+  if (!user) return false;
+
+  const snoozeMatch = /^snooze:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)$/.exec(slot);
+  const scheduledMatch = /^(\d{4}-\d{2}-\d{2}):((?:[01]\d|2[0-3]):[0-5]\d)$/.exec(slot);
+  if (!snoozeMatch && !scheduledMatch) return false;
+
+  const result = await prisma.reminderSettings.updateMany({
+    where: {
+      userId: user.id,
+      mode: { not: 'off' },
+      ...(snoozeMatch ? { snoozeUntil: new Date(snoozeMatch[1]) } : {}),
+    },
+    data: {
+      lastSentSlot: slot,
+      ...(snoozeMatch ? { snoozeUntil: null } : {}),
+    },
+  });
+  return result.count === 1;
 }
 
 export async function snoozeReminder(telegramId: string, minutes: 15 | 60) {

@@ -8,7 +8,7 @@ import { isPartOfSpeech } from '../services/partOfSpeech';
 import { ImportFormatError } from '../services/wordImport';
 import { importWords } from '../services/wordImportService';
 import { digestChallengeCode } from '../services/telegramAuth';
-import { snoozeReminder, takeDueReminders } from '../services/reminders';
+import { markReminderSent, snoozeReminder, takeDueReminders } from '../services/reminders';
 
 const router = Router();
 const requireHermesToken = (req: Request, res: Response, next: NextFunction) => {
@@ -155,6 +155,19 @@ router.get('/telegram/reminders/due', requireTelegramBotSecret, async (_req, res
   try {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ reminders: await takeDueReminders() });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/telegram/reminders/sent', requireTelegramBotSecret, async (req, res, next) => {
+  try {
+    const telegramId = typeof req.body?.telegramId === 'string' ? req.body.telegramId : '';
+    const slot = typeof req.body?.slot === 'string' ? req.body.slot : '';
+    if (!/^\d{1,20}$/.test(telegramId) || slot.length > 80) {
+      return res.status(400).json({ error: 'Некорректный запрос подтверждения напоминания.' });
+    }
+    return res.json({ success: await markReminderSent(telegramId, slot) });
   } catch (error) {
     return next(error);
   }

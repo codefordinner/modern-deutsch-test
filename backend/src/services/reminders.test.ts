@@ -41,7 +41,7 @@ test('zonedReminderTime uses the learner timezone, including day boundaries', ()
     });
 });
 
-test('takeDueReminders honors completed goals and sends each schedule slot once', async (t) => {
+test('takeDueReminders retries until delivery is acknowledged and resets completed goals next day', async (t) => {
   const { prisma } = await import('../db');
   const suffix = `${Date.now()}-${Math.random()}`;
   const completedUser = await prisma.telegramUser.create({
@@ -50,8 +50,11 @@ test('takeDueReminders honors completed goals and sends each schedule slot once'
   const noGoalUser = await prisma.telegramUser.create({
     data: { telegramId: `reminder-no-goal-${suffix}` },
   });
+  const snoozedUser = await prisma.telegramUser.create({
+    data: { telegramId: `reminder-snoozed-${suffix}` },
+  });
   t.after(async () => {
-    await prisma.telegramUser.deleteMany({ where: { id: { in: [completedUser.id, noGoalUser.id] } } });
+    await prisma.telegramUser.deleteMany({ where: { id: { in: [completedUser.id, noGoalUser.id, snoozedUser.id] } } });
     await prisma.$disconnect();
   });
   const sharedProgress = (dailyGoal: number, count: number) => JSON.stringify({
@@ -62,6 +65,7 @@ test('takeDueReminders honors completed goals and sends each schedule slot once'
     data: [
       { userId: completedUser.id, data: sharedProgress(5, 5) },
       { userId: noGoalUser.id, data: sharedProgress(0, 0) },
+      { userId: snoozedUser.id, data: sharedProgress(5, 5) },
     ],
   });
   await prisma.reminderSettings.createMany({
@@ -75,7 +79,31 @@ test('takeDueReminders honors completed goals and sends each schedule slot once'
   });
 
   const now = new Date('2026-01-04T09:00:00.000Z');
-  const first = await (await import('./reminders')).takeDueReminders(now);
+  await prisma.reminderSettings.create({
+    data: {
+      userId: snoozedUser.id,
+      mode: 'incomplete',
+      times: '["09:00"]',
+      days: '[0,1,2,3,4,5,6]',
+      timezone: 'UTC',
+      snoozeUntil: new Date(now.getTime() - 60_000),
+    },
+  });
+  const reminders = await import('./reminders');
+  const first = await reminders.takeDueReminders(now);
   assert.deepEqual(first.map(({ telegramId }) => telegramId), [noGoalUser.telegramId]);
-  assert.deepEqual(await (await import('./reminders')).takeDueReminders(now), []);
+  assert.equal((await prisma.reminderSettings.findUnique({ where: { userId: snoozedUser.id } }))?.snoozeUntil, null);
+  assert.deepEqual(await reminders.takeDueReminders(now), first);
+  assert.equal(await reminders.markReminderSent(noGoalUser.telegramId, first[0].slot), true);
+  assert.deepEqual(await reminders.takeDueReminders(now), []);
+
+  const tomorrow = await reminders.takeDueReminders(new Date('2026-01-05T09:00:00.000Z'));
+  assert.deepEqual(
+    tomorrow.map(({ telegramId }) => telegramId).sort(),
+    [completedUser.telegramId, noGoalUser.telegramId, snoozedUser.telegramId].sort(),
+  );
+  for (const reminder of tomorrow) {
+    assert.equal(await reminders.markReminderSent(reminder.telegramId, reminder.slot), true);
+  }
+  assert.deepEqual(await reminders.takeDueReminders(new Date('2026-01-05T09:00:00.000Z')), []);
 });

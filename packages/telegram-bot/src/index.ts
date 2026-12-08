@@ -56,7 +56,7 @@ const botRequest = async <T>(path: string, body?: unknown): Promise<T> => {
 };
 
 const notifyDueReminders = async () => {
-  const { reminders } = await botRequest<{ reminders: Array<{ telegramId: string; text: string }> }>('reminders/due');
+  const { reminders } = await botRequest<{ reminders: Array<{ telegramId: string; slot: string; text: string }> }>('reminders/due');
   for (const reminder of reminders) {
     const chatId = Number(reminder.telegramId);
     if (!Number.isSafeInteger(chatId)) continue;
@@ -68,7 +68,19 @@ const notifyDueReminders = async () => {
         ]],
       });
     } catch {
-      // Keep a blocked or unavailable chat from preventing delivery to other learners.
+      // The unacknowledged slot is returned again while it remains in the catch-up window.
+      console.error('[telegram-bot] Reminder delivery failed; will retry');
+      continue;
+    }
+    try {
+      const result = await botRequest<{ success: boolean }>('reminders/sent', {
+        telegramId: reminder.telegramId,
+        slot: reminder.slot,
+      });
+      if (!result.success) console.error('[telegram-bot] Reminder acknowledgement was rejected');
+    } catch {
+      // Delivery succeeded but the acknowledgement may be retried, so a duplicate is possible.
+      console.error('[telegram-bot] Reminder acknowledgement failed');
     }
   }
 };
