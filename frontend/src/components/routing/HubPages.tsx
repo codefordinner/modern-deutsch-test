@@ -206,15 +206,17 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                 Высота столбца показывает число ответов за день; выделенная часть — правильные ответы, контрастная — ошибки.
                 Точность за период: {historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%.
               </figcaption>
-              <div className="progress-chart-bars" role="img" aria-label="Столбчатый график ответов за последние 30 дней">
+              <div className="progress-chart-bars">
                 {history.map((day) => {
                   const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
+                  const details = `${day.date}: ${day.answers} ответов, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
                   return (
-                    <span
+                    <button
+                      type="button"
                       className="progress-chart-day"
                       key={day.date}
-                      title={`${day.date}: ${day.answers} ответов, верных ${day.correct}, точность ${percent}%`}
-                      aria-hidden="true"
+                      title={details}
+                      aria-label={details}
                     >
                       <span className="progress-chart-bar" style={{ height: `${day.answers ? Math.max(4, day.answers / maxDailyAnswers * 100) : 0}%` }}>
                         {day.answers > 0 && <>
@@ -223,24 +225,15 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                         </>}
                       </span>
                       <span className="progress-chart-label">{day.date.slice(8)}</span>
-                    </span>
+                      <span className="progress-chart-tooltip" aria-hidden="true">
+                        <strong>{day.date}</strong>
+                        <span>{day.answers} ответов · верно {day.correct}</span>
+                        <span>Ошибок {day.answers - day.correct} · точность {percent}%</span>
+                      </span>
+                    </button>
                   );
                 })}
               </div>
-              <table className="progress-history-table">
-                <caption>Подробная статистика по дням</caption>
-                <thead><tr><th scope="col">Дата</th><th scope="col">Ответы</th><th scope="col">Верно</th><th scope="col">Точность</th></tr></thead>
-                <tbody>
-                  {history.map((day) => (
-                    <tr key={day.date}>
-                      <th scope="row">{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day.date}T12:00:00Z`))}</th>
-                      <td>{day.answers}</td>
-                      <td>{day.correct}</td>
-                      <td>{day.answers ? `${Math.round(day.correct / day.answers * 100)}%` : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </figure>
         }
       </section>

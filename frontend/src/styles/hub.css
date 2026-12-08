@@ -245,12 +245,19 @@
 }
 
 .progress-chart-day {
+  position: relative;
   display: grid;
   height: 100%;
   min-width: 0;
   grid-template-rows: 1fr auto;
   align-items: end;
   gap: 5px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
 }
 
 .progress-chart-bar {
@@ -279,29 +286,45 @@
   text-align: center;
 }
 
-.progress-history-table {
-  width: 100%;
-  margin-top: 18px;
-  border-collapse: collapse;
-  font-size: 0.875rem;
+.progress-chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  display: none;
+  width: max-content;
+  max-width: min(220px, 75vw);
+  padding: 9px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  box-shadow: 0 5px 18px rgb(0 0 0 / 20%);
+  font-size: 0.8rem;
+  line-height: 1.4;
   text-align: left;
+  transform: translateX(-50%);
 }
 
-.progress-history-table caption {
-  margin-bottom: 8px;
-  font-weight: 650;
-  text-align: left;
+.progress-chart-tooltip strong,
+.progress-chart-tooltip span {
+  display: block;
 }
 
-.progress-history-table th,
-.progress-history-table td {
-  padding: 7px 8px;
-  border-bottom: 1px solid var(--border-color);
+.progress-chart-day:hover .progress-chart-tooltip,
+.progress-chart-day:focus .progress-chart-tooltip {
+  display: block;
 }
 
-.progress-history-table thead th {
-  color: var(--text-muted);
-  font-weight: 600;
+.progress-chart-day:first-child .progress-chart-tooltip {
+  left: 0;
+  transform: none;
+}
+
+.progress-chart-day:last-child .progress-chart-tooltip {
+  right: 0;
+  left: auto;
+  transform: none;
 }
 
 .progress-list,
