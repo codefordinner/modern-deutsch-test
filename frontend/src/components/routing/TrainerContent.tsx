@@ -13,6 +13,7 @@ const AdminPanel = lazy(() => import('../AdminPanel').then((module) => ({ defaul
 
 interface TrainerContentProps {
   activeTab: AppTab;
+  learnerId: string | null;
   onAnswer: (isCorrect: boolean) => void;
   scores: Scores;
   resetScore: (tab: keyof Scores) => void;
@@ -29,7 +30,7 @@ interface TrainerContentProps {
 }
 
 /** Keeps the app shell independent from the growing list of trainer screens. */
-export function TrainerContent({ activeTab, onAnswer, scores, resetScore, onOpenReminders, profileProps }: TrainerContentProps) {
+export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetScore, onOpenReminders, profileProps }: TrainerContentProps) {
   if (activeTab === 'trainers') return <TrainerCatalog />;
   if (activeTab === 'progress') return <ProgressPage scores={scores} onResetScore={resetScore} onOpenReminders={onOpenReminders} />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
@@ -38,7 +39,7 @@ export function TrainerContent({ activeTab, onAnswer, scores, resetScore, onOpen
   if (activeTab === 'articles') return <ArticlesTrainer onAnswer={onAnswer} />;
   if (activeTab === 'verbs') return <VerbsTrainer onAnswer={onAnswer} />;
   if (activeTab === 'time') return <TimeTrainer />;
-  if (activeTab === 'pictures') return <PictureDescriptionTrainer />;
+  if (activeTab === 'pictures') return <PictureDescriptionTrainer key={learnerId ?? 'anonymous'} learnerId={learnerId} />;
   return (
     <Suspense fallback={<div className="centered-message">Загрузка панели управления…</div>}>
       <AdminPanel />

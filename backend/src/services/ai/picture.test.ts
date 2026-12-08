@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alignPictureSegments } from './picture';
+import { alignPictureSegments, buildPictureCheckPrompt } from './picture';
+
+test('picture feedback rules do not equate reasonable image alternatives with falsehoods', () => {
+  const prompt = buildPictureCheckPrompt({
+    profilePrompt: 'Проверь описание.',
+    severity: 3,
+    reference: 'Auf dem Bild steht ein Mann.',
+    answer: 'Auf dem Foto sieht man eine Person.',
+  });
+  assert.match(prompt, /Эталон — ориентир/u);
+  assert.match(prompt, /правдоподобный альтернативный вариант/u);
+  assert.match(prompt, /note на русском/u);
+  assert.match(prompt, /только утверждение, явно противоречащее/u);
+  assert.match(prompt, /Ответ пользователя/u);
+});
 
 test('aligns whitespace and line-break differences to the exact learner answer', () => {
   const segments = alignPictureSegments('Ich sehe\n  einen Hund.', [

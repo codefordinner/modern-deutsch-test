@@ -15,6 +15,15 @@ type PictureSegment = {
   correction?: string;
 };
 
+export function buildPictureCheckPrompt(input: {
+  profilePrompt: string;
+  severity: number;
+  reference: string;
+  answer: string;
+}): string {
+  return `${input.profilePrompt}\n\nПравила проверки:\n- Оценивай только то, что ученик действительно написал. Эталон — ориентир, но не полный список допустимых наблюдений.\n- Не отмечай пропуск детали как языковую ошибку или ложное утверждение; полноту учитывай только в критерии содержания и соразмерно важности деталей.\n- Не объявляй правдоподобный альтернативный вариант ложью только из-за отличия от эталона.\n- Отмечай как lie только утверждение, явно противоречащее видимым деталям изображения. Если деталь неоднозначна, не штрафуй за неё.\n- Для каждого сегмента с severity error|style|lie обязательно укажи note на русском: коротко объясни причину и правило/смысл исправления. Для error|style|lie укажи correction — более правильный или естественный немецкий вариант этого фрагмента. Для остальных correction опусти.\n- Не придумывай детали изображения, грамматические ошибки или исправления. При сомнении используй severity neutral.\n\nЖёсткость проверки: ${Math.max(1, Math.min(5, Math.round(input.severity)))} из 5. Эталонное описание (только ориентир, не исчерпывающий ответ):\n${input.reference}\n\nОтвет пользователя:\n${input.answer}`;
+}
+
 /** Restores the exact learner text to the model's segment boundaries when their tokens align. */
 export function alignPictureSegments(answer: string, segments: PictureSegment[]): PictureSegment[] {
   const answerTokens = [...answer.matchAll(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s]+/gu)];
@@ -143,7 +152,12 @@ export async function checkPictureAnswer(input: {
   if (input.answer.length > MAX_PICTURE_ANSWER_LENGTH) throw new Error('ANSWER_TOO_LONG');
   const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/.exec(input.imageDataUrl);
   if (!match) throw new Error('INVALID_IMAGE');
-  const prompt = `${profile.prompt}\n\nДля каждого сегмента с severity error|style|lie укажи поле correction — правильный немецкий вариант этого фрагмента (для остальных опускай).\n\nЖёсткость проверки: ${Math.max(1, Math.min(5, Math.round(input.severity || profile.severity || 3)))} из 5. Эталонное описание:\n${input.reference}\n\nОтвет пользователя:\n${input.answer}`;
+  const prompt = buildPictureCheckPrompt({
+    profilePrompt: profile.prompt,
+    severity: input.severity || profile.severity || 3,
+    reference: input.reference,
+    answer: input.answer,
+  });
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
@@ -185,6 +199,8 @@ export async function checkPictureAnswer(input: {
     )
       throw new Error('INVALID_AI_RESPONSE');
     if (item.note !== undefined && (typeof item.note !== 'string' || item.note.length > 500))
+      throw new Error('INVALID_AI_RESPONSE');
+    if (['style', 'error', 'lie'].includes(String(severity)) && (typeof item.note !== 'string' || !item.note.trim()))
       throw new Error('INVALID_AI_RESPONSE');
     if (
       item.correction !== undefined &&

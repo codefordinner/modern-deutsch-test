@@ -19,10 +19,14 @@
 .picture-counter { margin-top: 12px; text-align: center; color: var(--text-muted); font-size: 13px; }
 .picture-mode-switch { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--text-secondary); font-size: 14px; }
 .picture-mode-switch input { accent-color: var(--accent-primary); }
+.picture-progress { display: grid; gap: 5px; margin: 0 0 16px; padding: 12px 14px; color: var(--text-secondary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.picture-progress strong { color: var(--text-primary); }
 .picture-categories { color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
 .picture-corrected { padding: 12px; color: var(--text-primary); background: var(--bg-tertiary); border-radius: 8px; white-space: pre-wrap; }
 .picture-answer-label { display: block; margin-top: 22px; margin-bottom: 8px; font-size: 15px; font-weight: 650; }
 .picture-timeout-message { margin-top: 18px; padding: 11px 14px; color: var(--warning); background: var(--warning-light); border: 1px solid var(--warning); border-radius: 9px; font-weight: 650; }
+.picture-time-warning, .picture-speech-error { margin-top: 12px; padding: 10px 12px; color: var(--warning); background: var(--warning-light); border: 1px solid var(--warning); border-radius: 9px; line-height: 1.45; }
+.picture-speech-error { color: var(--text-secondary); background: var(--bg-secondary); border-color: var(--border-color); }
 .picture-answer {
   width: 100%;
   min-height: 150px;
@@ -147,6 +151,8 @@
 .ai-log-details pre { max-height: 420px; margin: 10px 0 0; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); background: var(--bg-primary); border-radius: 6px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 @media (max-width: 600px) { .picture-trainer-heading { align-items: flex-start; } .picture-timer { font-size: 22px; } .picture-stage { min-height: 280px; } .picture-stage-timer { top: 8px; right: 8px; padding: 6px 9px; font-size: 19px; } }
 @media (max-width: 600px) {
+  .picture-progress { font-size: 13px; overflow-wrap: anywhere; }
+  .picture-actions > button { flex: 1 1 100%; min-height: 48px; }
   .picture-upload { padding: 14px; }
   .pictures-admin-grid { grid-template-columns: 1fr; gap: 14px; }
   .picture-admin-card { padding: 10px; }

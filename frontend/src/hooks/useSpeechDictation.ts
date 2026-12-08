@@ -5,6 +5,7 @@ import { reportError } from '../utils/toast';
 export function useSpeechDictation(options: { onText: (text: string) => void; getCurrentText: () => string; onStopAudio: () => void }) {
   const { onText, getCurrentText, onStopAudio } = options;
   const [state, setState] = useState<'idle' | 'listening'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const sessionRef = useRef(0);
   const endedRef = useRef<Promise<void> | null>(null);
@@ -27,9 +28,12 @@ export function useSpeechDictation(options: { onText: (text: string) => void; ge
   const start = useCallback(async () => {
     const Recognition = getSpeechRecognition();
     if (!Recognition) {
-      reportError(new Error('Распознавание речи не поддерживается'), 'Голосовой ввод недоступен в Firefox. Микрофон работает, но Firefox не поддерживает встроенное распознавание речи. Используйте Chrome/Edge или введите текст вручную.');
+      const message = 'В этом браузере голосовой ввод недоступен. Введите описание текстом или откройте тренажёр в браузере с поддержкой распознавания речи.';
+      setErrorMessage(message);
+      reportError(new Error('Распознавание речи не поддерживается'), message);
       return false;
     }
+    setErrorMessage(null);
     const session = ++sessionRef.current;
     const previous = recognitionRef.current;
     if (previous) {
@@ -66,8 +70,15 @@ export function useSpeechDictation(options: { onText: (text: string) => void; ge
     };
     recognition.onerror = (event) => {
       if (session !== sessionRef.current) return;
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') reportError(new Error(event.error), 'Нет доступа к микрофону. Разрешите доступ к микрофону в настройках браузера.');
-      else if (event.error === 'audio-capture' || event.error === 'no-speech') reportError(new Error(event.error), event.error === 'audio-capture' ? 'Не удалось включить микрофон.' : 'Речь не распознана. Попробуйте ещё раз.');
+      let message: string | null = null;
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') message = 'Нет доступа к микрофону. Разрешите доступ в настройках браузера или Telegram и попробуйте снова.';
+      else if (event.error === 'audio-capture') message = 'Не удалось включить микрофон. Проверьте разрешение на его использование.';
+      else if (event.error === 'no-speech') message = 'Речь не распознана. Нажмите «Продолжить диктовку» и попробуйте ещё раз.';
+      else if (event.error) message = 'Голосовой ввод прервался. Можно продолжить диктовку или ввести текст вручную.';
+      if (message) {
+        setErrorMessage(message);
+        reportError(new Error(event.error ?? 'speech-recognition-error'), message);
+      }
       stopAudioRef.current();
       setState('idle');
     };
@@ -96,5 +107,5 @@ export function useSpeechDictation(options: { onText: (text: string) => void; ge
     stopAudioRef.current();
   }, []);
 
-  return { state, start, stop };
+  return { state, errorMessage, start, stop };
 }

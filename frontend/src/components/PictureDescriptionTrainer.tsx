@@ -5,8 +5,9 @@ import { reportError } from '../utils/toast';
 import { useAudioVisualizer } from '../hooks/useAudioVisualizer';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { getSpeechRecognition } from '../utils/dictation';
+import { addPictureAttempt, loadPictureProgress, savePictureProgress, type PictureProgress } from '../utils/pictureProgress';
 
-export function PictureDescriptionTrainer() {
+export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | null }) {
   const speechSupported = Boolean(getSpeechRecognition());
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,9 +27,10 @@ export function PictureDescriptionTrainer() {
   const [isExamMode, setIsExamMode] = useState(false);
   const [inputMode, setInputMode] = useState<'text' | 'voice' | null>(null);
   const [resumeMode, setResumeMode] = useState<'text' | 'voice' | null>(null);
+  const [progress, setProgress] = useState<PictureProgress | null>(() => loadPictureProgress(learnerId));
   const answerRef = useRef(answer);
   const { start: startAudioVisualizer, stop: stopAudioVisualizer, waveBarRefs } = useAudioVisualizer();
-  const { state: speechState, start: startSpeech, stop: stopSpeech } = useSpeechDictation({
+  const { state: speechState, errorMessage: speechError, start: startSpeech, stop: stopSpeech } = useSpeechDictation({
     getCurrentText: () => answerRef.current,
     onText: (text) => { setAnswer(text); answerRef.current = text; },
     onStopAudio: stopAudioVisualizer,
@@ -95,6 +97,11 @@ export function PictureDescriptionTrainer() {
     try {
       const result = await checkPictureAnswer(picture.id, answer);
       setResult(result);
+      setProgress((current) => {
+        const updated = addPictureAttempt(current, result);
+        savePictureProgress(learnerId, updated);
+        return updated;
+      });
       try { localStorage.removeItem('picture_draft'); } catch { /* storage unavailable */ }
     }
     catch (error) { reportError(error, 'Не удалось проверить описание'); }
@@ -131,6 +138,9 @@ export function PictureDescriptionTrainer() {
   }, [loading, resumeMode, start]);
   const formatTime = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
   const answerReadOnly = inputMode === 'voice' && (speechState === 'listening' || formatting);
+  const displayedTime = isExamMode ? Math.max(0, 90 - elapsed) : elapsed;
+  const showTimeWarning = isExamMode && startedAt !== null && elapsed >= 60 && elapsed < 90;
+  const average = (total: number) => progress?.attempts ? Math.round(total / progress.attempts) : 0;
 
   if (loading) return <div className="centered-message">Загрузка картинок…</div>;
   if (loadError) return <div className="centered-message">Не удалось загрузить картинки. Обновите страницу и попробуйте ещё раз.</div>;
@@ -141,25 +151,36 @@ export function PictureDescriptionTrainer() {
       <div className="picture-trainer-heading">
         <div><h2>Описание картинки</h2><p>Представьте, что вы сдаёте устную часть экзамена.</p></div>
       </div>
-      <label className="picture-mode-switch"><input type="checkbox" checked={isExamMode} onChange={(event) => setIsExamMode(event.target.checked)} /> Экзаменационный режим (90 секунд)</label>
+      <div className="picture-progress" aria-label="Ваш прогресс в описании картинок">
+        {progress ? <>
+          <strong>Ваш прогресс</strong>
+          <span>Проверено ответов: {progress.attempts} · Средняя оценка: {average(progress.totalScore)}/100</span>
+          <span>Содержание {average(progress.categories.content)}/25 · Грамматика {average(progress.categories.grammar)}/25 · Лексика {average(progress.categories.vocabulary)}/25 · Связность {average(progress.categories.fluency)}/25</span>
+        </> : <span>Проверенные ответы и средние оценки появятся здесь.</span>}
+      </div>
+      <label className="picture-mode-switch"><input type="checkbox" checked={isExamMode} disabled={startedAt !== null} onChange={(event) => setIsExamMode(event.target.checked)} /> Экзаменационный режим (90 секунд)</label>
        <div className={`picture-stage ${isRevealed ? 'is-visible' : ''}`}>
          {isRevealed ? <img src={picture.imageUrl} alt={picture.title || 'Картинка для описания'} decoding="async" /> : <div className="picture-hidden"><span>Картинка пока скрыта</span><span>Выберите режим ввода, чтобы начать описание.</span></div>}
-         <div className={`picture-stage-timer ${startedAt !== null || isFinished ? 'is-active' : ''}`} aria-live="polite">{formatTime(elapsed)}</div>
-       </div>
+          <div className={`picture-stage-timer ${startedAt !== null || isFinished ? 'is-active' : ''}`} role="timer" aria-label={isExamMode ? `Осталось ${formatTime(displayedTime)}` : `Прошло ${formatTime(displayedTime)}`}>{formatTime(displayedTime)}</div>
+        </div>
       {!isRevealed && <div className="picture-input-mode-selector">
         <button className="picture-mode-button" onClick={() => start('text')}><span className="picture-mode-icon">✍️</span><span className="picture-mode-title">Текстом</span><span className="picture-mode-desc">Вводить описание с клавиатуры</span></button>
-        {speechSupported && <button className="picture-mode-button" onClick={() => start('voice')}><span className="picture-mode-icon">🎤</span><span className="picture-mode-title">Голосом</span><span className="picture-mode-desc">Диктовать описание с микрофона</span></button>}
-      </div>}
+         {speechSupported && <button className="picture-mode-button" onClick={() => start('voice')}><span className="picture-mode-icon">🎤</span><span className="picture-mode-title">Голосом</span><span className="picture-mode-desc">Диктовать описание с микрофона</span></button>}
+       </div>}
+       {!speechSupported && !isRevealed && <p className="picture-dictation-hint" role="status">Голосовой ввод недоступен в этом браузере или Telegram WebView. Можно описать картинку текстом.</p>}
        {hasTimedOut && !result && <div className="picture-timeout-message" role="alert">Время вышло. Проверьте описание и отправьте ответ.</div>}
+       {showTimeWarning && <div className="picture-time-warning" role="status">До конца осталось 30 секунд.</div>}
        {(startedAt !== null || (isFinished && !result)) && <label className="picture-answer-label" htmlFor="picture-answer">Ваше описание</label>}
-           {(startedAt !== null || (isFinished && !result)) && <><textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" /><div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>{formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}{inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}{inputMode === 'voice' && speechState === 'listening' && <div className="picture-listening-indicator" role="status" aria-live="polite"><span className="picture-listening-dot" aria-hidden="true" /><span>Слушаю вас</span><span className="picture-speech-wave" aria-hidden="true">{Array.from({ length: 7 }, (_, bar) => <i key={bar} ref={(el) => { if (el) waveBarRefs.current[bar] = el; }} />)}</span></div>}</>}
-      <div className="picture-actions">
-         {!isRevealed ? null : startedAt !== null ? <button className="btn-primary" onClick={finish}><Check size={17} /> Завершить</button> : <>
-            <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? 'Проверка…' : 'Отправить ответ'}</button>
+            {(startedAt !== null || (isFinished && !result)) && <><textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" /><div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>{formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}{inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}{speechError && <div className="picture-speech-error" role="status">{speechError}</div>}{inputMode === 'voice' && speechState === 'listening' && <div className="picture-listening-indicator" role="status" aria-live="polite"><span className="picture-listening-dot" aria-hidden="true" /><span>Слушаю вас</span><span className="picture-speech-wave" aria-hidden="true">{Array.from({ length: 7 }, (_, bar) => <i key={bar} ref={(el) => { if (el) waveBarRefs.current[bar] = el; }} />)}</span></div>}</>}
+       <div className="picture-actions">
+          {!isRevealed ? null : startedAt !== null ? <button className="btn-primary" onClick={finish}><Check size={17} /> Завершить</button> : <>
+             <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? 'Проверка…' : 'Отправить ответ'}</button>
             <button className="btn-secondary" disabled={checking || formatting} onClick={restart}><RotateCcw size={17} /> Начать заново</button>
             <button className="btn-secondary" disabled={checking || formatting} onClick={next}><SkipForward size={17} /> Следующая картинка</button>
         </>}
-        {startedAt !== null && <button className="btn-secondary" onClick={skip}><SkipForward size={17} /> Пропустить</button>}
+         {startedAt !== null && <button className="btn-secondary" onClick={skip}><SkipForward size={17} /> Пропустить</button>}
+         {startedAt !== null && inputMode === 'voice' && speechState === 'listening' && <button className="btn-secondary" onClick={stopSpeech}>Остановить диктовку</button>}
+         {startedAt !== null && inputMode === 'voice' && speechState === 'idle' && <button className="btn-secondary" onClick={() => { void startSpeech().then((started) => { if (started) void startAudioVisualizer(); }); }}>Продолжить диктовку</button>}
       </div>
       {result && <div className="picture-check-result" aria-live="polite">
         <div className="picture-score">Оценка: <strong>{result.score} / {result.maxScore}</strong></div>
@@ -167,9 +188,10 @@ export function PictureDescriptionTrainer() {
         <div className="picture-report">{result.report}</div>
         <div className="picture-marked-text" aria-label="Проверенный текст">{result.segments.map((segment, segmentIndex) => <button type="button" key={`${segmentIndex}-${segment.text}`} className={`picture-segment picture-segment--${segment.severity} ${selectedSegment === segmentIndex ? 'is-selected' : ''}`} onClick={() => setSelectedSegment(selectedSegment === segmentIndex ? null : segmentIndex)} title={segment.note}>{segment.text}</button>)}</div>
         {selectedSegment !== null && (result.segments[selectedSegment]?.note || result.segments[selectedSegment]?.correction) && <div className="picture-segment-note">{result.segments[selectedSegment].note}{result.segments[selectedSegment].correction ? <span className="picture-segment-correction">Правильно: <strong>{result.segments[selectedSegment].correction}</strong></span> : null}</div>}
-        {result.correctedText && result.correctedText !== answer && <div className="picture-corrected"><strong>Исправленный вариант:</strong><br />{result.correctedText}</div>}
-        {result.usefulExpressions.length > 0 && <details><summary>Полезные выражения</summary><ul>{result.usefulExpressions.map((item) => <li key={item}>{item}</li>)}</ul></details>}
-         <button className="btn-secondary" disabled={checking} onClick={next}><SkipForward size={17} /> Следующая картинка</button>
+         {result.correctedText && result.correctedText !== answer && <div className="picture-corrected"><strong>Исправленный вариант:</strong><br />{result.correctedText}</div>}
+         {result.usefulExpressions.length > 0 && <details><summary>Полезные выражения</summary><ul>{result.usefulExpressions.map((item) => <li key={item}>{item}</li>)}</ul></details>}
+          <button className="btn-secondary" onClick={() => start(inputMode ?? 'text')}><RotateCcw size={17} /> Попробовать ещё раз</button>
+          <button className="btn-secondary" disabled={checking} onClick={next}><SkipForward size={17} /> Следующая картинка</button>
       </div>}
       <div className="picture-counter">Случайная картинка · {pictures.length} доступно</div>
     </section>

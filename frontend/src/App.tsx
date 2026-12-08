@@ -25,6 +25,7 @@ import {
 } from './api/telegramAuth';
 import { ApiError, getErrorMessage, UNAUTHORIZED_EVENT } from './api/request';
 import type { LearnerSession } from './api/telegramAuth';
+import { clearPictureProgress } from './utils/pictureProgress';
 
 export function App() {
   useServiceWorkerUpdates();
@@ -145,6 +146,7 @@ export function App() {
     const handleUnauthorized = () => {
       clearAccountTrainerSettings(learner?.id);
       resetAccountStudyPrefs();
+      clearPictureProgress();
       setLearner(null);
       setAuthRequired(true);
       setAuthUnavailable(false);
@@ -166,6 +168,7 @@ export function App() {
       } catch {
         // Session data will not persist when browser storage is unavailable.
       }
+      clearPictureProgress();
       setLearner(null);
     } catch (error) {
       setLogoutError(getErrorMessage(error, 'Не удалось завершить сеанс. Попробуйте ещё раз.'));
@@ -281,8 +284,9 @@ export function App() {
               focusReminders={focusReminderSettings}
             />
          ) : (
-           <TrainerContent
-               activeTab={activeTab}
+            <TrainerContent
+                activeTab={activeTab}
+                learnerId={learner?.id ?? null}
                onAnswer={handleAnswer}
                 scores={scores}
                 resetScore={resetScore}
