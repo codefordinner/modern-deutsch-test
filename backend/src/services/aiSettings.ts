@@ -392,7 +392,9 @@ export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInf
     );
     if (!response.ok)
       throw new AIServiceError(
-        response.status === 401 || response.status === 403 ? 'INVALID_API_KEY' : 'GEMINI_UNAVAILABLE',
+        response.status === 401 || response.status === 403
+          ? 'INVALID_API_KEY'
+          : `HTTP_${response.status}`,
         {
           providerStatus: response.status,
           response: await response

@@ -53,15 +53,20 @@ export async function callGemini(input: {
   }
 
   if (!response.ok) {
-    throw new AIServiceError('GEMINI_UNAVAILABLE', {
-      providerStatus: response.status,
-      model: profile.model,
-      prompt,
-      response: await response
-        .clone()
-        .text()
-        .catch(() => undefined),
-    });
+    throw new AIServiceError(
+      response.status === 401 || response.status === 403
+        ? 'INVALID_API_KEY'
+        : `HTTP_${response.status}`,
+      {
+        providerStatus: response.status,
+        model: profile.model,
+        prompt,
+        response: await response
+          .clone()
+          .text()
+          .catch(() => undefined),
+      },
+    );
   }
   return response;
 }
