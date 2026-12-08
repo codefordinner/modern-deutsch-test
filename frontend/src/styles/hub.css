@@ -196,6 +196,114 @@
   font-size: 1.5rem;
 }
 
+.progress-history {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-secondary);
+}
+
+.progress-history-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.progress-history-heading h3 {
+  margin: 0 0 4px;
+}
+
+.progress-history-heading p,
+.progress-history-message,
+.progress-chart figcaption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.progress-history-heading > strong {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.progress-chart {
+  margin: 18px 0 0;
+}
+
+.progress-chart-bars {
+  display: grid;
+  height: 150px;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  align-items: end;
+  gap: 3px;
+  margin-top: 14px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.progress-chart-day {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  grid-template-rows: 1fr auto;
+  align-items: end;
+  gap: 5px;
+}
+
+.progress-chart-bar {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  overflow: hidden;
+  border-radius: 3px 3px 0 0;
+  background: var(--bg-primary);
+}
+
+.progress-chart-correct {
+  background: var(--accent-primary);
+}
+
+.progress-chart-wrong {
+  background: var(--danger-color, #ef4444);
+}
+
+.progress-chart-label {
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.progress-history-table {
+  width: 100%;
+  margin-top: 18px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.progress-history-table caption {
+  margin-bottom: 8px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.progress-history-table th,
+.progress-history-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.progress-history-table thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 .progress-list,
 .profile-actions {
   display: grid;
@@ -333,6 +441,26 @@
     align-items: flex-start;
     gap: 12px;
     padding: 15px;
+  }
+
+  .progress-history {
+    padding: 15px;
+  }
+
+  .progress-history-heading {
+    display: grid;
+  }
+
+  .progress-history-heading > strong {
+    text-align: left;
+  }
+
+  .progress-chart-bars {
+    gap: 1px;
+  }
+
+  .progress-chart-label {
+    font-size: 0.55rem;
   }
 
   .progress-goal-icon {

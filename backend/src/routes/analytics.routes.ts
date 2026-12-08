@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
-import { requireAdmin } from '../middleware/auth.middleware';
+import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
 import { describeUserAgent } from '../services/userAgent';
 import rateLimit from 'express-rate-limit';
@@ -81,6 +81,36 @@ const shiftDay = (key: string, delta: number): string => {
 /** The last `count` calendar days ending with `todayKey` (pure date arithmetic, immune to DST). */
 const lastDays = (todayKey: string, count: number): string[] =>
   Array.from({ length: count }, (_, i) => shiftDay(todayKey, i - (count - 1)));
+
+// Personal answer history for the learner's progress screen.
+router.get('/progress', requireLearner, async (req: Request, res: Response) => {
+  try {
+    const learner = res.locals.learner as { id: string };
+
+    const dates = lastDays(zoner.at(new Date()).day, 30);
+    const [year, month, day] = dates[0].split('-').map(Number);
+    // Include a small buffer for time zones west of UTC; the zoner filters the exact dates below.
+    const since = new Date(Date.UTC(year, month - 1, day) - 2 * 24 * 60 * 60 * 1000);
+    const events = await prisma.analyticsEvent.findMany({
+      where: { eventType: 'quiz_answer', learnerId: learner.id, timestamp: { gte: since } },
+      select: { timestamp: true, isCorrect: true },
+      orderBy: { timestamp: 'asc' },
+    });
+
+    const byDay = new Map(dates.map((date) => [date, { date, answers: 0, correct: 0 }]));
+    for (const event of events) {
+      const dayStat = byDay.get(zoner.at(event.timestamp).day);
+      if (!dayStat) continue;
+      dayStat.answers += 1;
+      if (event.isCorrect === true) dayStat.correct += 1;
+    }
+
+    res.json({ days: [...byDay.values()] });
+  } catch (error) {
+    console.error('[analytics] learner progress failed:', error);
+    res.status(500).json({ error: 'Не удалось загрузить статистику прогресса' });
+  }
+});
 
 /** Monday of the week the given day belongs to. */
 function weekStart(key: string): string {

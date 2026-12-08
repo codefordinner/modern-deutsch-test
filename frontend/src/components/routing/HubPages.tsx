@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Bell, LogOut, Settings, SunMoon, Target } from 'lucide-react';
 import { APP_TABS } from '../../config/tabs';
 import type { AppTab, ScoredTab } from '../../config/tabs';
@@ -6,6 +6,8 @@ import type { Scores } from '../../hooks/useScores';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
 import { tabHref } from '../../hooks/useHashRoute';
 import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srsSync';
+import { getErrorMessage } from '../../api/request';
+import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
 
 const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
@@ -70,10 +72,34 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
   const [goalSaving, setGoalSaving] = useState(false);
   const [goalError, setGoalError] = useState('');
   const [goalStatus, setGoalStatus] = useState('');
+  const [history, setHistory] = useState<LearnerProgressDay[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
   const total = Object.values(scores).reduce((sum, score) => sum + score.total, 0);
   const correct = Object.values(scores).reduce((sum, score) => sum + score.correct, 0);
   const accuracy = total ? Math.round((correct / total) * 100) : 0;
   const goalProgress = dailyGoal > 0 ? Math.min(100, Math.round((answeredToday / dailyGoal) * 100)) : 0;
+  const historySummary = useMemo(() => history.reduce((summary, day) => ({
+    answers: summary.answers + day.answers,
+    correct: summary.correct + day.correct,
+    activeDays: summary.activeDays + (day.answers > 0 ? 1 : 0),
+  }), { answers: 0, correct: 0, activeDays: 0 }), [history]);
+  const maxDailyAnswers = Math.max(1, ...history.map((day) => day.answers));
+
+  useEffect(() => {
+    let active = true;
+    getLearnerProgress().then((days) => {
+      if (active) {
+        setHistory(days);
+        setHistoryError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setHistoryError(getErrorMessage(error, 'Не удалось загрузить историю ответов.'));
+    }).finally(() => {
+      if (active) setHistoryLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   return (
     <section className="hub-page" aria-labelledby="progress-title">
@@ -163,6 +189,61 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
         <article className="progress-stat"><span>Всего ответов</span><strong>{total}</strong></article>
         <article className="progress-stat"><span>Правильных</span><strong>{total ? `${accuracy}%` : '—'}</strong></article>
       </div>
+      <section className="progress-history" aria-labelledby="progress-history-title">
+        <div className="progress-history-heading">
+          <div>
+            <h3 id="progress-history-title">За последние 30 дней</h3>
+            <p>Ответы и точность по дням</p>
+          </div>
+          {!historyLoading && !historyError && (
+            <strong>{historySummary.answers} ответов · {historySummary.activeDays} активных дней</strong>
+          )}
+        </div>
+        {historyLoading ? <p className="progress-history-message">Загружаем статистику…</p> :
+          historyError ? <p className="progress-history-message" role="alert">{historyError}</p> :
+            <figure className="progress-chart" aria-describedby="progress-chart-description">
+              <figcaption id="progress-chart-description">
+                Высота столбца показывает число ответов за день; выделенная часть — правильные ответы, контрастная — ошибки.
+                Точность за период: {historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%.
+              </figcaption>
+              <div className="progress-chart-bars" role="img" aria-label="Столбчатый график ответов за последние 30 дней">
+                {history.map((day) => {
+                  const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
+                  return (
+                    <span
+                      className="progress-chart-day"
+                      key={day.date}
+                      title={`${day.date}: ${day.answers} ответов, верных ${day.correct}, точность ${percent}%`}
+                      aria-hidden="true"
+                    >
+                      <span className="progress-chart-bar" style={{ height: `${day.answers ? Math.max(4, day.answers / maxDailyAnswers * 100) : 0}%` }}>
+                        {day.answers > 0 && <>
+                          <span className="progress-chart-correct" style={{ height: `${day.correct / day.answers * 100}%` }} />
+                          <span className="progress-chart-wrong" style={{ height: `${(day.answers - day.correct) / day.answers * 100}%` }} />
+                        </>}
+                      </span>
+                      <span className="progress-chart-label">{day.date.slice(8)}</span>
+                    </span>
+                  );
+                })}
+              </div>
+              <table className="progress-history-table">
+                <caption>Подробная статистика по дням</caption>
+                <thead><tr><th scope="col">Дата</th><th scope="col">Ответы</th><th scope="col">Верно</th><th scope="col">Точность</th></tr></thead>
+                <tbody>
+                  {history.map((day) => (
+                    <tr key={day.date}>
+                      <th scope="row">{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day.date}T12:00:00Z`))}</th>
+                      <td>{day.answers}</td>
+                      <td>{day.correct}</td>
+                      <td>{day.answers ? `${Math.round(day.correct / day.answers * 100)}%` : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </figure>
+        }
+      </section>
       <section className="trainer-group" aria-labelledby="progress-by-trainer">
         <h3 id="progress-by-trainer">По тренажёрам</h3>
         <div className="progress-list">
