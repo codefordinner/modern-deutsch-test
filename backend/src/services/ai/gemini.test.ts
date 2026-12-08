@@ -36,7 +36,12 @@ test('normalizes malformed and blocked Gemini responses', async () => {
 });
 
 test('normalizes fetch/network failures separately from timeouts', () => {
-  const unavailable = normalizeAIError(new TypeError('fetch failed'));
+  const unavailable = normalizeAIError(Object.assign(new TypeError('fetch failed'), {
+    cause: Object.assign(new Error('connect ECONNRESET'), { code: 'ECONNRESET' }),
+  }));
   assert.ok(unavailable instanceof AIServiceError);
   assert.equal(unavailable.code, 'GEMINI_UNAVAILABLE');
+
+  // An unrelated TypeError with the same message is too ambiguous to classify.
+  assert.ok(!(normalizeAIError(new TypeError('fetch failed')) instanceof AIServiceError));
 });
