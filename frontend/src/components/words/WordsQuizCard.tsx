@@ -6,6 +6,7 @@ import { ArticleText, ArticleWord } from '../ArticleText';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { useEnterToContinue } from '../../hooks/useEnterToContinue';
+import { formatCategories } from '../../utils/wordCategories';
 import type { WordHint } from '../../utils/wordHint';
 import type { Word, SRSRecord, Feedback } from '../../types';
 
@@ -49,10 +50,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   let promptLabel = direction === 'de_to_ru' ? 'Переведите на русский' : 'Напишите по-немецки';
   let mainText = direction === 'de_to_ru' ? currentWord.de : currentWord.ru;
   // The category hint can be switched off in the settings (it may give the answer away).
-  const subText =
-    settings.showCategoryHint && currentWord.category
-      ? `${currentWord.category.icon || '📁'} ${currentWord.category.name}`
-      : '';
+  const subText = settings.showCategoryHint ? formatCategories(currentWord, '📁') : '';
 
   if (formType === 'plural') {
     promptLabel = direction === 'de_to_ru' ? 'Переведите форму Plural' : 'Напишите форму множественного числа (Plural)';
