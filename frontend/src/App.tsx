@@ -264,10 +264,23 @@ export function App() {
   }
   if (activeTab === 'admin' && !learner?.isAdmin) {
     return (
-      <>
-        <main className="telegram-login" id="main" role="status">Доступ к админке не предоставлен.</main>
+      <div className="app-shell">
+        <Navbar activeTab={activeTab} isAdmin={false} />
+        <main className="app-container" id="main">
+          <section className="telegram-login" role="status">
+            <h1>Доступ к админке не предоставлен</h1>
+            <p>У вашей учётной записи нет прав администратора.</p>
+            <div className="state-actions">
+              <a className="btn-secondary" href="#words">Вернуться к тренировкам</a>
+              <button type="button" className="btn-primary" onClick={() => void handleLearnerLogout()}>
+                Выйти из аккаунта
+              </button>
+            </div>
+            {logoutError && <p className="telegram-login-error" role="alert">{logoutError}</p>}
+          </section>
+        </main>
         <ToastHost />
-      </>
+      </div>
     );
   }
 
