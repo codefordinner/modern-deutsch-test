@@ -43,9 +43,10 @@ export function useServiceWorkerUpdates() {
     container.addEventListener('message', onMessage);
 
     // Reload once the newly activated worker controls the page.
+    const hadController = !!container.controller;
     let reloading = false;
     const onControllerChange = () => {
-      if (reloading) return;
+      if (!hadController || reloading) return;
       reloading = true;
       window.location.reload();
     };
