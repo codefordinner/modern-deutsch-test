@@ -194,6 +194,8 @@
 
 .progress-stat strong {
   font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 .progress-history {
@@ -227,6 +229,14 @@
   color: var(--text-muted);
   font-size: 0.875rem;
   text-align: right;
+}
+
+.progress-history-range {
+  margin-top: 12px;
+}
+
+.progress-history-range .mode-switch {
+  max-width: 100%;
 }
 
 .progress-chart {
@@ -288,6 +298,7 @@
   font-size: 0.65rem;
   line-height: 1;
   text-align: center;
+  white-space: nowrap;
 }
 
 .progress-chart-tooltip {
@@ -497,25 +508,16 @@
     text-align: left;
   }
 
-  .progress-chart-bars {
-    width: max-content;
-    min-width: 100%;
-    grid-template-columns: repeat(30, 44px);
-    gap: 4px;
-  }
-
   .progress-chart-scroll {
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
+    overflow: visible;
   }
 
   .progress-chart-label {
-    font-size: 0.7rem;
+    font-size: 0.6rem;
   }
 
-  .progress-chart-day:not(:nth-child(5n + 1)):not(:last-child) .progress-chart-label {
+  .progress-chart-bars[data-range="30"] .progress-chart-day:not(:nth-child(5n + 1)):not(:last-child) .progress-chart-label,
+  .progress-chart-bars[data-range="all"] .progress-chart-day:not(:nth-child(6n + 1)):not(:last-child) .progress-chart-label {
     visibility: hidden;
   }
 

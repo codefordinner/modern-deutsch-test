@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Pencil, Sparkles, Trash2 } from "lucide-react";
 import {
   createPicture,
   deletePicture,
   generatePictureDescription,
+  getPictureDescriptionJob,
   getAdminPictures,
   updatePicture,
   type Picture,
@@ -78,8 +79,16 @@ export function PicturesTab() {
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [busy, setBusy] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
-  const aiBusyRef = useRef(false);
+  const [descriptionJobs, setDescriptionJobs] = useState<
+    Record<
+      string,
+      { jobId: string; status: "queued" | "running" | "completed" | "failed" }
+    >
+  >({});
+  const [startingDescriptionIds, setStartingDescriptionIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const pollingIds = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const load = async () => {
@@ -99,6 +108,68 @@ export function PicturesTab() {
     return () => window.clearTimeout(task);
   }, []);
 
+  const enqueueDescription = useCallback(async (id: string) => {
+    const { jobId } = await generatePictureDescription(id);
+    setDescriptionJobs((jobs) => ({
+      ...jobs,
+      [id]: { jobId, status: "queued" },
+    }));
+  }, []);
+
+  useEffect(() => {
+    if (!Object.keys(descriptionJobs).length) return undefined;
+    let active = true;
+    const refresh = async () => {
+      const entries = Object.entries(descriptionJobs).filter(
+        ([, job]) => job.status === "queued" || job.status === "running",
+      );
+      await Promise.all(
+        entries.map(async ([pictureId, job]) => {
+          if (pollingIds.current.has(job.jobId)) return;
+          pollingIds.current.add(job.jobId);
+          try {
+            const result = await getPictureDescriptionJob(job.jobId);
+            if (!active) return;
+            if (result.status === "completed" && result.result) {
+              setPictures((items) =>
+                items.map((item) =>
+                  item.id === pictureId ? result.result! : item,
+                ),
+              );
+              setDescriptionJobs((jobs) => ({
+                ...jobs,
+                [pictureId]: { ...job, status: "completed" },
+              }));
+              showToast("ИИ заполнил название и описание", "success");
+            } else if (result.status === "failed") {
+              setDescriptionJobs((jobs) => ({
+                ...jobs,
+                [pictureId]: { ...job, status: "failed" },
+              }));
+              showToast("Не удалось заполнить описание картинки через ИИ");
+            } else {
+              if (job.status !== result.status)
+                setDescriptionJobs((jobs) => ({
+                  ...jobs,
+                  [pictureId]: { ...job, status: result.status },
+                }));
+            }
+          } catch {
+            // A temporary polling failure should not interrupt other jobs.
+          } finally {
+            pollingIds.current.delete(job.jobId);
+          }
+        }),
+      );
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [descriptionJobs]);
+
   const add = async () => {
     if (!files.length) {
       showToast("Выберите хотя бы одну картинку");
@@ -106,17 +177,27 @@ export function PicturesTab() {
     }
     setBusy(true);
     let added = 0;
+    let descriptionErrors = 0;
     try {
       for (const file of files) {
         const dataUrl = await prepareImage(file);
         const picture = await createPicture({ dataUrl, isActive: true });
         added += 1;
-        if (autoDescribe) await generatePictureDescription(picture.id);
+        if (autoDescribe) {
+          try {
+            await enqueueDescription(picture.id);
+          } catch {
+            descriptionErrors += 1;
+          }
+        }
       }
       setFiles([]);
       setAutoDescribe(false);
       await load();
-      showToast(`Добавлено картинок: ${files.length}`, "success");
+      showToast(
+        `Добавлено картинок: ${files.length}${autoDescribe ? `. В очередь ИИ: ${files.length - descriptionErrors}` : ""}`,
+        "success",
+      );
     } catch (error) {
       if (added > 0)
         showToast(
@@ -145,24 +226,20 @@ export function PicturesTab() {
     setEditDescription(picture.description || "");
   };
   const fillWithAI = async (id: string) => {
-    if (aiBusyRef.current) return;
-    aiBusyRef.current = true;
-    setAiBusy(true);
-    setBusy(true);
+    if (descriptionJobs[id] && descriptionJobs[id].status !== "failed") return;
+    if (startingDescriptionIds.has(id)) return;
+    setStartingDescriptionIds((ids) => new Set(ids).add(id));
     try {
-      const result = await generatePictureDescription(id);
-      setPictures((items) =>
-        items.map((item) => (item.id === id ? result : item)),
-      );
-      setEditTitle(result.title || "");
-      setEditDescription(result.description || "");
-      showToast("Название и описание заполнены ИИ", "success");
+      await enqueueDescription(id);
+      showToast("Картинка добавлена в очередь ИИ", "success");
     } catch (error) {
       reportError(error, "Не удалось заполнить описание через ИИ");
     } finally {
-      aiBusyRef.current = false;
-      setAiBusy(false);
-      setBusy(false);
+      setStartingDescriptionIds((ids) => {
+        const next = new Set(ids);
+        next.delete(id);
+        return next;
+      });
     }
   };
   const saveEdit = async (id: string) => {
@@ -364,11 +441,21 @@ export function PicturesTab() {
                     <button
                       type="button"
                       className="btn-secondary"
-                      disabled={busy}
+                      disabled={busy || startingDescriptionIds.has(picture.id) || (Boolean(descriptionJobs[picture.id]) && descriptionJobs[picture.id].status !== "failed")}
                       onClick={() => void fillWithAI(picture.id)}
                     >
                       <Sparkles size={14} />{" "}
-                      {aiBusy ? "ИИ обрабатывает…" : "Заполнить с помощью ИИ"}
+                      {startingDescriptionIds.has(picture.id)
+                        ? "Отправляем в очередь…"
+                        : descriptionJobs[picture.id]?.status === "queued"
+                        ? "ИИ в очереди…"
+                        : descriptionJobs[picture.id]?.status === "running"
+                          ? "ИИ обрабатывает…"
+                          : descriptionJobs[picture.id]?.status === "completed"
+                            ? "ИИ заполнил"
+                          : descriptionJobs[picture.id]?.status === "failed"
+                            ? "Повторить заполнение ИИ"
+                            : "Заполнить с помощью ИИ"}
                     </button>
                     <button
                       type="button"

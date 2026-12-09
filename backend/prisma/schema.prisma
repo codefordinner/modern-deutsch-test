@@ -157,6 +157,7 @@ model AiBulkJob {
   total      Int
   completed  Int      @default(0)
   count      Int?
+  startedAt  DateTime?
   result     String?
   error      String?
   createdAt  DateTime @default(now())

@@ -86,26 +86,39 @@ const lastDays = (todayKey: string, count: number): string[] =>
 router.get('/progress', requireLearner, async (req: Request, res: Response) => {
   try {
     const learner = res.locals.learner as { id: string };
-
-    const dates = lastDays(zoner.at(new Date()).day, 30);
-    const [year, month, day] = dates[0].split('-').map(Number);
-    // Include a small buffer for time zones west of UTC; the zoner filters the exact dates below.
-    const since = new Date(Date.UTC(year, month - 1, day) - 2 * 24 * 60 * 60 * 1000);
+    const requestedRange = String(req.query.range ?? '30');
+    const range = requestedRange === '7' ? 7 : requestedRange === 'all' ? 'all' : 30;
+    const dates = range === 'all' ? null : lastDays(zoner.at(new Date()).day, range);
+    const since = dates
+      ? (() => {
+          const [year, month, day] = dates[0].split('-').map(Number);
+          // Include a small buffer for time zones west of UTC; the zoner filters exact dates.
+          return new Date(Date.UTC(year, month - 1, day) - 2 * 24 * 60 * 60 * 1000);
+        })()
+      : undefined;
     const events = await prisma.analyticsEvent.findMany({
-      where: { eventType: 'quiz_answer', learnerId: learner.id, timestamp: { gte: since } },
+      where: {
+        eventType: 'quiz_answer',
+        learnerId: learner.id,
+        ...(since ? { timestamp: { gte: since } } : {}),
+      },
       select: { timestamp: true, isCorrect: true },
       orderBy: { timestamp: 'asc' },
     });
 
-    const byDay = new Map(dates.map((date) => [date, { date, answers: 0, correct: 0 }]));
+    const byDay = new Map((dates ?? []).map((date) => [date, { date, answers: 0, correct: 0 }]));
     for (const event of events) {
-      const dayStat = byDay.get(zoner.at(event.timestamp).day);
-      if (!dayStat) continue;
+      const eventDay = zoner.at(event.timestamp).day;
+      const key = dates
+        ? eventDay
+        : `${eventDay.slice(0, 7)}-01`;
+      const dayStat = byDay.get(key) ?? { date: key, answers: 0, correct: 0 };
       dayStat.answers += 1;
       if (event.isCorrect === true) dayStat.correct += 1;
+      byDay.set(key, dayStat);
     }
 
-    res.json({ days: [...byDay.values()] });
+    res.json({ days: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)) });
   } catch (error) {
     console.error('[analytics] learner progress failed:', error);
     res.status(500).json({ error: 'Не удалось загрузить статистику прогресса' });

@@ -15,7 +15,7 @@ export const getAdminPictures = () => request<Picture[]>('/pictures/admin', { au
 export const createPicture = (data: { title?: string; description?: string; dataUrl: string; isActive: boolean }) => request<Picture>('/pictures', { method: 'POST', body: data, auth: true });
 export const updatePicture = (id: string, data: Partial<Pick<Picture, 'title' | 'description' | 'isActive'>> & { dataUrl?: string }) => request<Picture>(`/pictures/${id}`, { method: 'PUT', body: data, auth: true });
 export const deletePicture = (id: string) => request<{ success: boolean }>(`/pictures/${id}`, { method: 'DELETE', auth: true });
-interface PictureDescriptionJob {
+export interface PictureDescriptionJob {
   id: string;
   status: 'queued' | 'running' | 'completed' | 'failed';
   operation?: string;
@@ -35,17 +35,22 @@ const pictureDescriptionErrors: Record<string, string> = {
   INVALID_AI_RESPONSE: 'Gemini вернул некорректный ответ',
 };
 
-export async function generatePictureDescription(id: string): Promise<Picture> {
-  const { jobId } = await request<{ jobId: string }>(`/pictures/${id}/ai-description`, {
+export const generatePictureDescription = (id: string) =>
+  request<{ jobId: string }>(`/pictures/${id}/ai-description`, {
     method: 'POST',
     auth: true,
   });
+
+export const getPictureDescriptionJob = (jobId: string) =>
+  request<PictureDescriptionJob>(`/pictures/admin/ai-jobs/${encodeURIComponent(jobId)}`, {
+    auth: true,
+  });
+
+export async function waitForPictureDescription(jobId: string): Promise<Picture> {
   const deadline = Date.now() + 10 * 60_000;
   while (Date.now() < deadline) {
     await new Promise((resolve) => globalThis.setTimeout(resolve, 1_500));
-    const job = await request<PictureDescriptionJob>(`/pictures/admin/ai-jobs/${encodeURIComponent(jobId)}`, {
-      auth: true,
-    });
+    const job = await getPictureDescriptionJob(jobId);
     if (job.status === 'completed' && job.result) return job.result;
     if (job.status === 'failed') {
       throw new ApiError(

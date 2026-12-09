@@ -11,8 +11,8 @@ export function trackEvent(eventType: string, trainerType?: string, isCorrect?: 
   request('/analytics/event', { method: 'POST', body: { eventType, trainerType, isCorrect }, auth: true }).catch(() => {});
 }
 
-export async function getLearnerProgress(): Promise<LearnerProgressDay[]> {
-  const data = await request<{ days?: LearnerProgressDay[] }>('/analytics/progress', { auth: true });
+export async function getLearnerProgress(range: '7' | '30' | 'all' = '30'): Promise<LearnerProgressDay[]> {
+  const data = await request<{ days?: LearnerProgressDay[] }>(`/analytics/progress?range=${range}`, { auth: true });
   if (!Array.isArray(data.days) || data.days.some((day) =>
     typeof day?.date !== 'string' || !Number.isInteger(day.answers) || day.answers < 0 ||
     !Number.isInteger(day.correct) || day.correct < 0 || day.correct > day.answers

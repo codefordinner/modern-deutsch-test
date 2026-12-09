@@ -45,6 +45,36 @@ test('analytics events require Telegram auth and are attributed to the learner a
   assert.equal(event?.visitorId, null);
 
   await prisma.analyticsEvent.create({
+    data: {
+      eventType: 'quiz_answer',
+      isCorrect: false,
+      learnerId: user.id,
+      timestamp: new Date('2020-05-12T12:00:00.000Z'),
+    },
+  });
+  const sevenDayResponse = await fetch(`${base}/api/analytics/progress?range=7`, {
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  assert.equal(sevenDayResponse.status, 200);
+  const sevenDayHistory = await sevenDayResponse.json() as { days: Array<{ date: string; answers: number }> };
+  assert.equal(sevenDayHistory.days.length, 7);
+  assert.ok(sevenDayHistory.days.every((day) => !day.date.startsWith('2020-')));
+
+  const thirtyDayResponse = await fetch(`${base}/api/analytics/progress?range=30`, {
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  assert.equal(thirtyDayResponse.status, 200);
+  const thirtyDayHistory = await thirtyDayResponse.json() as { days: Array<{ date: string }> };
+  assert.equal(thirtyDayHistory.days.length, 30);
+
+  const allTimeResponse = await fetch(`${base}/api/analytics/progress?range=all`, {
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  assert.equal(allTimeResponse.status, 200);
+  const allTimeHistory = await allTimeResponse.json() as { days: Array<{ date: string; answers: number }> };
+  assert.ok(allTimeHistory.days.some((month) => month.date === '2020-05-01' && month.answers === 1));
+
+  await prisma.analyticsEvent.create({
     data: { eventType: 'visit', visitorId: 'legacy-visitor', ipAddress: '127.0.0.1' },
   });
   const statsResponse = await fetch(`${base}/api/analytics/stats?days=7`, {

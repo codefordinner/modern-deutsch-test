@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import {
   Bot,
   CheckCircle,
-  RefreshCw,
   RotateCcw,
   Save,
   ShieldCheck,
@@ -138,9 +137,12 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   const [logDetailsBusy, setLogDetailsBusy] = useState<string | null>(null);
   const [logsLoaded, setLogsLoaded] = useState(false);
   const [logsBusy, setLogsBusy] = useState(false);
+  const logsRequestInFlight = useRef(false);
+  const logsRevision = useRef(0);
   const [logCounts, setLogCounts] = useState({ completed: 0, errors: 0 });
   const [queue, setQueue] = useState<AIQueueSnapshot | null>(null);
   const [bulkJobs, setBulkJobs] = useState<AIBulkJob[]>([]);
+  const [clock, setClock] = useState(0);
   const [logFilter, setLogFilter] = useState("all");
   const [logSubtab, setLogSubtab] = useState<LogSubtab>("errors");
   const [hasChosenLogTab, setHasChosenLogTab] = useState(false);
@@ -215,24 +217,34 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   }, [showSettings]);
 
   const loadLogs = useCallback(async () => {
+    if (logsRequestInFlight.current) return;
+    logsRequestInFlight.current = true;
+    const requestRevision = logsRevision.current;
     setLogsBusy(true);
     try {
       // Load one consistent snapshot. Filtering by tab on the server can
       // cause overlapping requests to overwrite each other with stale data.
       const result = await fetchAIErrorLogs(200);
-      setLogs(result.logs);
-      setLogCounts(result.counts);
-      setLogsLoaded(true);
+      if (requestRevision === logsRevision.current) {
+        setLogs(result.logs);
+        setLogCounts(result.counts);
+        setLogsLoaded(true);
+      }
     } catch (error) {
       reportError(error, "Не удалось загрузить журнал ошибок ИИ");
     } finally {
+      logsRequestInFlight.current = false;
       setLogsBusy(false);
     }
   }, []);
   useEffect(() => {
     if (showSettings) return;
     const task = window.setTimeout(() => void loadLogs(), 0);
-    return () => window.clearTimeout(task);
+    const refresh = window.setInterval(() => void loadLogs(), 30_000);
+    return () => {
+      window.clearTimeout(task);
+      window.clearInterval(refresh);
+    };
   }, [showSettings, loadLogs]);
   useEffect(() => {
     if (showSettings) return undefined;
@@ -246,14 +258,27 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     };
     const refresh = () => {
       void Promise.all([getAIBulkJobs(), fetchAIQueue()])
-        .then(([jobs, snapshot]) => { setBulkJobs(jobs.jobs); setQueue(snapshot); })
+        .then(([jobs, snapshot]) => {
+          setBulkJobs(
+              jobs.jobs.filter(
+              (job) =>
+                !job.operation ||
+                !["picture-description", "picture-format", "picture-check", "prompt-test"].includes(
+                  job.operation,
+                ),
+            ),
+          );
+          setQueue(snapshot);
+        })
         .catch(() => undefined);
     };
     refresh();
     const fallback = window.setInterval(refresh, 5000);
+    const ticker = window.setInterval(() => setClock(Date.now()), 1000);
     return () => {
       source.close();
       window.clearInterval(fallback);
+      window.clearInterval(ticker);
     };
   }, [showSettings]);
 
@@ -319,6 +344,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
       }))
     )
       return;
+    logsRevision.current += 1;
     setLogsBusy(true);
     try {
       await clearAIErrorLogs();
@@ -475,6 +501,28 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     (item) => item.status === "failed",
   );
   const failedBulkJobs = bulkJobs.filter((job) => job.status === "failed");
+  const taskTiming = (
+    status: string,
+    createdAt?: string,
+    startedAt?: string,
+  ) => {
+    const timestamp = status === "running" ? startedAt ?? createdAt : createdAt;
+    if (!timestamp) return null;
+    const elapsedSeconds = Math.max(0, Math.floor((clock - Date.parse(timestamp)) / 1000));
+    const elapsed =
+      elapsedSeconds >= 3600
+        ? `${Math.floor(elapsedSeconds / 3600)} ч ${Math.floor((elapsedSeconds % 3600) / 60)} мин`
+        : elapsedSeconds >= 60
+          ? `${Math.floor(elapsedSeconds / 60)} мин ${elapsedSeconds % 60} с`
+          : `${elapsedSeconds} с`;
+    return (
+      <small>
+        {status === "queued" ? "В очереди с" : "Старт"}:{" "}
+        {new Date(timestamp).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} ·{" "}
+        {status === "queued" ? "ожидает" : "идёт"} {elapsed}
+      </small>
+    );
+  };
   const effectiveLogSubtab =
     !hasChosenLogTab &&
     logSubtab === "errors" &&
@@ -547,14 +595,6 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
             <button
               type="button"
               className="btn-secondary"
-              disabled={logsBusy}
-              onClick={() => void loadLogs()}
-            >
-              <RefreshCw size={14} /> Обновить
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
               disabled={logsBusy || !logs.length}
               onClick={() => void clearLogs()}
             >
@@ -598,7 +638,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                   className="ai-queue-item ai-queue-item--failed"
                 >
                   <div className="ai-queue-item-main">
-                    <strong>Массовая задача слов</strong>
+                    <strong>{AI_OPERATION_LABELS[job.operation ?? ""] ?? "Массовая задача слов"}</strong>
                     <span className="ai-status">ошибка</span>
                     <small>
                       {job.error === "AI_JOB_INTERRUPTED"
@@ -913,7 +953,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                             className={`ai-queue-item ai-queue-item--${job.status}`}
                           >
                             <div className="ai-queue-item-main">
-                              <strong>Массовая задача слов</strong>
+                              <strong>{AI_OPERATION_LABELS[job.operation ?? ""] ?? "Массовая задача слов"}</strong>
                               <span className="ai-status">
                                 {job.status === "running"
                                   ? "выполняется"
@@ -922,6 +962,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                               <small>
                                 Обработано: {job.completed} из {job.total}
                               </small>
+                              {taskTiming(job.status, job.createdAt, job.startedAt)}
                               <code className="ai-queue-id" title={job.id}>
                                 ID: {job.id.slice(0, 8)}
                               </code>
@@ -969,6 +1010,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                                     ? "служебный запрос"
                                     : "модель не указана")}
                               </small>
+                              {taskTiming(item.status, item.createdAt, item.startedAt)}
                               <code className="ai-queue-id" title={item.id}>
                                 ID: {item.id.slice(0, 8)}
                               </code>

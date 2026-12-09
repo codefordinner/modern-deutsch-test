@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../db';
 
 export type AIBulkJobStatus = 'queued' | 'running' | 'completed' | 'failed';
-export interface AIBulkJob { id: string; ownerId?: string; quotaDay?: string; operation?: string; resourceId?: string; status: AIBulkJobStatus; total: number; completed: number; count?: number; result?: unknown; error?: string; createdAt: string; finishedAt?: string }
+export interface AIBulkJob { id: string; ownerId?: string; quotaDay?: string; operation?: string; resourceId?: string; status: AIBulkJobStatus; total: number; completed: number; count?: number; result?: unknown; error?: string; createdAt: string; startedAt?: string; finishedAt?: string }
 const jobs = new Map<string, AIBulkJob>();
 const activeLearnerJobs = new Set<string>();
 const MAX_JOBS = 100;
@@ -39,6 +39,7 @@ export function startAIBulkJob(
   void Promise.resolve().then(async () => {
     await prisma.aiBulkJob.create({ data: { id: job.id, ownerId: job.ownerId ?? null, quotaDay: job.quotaDay ?? null, operation: job.operation ?? null, resourceId: job.resourceId ?? null, status: job.status, total: job.total, completed: 0, createdAt: new Date(job.createdAt) } });
     job.status = 'running';
+    job.startedAt = new Date().toISOString();
     await persistAIBulkJob(job);
     try { job.count = await run(job); job.status = 'completed'; }
     catch (error) {
@@ -60,7 +61,7 @@ export function startAIBulkJob(
     job.status = 'failed';
     job.error = error instanceof Error ? error.message : 'AI_ERROR';
     job.finishedAt = new Date().toISOString();
-    try { await prisma.aiBulkJob.upsert({ where: { id: job.id }, create: { id: job.id, ownerId: ownerId ?? null, quotaDay: quotaDay ?? null, operation: operation ?? null, resourceId: resourceId ?? null, status: job.status, total, completed: 0, error: job.error, createdAt: new Date(job.createdAt), finishedAt: new Date(job.finishedAt) }, update: { status: job.status, error: job.error, finishedAt: new Date(job.finishedAt) } }); }
+    try { await prisma.aiBulkJob.upsert({ where: { id: job.id }, create: { id: job.id, ownerId: ownerId ?? null, quotaDay: quotaDay ?? null, operation: operation ?? null, resourceId: resourceId ?? null, status: job.status, total, completed: 0, error: job.error, createdAt: new Date(job.createdAt), startedAt: job.startedAt ? new Date(job.startedAt) : null, finishedAt: new Date(job.finishedAt) }, update: { status: job.status, error: job.error, startedAt: job.startedAt ? new Date(job.startedAt) : null, finishedAt: new Date(job.finishedAt) } }); }
     catch (persistError) { console.error('[ai] failed to persist bulk job error:', persistError); }
     if (!errorHandled) {
       try { await onError?.(error); } catch (loggingError) { console.error('[ai] failed to report background job error:', loggingError); }
@@ -82,6 +83,7 @@ export async function persistAIBulkJob(job: AIBulkJob): Promise<void> {
       completed: job.completed,
       count: job.count ?? null,
       result: job.result === undefined ? null : JSON.stringify(job.result),
+      startedAt: job.startedAt ? new Date(job.startedAt) : null,
       error: job.error ?? null,
       finishedAt: job.finishedAt ? new Date(job.finishedAt) : null,
     },
@@ -108,6 +110,8 @@ export async function readAIBulkJob(id: string): Promise<AIBulkJob | null> {
     ...(result === undefined ? {} : { result }),
     ...(row.error ? { error: row.error } : {}),
     createdAt: row.createdAt.toISOString(),
+    ...(row.startedAt ? { startedAt: row.startedAt.toISOString() } : {}),
+    ...(row.startedAt ? { startedAt: row.startedAt.toISOString() } : {}),
     ...(row.finishedAt ? { finishedAt: row.finishedAt.toISOString() } : {}),
   };
   return job;
@@ -128,6 +132,7 @@ export async function readLatestLearnerJob(ownerId: string): Promise<AIBulkJob |
     status: row.status as AIBulkJobStatus, total: row.total, completed: row.completed,
     ...(row.count === null ? {} : { count: row.count }), ...(result === undefined ? {} : { result }),
     ...(row.error ? { error: row.error } : {}), createdAt: row.createdAt.toISOString(),
+    ...(row.startedAt ? { startedAt: row.startedAt.toISOString() } : {}),
     ...(row.finishedAt ? { finishedAt: row.finishedAt.toISOString() } : {}),
   };
 }
@@ -142,7 +147,10 @@ export async function listAIBulkJobs(limit = 100): Promise<AIBulkJob[]> {
       completed: row.completed,
       ...(row.count === null ? {} : { count: row.count }),
       ...(row.error ? { error: row.error } : {}),
+      ...(row.operation ? { operation: row.operation } : {}),
+      ...(row.resourceId ? { resourceId: row.resourceId } : {}),
       createdAt: row.createdAt.toISOString(),
+      ...(row.startedAt ? { startedAt: row.startedAt.toISOString() } : {}),
       ...(row.finishedAt ? { finishedAt: row.finishedAt.toISOString() } : {}),
     };
   });

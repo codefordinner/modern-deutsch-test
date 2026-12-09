@@ -8,6 +8,7 @@ import { tabHref } from '../../hooks/useHashRoute';
 import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srsSync';
 import { getErrorMessage } from '../../api/request';
 import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
+import { ModeSwitch } from '../ModeSwitch';
 
 const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
@@ -73,6 +74,7 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
   const [goalError, setGoalError] = useState('');
   const [goalStatus, setGoalStatus] = useState('');
   const [history, setHistory] = useState<LearnerProgressDay[]>([]);
+  const [historyRange, setHistoryRange] = useState<'7' | '30' | 'all'>('7');
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const [selectedHistoryDate, setSelectedHistoryDate] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
 
   useEffect(() => {
     let active = true;
-    getLearnerProgress().then((days) => {
+    getLearnerProgress(historyRange).then((days) => {
       if (active) {
         setHistory(days);
         setHistoryError('');
@@ -101,7 +103,7 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
       if (active) setHistoryLoading(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [historyRange]);
 
   return (
     <section className="hub-page" aria-labelledby="progress-title">
@@ -194,12 +196,30 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
       <section className="progress-history" aria-labelledby="progress-history-title">
         <div className="progress-history-heading">
           <div>
-            <h3 id="progress-history-title">За последние 30 дней</h3>
-            <p>Ответы и точность по дням</p>
+            <h3 id="progress-history-title">{historyRange === 'all' ? 'За всё время' : `За последние ${historyRange} дней`}</h3>
+            <p>{historyRange === 'all' ? 'Ответы и точность по месяцам' : 'Ответы и точность по дням'}</p>
           </div>
           {!historyLoading && !historyError && (
             <strong>{historySummary.answers} ответов · {historySummary.activeDays} активных дней</strong>
           )}
+        </div>
+        <div className="progress-history-range">
+          <ModeSwitch<'7' | '30' | 'all'>
+            ariaLabel="Период статистики"
+            value={historyRange}
+            onChange={(range) => {
+              if (range === historyRange) return;
+              setSelectedHistoryDate(null);
+              setHistoryLoading(true);
+              setHistoryError('');
+              setHistoryRange(range);
+            }}
+            options={[
+              { value: '7', label: '7 дней' },
+              { value: '30', label: '30 дней' },
+              { value: 'all', label: 'Всё время' },
+            ]}
+          />
         </div>
         {historyLoading ? <p className="progress-history-message">Загружаем статистику…</p> :
           historyError ? <p className="progress-history-message" role="alert">{historyError}</p> :
@@ -208,11 +228,18 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                 Высота столбца показывает число ответов за день; выделенная часть — правильные ответы, контрастная — ошибки.
                 Точность за период: {historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%.
               </figcaption>
-              <div className="progress-chart-scroll" role="region" aria-label="Статистика по дням, прокручиваемая по горизонтали" tabIndex={0}>
-                <div className="progress-chart-bars">
+              <div className="progress-chart-scroll" role="region" aria-label={`Статистика ${historyRange === 'all' ? 'по месяцам' : 'по дням'}`}>
+                <div
+                  className="progress-chart-bars"
+                  style={{ gridTemplateColumns: `repeat(${Math.max(1, history.length)}, minmax(0, 1fr))` }}
+                  data-range={historyRange}
+                >
                 {history.map((day) => {
                   const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
-                  const details = `${day.date}: ${day.answers} ответов, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
+                  const periodLabel = historyRange === 'all'
+                    ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' })
+                    : day.date.slice(8);
+                  const details = `${historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}: ${day.answers} ответов, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
                   return (
                     <button
                       type="button"
@@ -229,9 +256,9 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                           <span className="progress-chart-wrong" style={{ height: `${(day.answers - day.correct) / day.answers * 100}%` }} />
                         </>}
                       </span>
-                      <span className="progress-chart-label">{day.date.slice(8)}</span>
+                      <span className="progress-chart-label">{periodLabel}</span>
                       <span className="progress-chart-tooltip" aria-hidden="true">
-                        <strong>{day.date}</strong>
+                        <strong>{historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}</strong>
                         <span>{day.answers} ответов · верно {day.correct}</span>
                         <span>Ошибок {day.answers - day.correct} · точность {percent}%</span>
                       </span>
@@ -245,7 +272,7 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                 const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
                 return (
                   <p className="progress-chart-selection" role="status">
-                    <strong>{day.date}</strong>: {day.answers} ответов · верно {day.correct} · ошибок {day.answers - day.correct} · точность {percent}%
+                    <strong>{historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}</strong>: {day.answers} ответов · верно {day.correct} · ошибок {day.answers - day.correct} · точность {percent}%
                   </p>
                 );
               })()}
