@@ -19,7 +19,6 @@ interface StammformenQuizProps {
   onPartizip2Change: (val: string) => void;
   onHilfsverbChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
-  onNext: () => void;
 }
 
 export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
@@ -34,7 +33,6 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
   onPartizip2Change,
   onHilfsverbChange,
   onSubmit,
-  onNext,
 }) => {
   const [settings] = useUISettings();
   const [activeField, setActiveField] = React.useState<'praeteritum' | 'partizip2'>('praeteritum');
@@ -108,9 +106,8 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
         {feedback ? (
           <button
             key="next"
-            type="button"
+            type="submit"
             className="btn-primary btn-block"
-            onClick={onNext}
             autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
           >
             Дальше (Enter)
