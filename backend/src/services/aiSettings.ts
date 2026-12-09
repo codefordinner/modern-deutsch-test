@@ -429,11 +429,15 @@ export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInf
       const url = new URL('https://generativelanguage.googleapis.com/v1beta/models');
       url.searchParams.set('pageSize', '1000');
       if (pageToken) url.searchParams.set('pageToken', pageToken);
-      const response = await enqueueAI('models', undefined, () =>
-        fetch(url, {
+      const response = await enqueueAI(
+        'models',
+        undefined,
+        () => fetch(url, {
           headers: { 'x-goog-api-key': key },
           signal: AbortSignal.timeout(30_000),
         }),
+        undefined,
+        { priority: 'interactive' },
       );
       if (!response.ok)
         throw new AIServiceError(
@@ -507,6 +511,8 @@ export async function checkAISettings(): Promise<{
     const message =
       error instanceof Error && error.message === 'INVALID_API_KEY'
         ? 'Ключ Gemini недействителен или не имеет доступа.'
+        : error instanceof Error && error.message === 'AI_QUEUE_TIMEOUT'
+          ? 'Очередь ИИ занята. Повторите проверку позже.'
         : 'Не удалось получить список моделей Gemini.';
     return { ok: false, message, settings, models: [] };
   }

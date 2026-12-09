@@ -71,4 +71,39 @@ export async function waitForPictureAIJob(id: string): Promise<PictureAIJob> {
   }
   throw new Error('Время ожидания проверки истекло. Результат можно будет восстановить при следующем открытии тренажёра.');
 }
-export const testPicturePrompt = (pictureId: string, answer: string, severity = 3) => request<PictureCheckResult>('/pictures/prompt-test', { method: 'POST', body: { pictureId, answer, severity }, auth: true });
+
+interface PicturePromptTestJob {
+  id: string;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  error?: string;
+  result?: { type: 'prompt-test'; value: PictureCheckResult };
+}
+
+const promptTestErrors: Record<string, string> = {
+  MISSING_API_KEY: 'Сначала настройте API-ключ Gemini.',
+  MISSING_MODEL: 'Для проверки промпта не выбрана модель Gemini.',
+  AI_TIMEOUT: 'ИИ не ответил вовремя. Проверьте логи ИИ.',
+  AI_QUEUE_TIMEOUT: 'Очередь ИИ перегружена. Попробуйте позже.',
+  AI_RATE_LIMITED: 'Gemini временно ограничил запросы. Попробуйте позже.',
+  INVALID_API_KEY: 'Ключ Gemini недействителен.',
+};
+
+export async function testPicturePrompt(pictureId: string, answer: string, severity = 3): Promise<PictureCheckResult> {
+  const { jobId } = await request<{ jobId: string }>('/pictures/prompt-test', {
+    method: 'POST',
+    body: { pictureId, answer, severity },
+    auth: true,
+  });
+  const deadline = Date.now() + 10 * 60_000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 1_500));
+    const job = await request<PicturePromptTestJob>(`/pictures/admin/ai-jobs/${encodeURIComponent(jobId)}`, {
+      auth: true,
+    });
+    if (job.status === 'completed' && job.result?.type === 'prompt-test') return job.result.value;
+    if (job.status === 'failed') {
+      throw new ApiError(promptTestErrors[job.error ?? ''] ?? 'Не удалось проверить промпт. Проверьте логи ИИ.', 502);
+    }
+  }
+  throw new ApiError('Проверка промпта ещё выполняется. Её состояние доступно в логах ИИ.', 408);
+}

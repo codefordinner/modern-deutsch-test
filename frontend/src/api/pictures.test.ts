@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { generatePictureDescription } from './pictures';
+import { generatePictureDescription, testPicturePrompt } from './pictures';
 
 describe('generatePictureDescription', () => {
   afterEach(() => {
@@ -41,5 +41,27 @@ describe('generatePictureDescription', () => {
     await vi.advanceTimersByTimeAsync(1_500);
 
     await assertion;
+  });
+
+  it('polls the prompt test job and returns its result', async () => {
+    vi.useFakeTimers();
+    const result = { report: 'Проверка завершена' };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{"jobId":"prompt-job"}', { status: 202 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        id: 'prompt-job',
+        status: 'completed',
+        result: { type: 'prompt-test', value: result },
+      }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const promise = testPicturePrompt('picture-1', 'Der Mann geht.');
+    const assertion = expect(promise).resolves.toEqual(result);
+    await vi.advanceTimersByTimeAsync(1_500);
+
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/pictures/prompt-test');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/pictures/admin/ai-jobs/prompt-job');
   });
 });

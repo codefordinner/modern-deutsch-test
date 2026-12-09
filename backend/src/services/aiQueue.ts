@@ -179,7 +179,9 @@ async function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 async function waitForRequestSlot(operation: string, signal: AbortSignal): Promise<void> {
-  const maxWaitMs = operation.startsWith('picture-') ? 180_000 : 10 * 60_000;
+  // Model-catalog requests are synchronous admin UX, not durable jobs. Fail
+  // quickly rather than holding the HTTP request until a proxy times it out.
+  const maxWaitMs = operation === 'models' ? 15_000 : operation.startsWith('picture-') ? 180_000 : 10 * 60_000;
   const startedWaitingAt = Date.now();
   while (true) {
     if (signal.aborted) throw new AIServiceError('AI_QUEUE_TIMEOUT');

@@ -51,6 +51,7 @@ router.get('/ai/models', requireAdmin, async (_req, res) => {
     if (aiEncryptionKeyMissing(error)) return res.status(503).json({ error: 'Задайте AI_SETTINGS_ENCRYPTION_KEY на сервере для доступа к настройкам ИИ' });
     if (error instanceof Error && error.message === 'INVALID_API_KEY') return res.status(400).json({ error: 'Ключ Gemini недействителен или не имеет доступа' });
     if (error instanceof Error && error.message === 'AI_RATE_LIMITED') return res.status(503).json({ error: 'Gemini временно ограничил запросы. Попробуйте позже.' });
+    if (error instanceof Error && error.message === 'AI_QUEUE_TIMEOUT') return res.status(503).json({ error: 'Очередь ИИ занята. Повторите запрос позже.' });
     if (error instanceof Error && error.message === 'AI_TIMEOUT') return res.status(504).json({ error: 'Gemini не ответил вовремя. Попробуйте позже.' });
     return res.status(502).json({ error: 'Не удалось получить список моделей Gemini' });
   }

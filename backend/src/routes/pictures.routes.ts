@@ -134,7 +134,7 @@ router.get('/admin', requireAdmin, async (_req: Request, res: Response) => {
 
 router.get('/admin/ai-jobs/:jobId', requireAdmin, async (req: Request, res: Response) => {
   const job = await readAIBulkJob(req.params.jobId);
-  if (!job || job.operation !== 'picture-description')
+  if (!job || !['picture-description', 'prompt-test'].includes(job.operation ?? ''))
     return res.status(404).json({ error: 'Задание ИИ не найдено' });
   res.setHeader('Cache-Control', 'no-store');
   return res.json(job);
@@ -404,14 +404,20 @@ router.post('/prompt-test', requireAdmin, async (req: Request, res: Response) =>
     }
     const picture = await prisma.picture.findUnique({ where: { id: pictureId } });
     if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
-    return res.json(
-      await checkPictureAnswer({
-        imageDataUrl: picture.dataUrl,
-        reference: picture.description || '',
-        answer,
-        severity,
-      }),
-    );
+    const input = {
+      imageDataUrl: picture.dataUrl,
+      reference: picture.description || '',
+      answer,
+      severity,
+    };
+    const job = startAIBulkJob(1, async (state) => {
+      state.result = { type: 'prompt-test', value: await checkPictureAnswer(input) };
+      state.completed = 1;
+      await persistAIBulkJob(state);
+      return 1;
+    }, (error) => recordAIError({ operation: 'prompt-test', profileId: 'pictureAnswerCheck', error }),
+    undefined, undefined, 'prompt-test', picture.id);
+    return res.status(202).json({ jobId: job.id });
   } catch (error) {
     await recordAIError({ operation: 'prompt-test', profileId: 'pictureAnswerCheck', error }).catch(
       () => undefined,
