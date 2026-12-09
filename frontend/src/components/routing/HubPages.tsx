@@ -9,6 +9,7 @@ import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srs
 import { getErrorMessage } from '../../api/request';
 import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
 import { ModeSwitch } from '../ModeSwitch';
+import { useConfirm } from '../../hooks/useConfirm';
 
 const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
@@ -66,6 +67,7 @@ interface ProgressPageProps {
 }
 
 export function ProgressPage({ scores, onResetScore, onOpenReminders }: ProgressPageProps) {
+  const confirm = useConfirm();
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -292,7 +294,21 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                     <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
                     <ArrowRight size={16} aria-hidden="true" />
                   </a>
-                  <button type="button" className="btn-secondary btn-xs" onClick={() => onResetScore(tabId)}>Сбросить</button>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-xs"
+                    onClick={async () => {
+                      if (await confirm('Сбросить статистику этого тренажёра? Все ответы и точность будут обнулены.', {
+                        title: 'Сбросить прогресс',
+                        confirmLabel: 'Сбросить',
+                        danger: true,
+                      })) {
+                        onResetScore(tabId);
+                      }
+                    }}
+                  >
+                    Сбросить
+                  </button>
                 </div>
               );
           })}
