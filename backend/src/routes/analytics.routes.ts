@@ -139,8 +139,6 @@ router.post('/event', analyticsLimiter, async (req: Request, res: Response) => {
         userAgent: req.headers['user-agent'] || null,
       },
     });
-    // A newly recorded event should be visible on the next manual refresh.
-    statsCache.clear();
     res.json({ status: 'ok' });
   } catch (error) {
     res.status(500).json({ error: 'Не удалось записать событие' });

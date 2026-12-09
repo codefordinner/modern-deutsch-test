@@ -26,9 +26,10 @@ const getInitData = (botToken: string, userId: number) => {
 };
 
 test('Telegram challenge is browser-bound, one-use, and sessions can be revoked', async (t) => {
-  const [{ createApp }, { prisma }] = await Promise.all([
+  const [{ createApp }, { prisma }, { digestChallengeCode }] = await Promise.all([
     import('../app'),
     import('../db'),
+    import('../services/telegramAuth'),
   ]);
   const server = createServer(createApp());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -152,6 +153,36 @@ test('Telegram challenge is browser-bound, one-use, and sessions can be revoked'
     headers: { Cookie: sessionCookie },
   });
   assert.equal(afterLogout.status, 401);
+
+  const bannedIssue = await fetch(`${base}/api/learner-auth/telegram/challenge`, {
+    method: 'POST',
+    headers: { ...headerOrigin(base), 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(bannedIssue.status, 200);
+  const { code: bannedCode } = await bannedIssue.json() as { code: string };
+  const bannedCookie = `telegram_challenge=${cookieValue(bannedIssue.headers.get('set-cookie'), 'telegram_challenge')}`;
+  const bannedConfirm = await fetch(`${base}/api/internal/telegram/confirm`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-telegram-bot-secret': process.env.TELEGRAM_BOT_API_SECRET! },
+    body: JSON.stringify({ code: bannedCode, telegramId: '700000006', chatType: 'private' }),
+  });
+  assert.equal(bannedConfirm.status, 200);
+  const bannedChallenge = await prisma.telegramChallenge.findUniqueOrThrow({
+    where: { codeDigest: digestChallengeCode(bannedCode) },
+  });
+  await prisma.telegramUser.update({
+    where: { id: bannedChallenge.telegramUserId! },
+    data: { isBanned: true },
+  });
+  const bannedComplete = await fetch(`${base}/api/learner-auth/telegram/challenge/complete`, {
+    method: 'POST',
+    headers: { ...headerOrigin(base), Cookie: bannedCookie, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(bannedComplete.status, 403);
+  assert.equal(bannedComplete.headers.get('set-cookie'), null);
+  assert.equal(await prisma.userSession.count({ where: { userId: bannedChallenge.telegramUserId! } }), 0);
 });
 
 test('admin endpoints require a Telegram session and the current database admin flag', async (t) => {

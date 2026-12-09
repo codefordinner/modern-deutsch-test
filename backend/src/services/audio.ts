@@ -20,7 +20,7 @@ let piperSlots = PIPER_CONCURRENCY;
 const piperWaiters: Array<() => void> = [];
 
 async function withPiperSlot<T>(operation: () => Promise<T>): Promise<T> {
-  if (piperSlots === 0) await new Promise<void>((resolve) => piperWaiters.push(resolve));
+  while (piperSlots === 0) await new Promise<void>((resolve) => piperWaiters.push(resolve));
   piperSlots -= 1;
   try { return await operation(); }
   finally {

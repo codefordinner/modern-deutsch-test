@@ -148,10 +148,11 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     e.preventDefault();
     if (feedback) { nextQuestion(); return; }
     if (!card || card.kind !== 'stammformen') return;
-    if (!cleanText(praeteritumInput) && !cleanText(partizip2Input) && !hilfsverbInput) {
-      setFeedback({ isCorrect: false, message: 'Введите Präteritum, Partizip II и выберите Hilfsverb' });
+    if (!cleanText(praeteritumInput) && !cleanText(partizip2Input) && emptySubmitCount === 0) {
+      setEmptySubmitCount(1);
       return;
     }
+    setEmptySubmitCount(0);
     const verb = card.verb;
     const options = currentMatchOptions();
     const expectedHilfsverb = verb.hilfsverb ?? '';

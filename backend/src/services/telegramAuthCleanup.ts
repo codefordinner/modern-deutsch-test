@@ -6,6 +6,15 @@ const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const ANALYTICS_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 const AI_LOG_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+const SQLITE_BACKUP_RETENTION_COUNT = 7;
+const SQLITE_BACKUP_FILENAME = /^backup-\d{4}-\d{2}-\d{2}\.db$/;
+
+export function obsoleteSqliteBackupNames(names: string[]): string[] {
+  return names
+    .filter((name) => SQLITE_BACKUP_FILENAME.test(name))
+    .sort((a, b) => b.localeCompare(a))
+    .slice(SQLITE_BACKUP_RETENTION_COUNT);
+}
 
 export async function cleanupExpiredTelegramAuth(): Promise<void> {
   const now = new Date();
@@ -29,6 +38,11 @@ async function backupSqlite(): Promise<void> {
   const target = path.join(targetDir, `backup-${new Date().toISOString().slice(0, 10)}.db`);
   await fs.rm(target, { force: true });
   await prisma.$executeRawUnsafe('VACUUM INTO ?', target);
+  await Promise.all(
+    obsoleteSqliteBackupNames(await fs.readdir(targetDir)).map((name) =>
+      fs.rm(path.join(targetDir, name), { force: true }),
+    ),
+  );
   console.log(`[db] SQLite backup created: ${target}`);
 }
 

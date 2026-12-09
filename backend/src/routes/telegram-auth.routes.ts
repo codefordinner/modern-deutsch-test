@@ -144,10 +144,10 @@ router.post('/telegram/challenge/complete', completeLimiter, asyncRoute(async (r
   if (!browserTokens.length) return res.status(401).json({ error: 'Срок входа истёк. Запросите новый код.' });
   const token = createOpaqueToken();
 
-  let userId: string | null = null;
+  let completion: { userId: string } | { banned: true } | null = null;
   for (const browserToken of browserTokens) {
     const bindingDigest = challengeCookieDigest(browserToken);
-    userId = await prisma.$transaction(async (tx) => {
+    completion = await prisma.$transaction(async (tx) => {
       const lookupTime = new Date();
       const challenge = await tx.telegramChallenge.findFirst({
         where: {
@@ -159,6 +159,11 @@ router.post('/telegram/challenge/complete', completeLimiter, asyncRoute(async (r
         select: { id: true, telegramUserId: true },
       });
       if (!challenge?.telegramUserId) return null;
+      const account = await tx.telegramUser.findUnique({
+        where: { id: challenge.telegramUserId },
+        select: { isBanned: true },
+      });
+      if (!account || account.isBanned) return { banned: true };
       const consumedAt = new Date();
       const consumed = await tx.telegramChallenge.updateMany({
         where: { id: challenge.id, status: 'confirmed', consumedAt: null, expiresAt: { gt: consumedAt } },
@@ -172,14 +177,14 @@ router.post('/telegram/challenge/complete', completeLimiter, asyncRoute(async (r
           expiresAt: new Date(Date.now() + getSessionTtlSeconds() * 1000),
         },
       });
-      return challenge.telegramUserId;
+      return { userId: challenge.telegramUserId };
     });
-    if (userId) break;
+    if (completion) break;
   }
 
-  if (!userId) return res.status(409).json({ error: 'Подтверждение не найдено или уже использовано.' });
-  const account = await prisma.telegramUser.findUnique({ where: { id: userId }, select: { isBanned: true } });
-  if (!account || account.isBanned) return res.status(403).json({ error: 'Доступ к приложению ограничен.' });
+  if (!completion) return res.status(409).json({ error: 'Подтверждение не найдено или уже использовано.' });
+  if ('banned' in completion) return res.status(403).json({ error: 'Доступ к приложению ограничен.' });
+  const { userId } = completion;
   setUserSessionCookie(req, res, token);
   clearChallengeCookie(req, res);
   res.setHeader('Cache-Control', 'no-store');
