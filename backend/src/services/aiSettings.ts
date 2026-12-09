@@ -389,35 +389,49 @@ export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInf
   const key = apiKey ?? (await readApiKey());
   if (!key) throw new Error('MISSING_API_KEY');
   try {
-    const response = await enqueueAI('models', undefined, () =>
-      fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-        headers: { 'x-goog-api-key': key },
-        signal: AbortSignal.timeout(30_000),
-      }),
-    );
-    if (!response.ok)
-      throw new AIServiceError(
-        response.status === 401 || response.status === 403
-          ? 'INVALID_API_KEY'
-          : response.status === 429
-            ? 'AI_RATE_LIMITED'
-            : response.status === 408 || response.status === 504
-              ? 'AI_TIMEOUT'
-              : response.status >= 500
-                ? 'GEMINI_UNAVAILABLE'
-                : 'GEMINI_REQUEST_FAILED',
-        {
-          providerStatus: response.status,
-          response: await response
-            .clone()
-            .text()
-            .catch(() => undefined),
-        },
+    const models: Array<{ name?: unknown; displayName?: unknown; supportedGenerationMethods?: unknown }> = [];
+    const seenPageTokens = new Set<string>();
+    let pageToken: string | undefined;
+    do {
+      const url = new URL('https://generativelanguage.googleapis.com/v1beta/models');
+      url.searchParams.set('pageSize', '1000');
+      if (pageToken) url.searchParams.set('pageToken', pageToken);
+      const response = await enqueueAI('models', undefined, () =>
+        fetch(url, {
+          headers: { 'x-goog-api-key': key },
+          signal: AbortSignal.timeout(30_000),
+        }),
       );
-    const body = (await response.json()) as {
-      models?: Array<{ name?: unknown; displayName?: unknown; supportedGenerationMethods?: unknown }>;
-    };
-    return (body.models ?? []).flatMap((model) => {
+      if (!response.ok)
+        throw new AIServiceError(
+          response.status === 401 || response.status === 403
+            ? 'INVALID_API_KEY'
+            : response.status === 429
+              ? 'AI_RATE_LIMITED'
+              : response.status === 408 || response.status === 504
+                ? 'AI_TIMEOUT'
+                : response.status >= 500
+                  ? 'GEMINI_UNAVAILABLE'
+                  : 'GEMINI_REQUEST_FAILED',
+          {
+            providerStatus: response.status,
+            response: await response
+              .clone()
+              .text()
+              .catch(() => undefined),
+          },
+        );
+      const body = (await response.json()) as {
+        models?: Array<{ name?: unknown; displayName?: unknown; supportedGenerationMethods?: unknown }>;
+        nextPageToken?: unknown;
+      };
+      models.push(...(body.models ?? []));
+      pageToken = typeof body.nextPageToken === 'string' ? body.nextPageToken : undefined;
+      if (pageToken && seenPageTokens.has(pageToken)) break;
+      if (pageToken) seenPageTokens.add(pageToken);
+    } while (pageToken);
+
+    return models.flatMap((model) => {
       const fullName = typeof model.name === 'string' ? model.name : '';
       const name = fullName.startsWith('models/') ? fullName.slice('models/'.length) : fullName;
       const methods = Array.isArray(model.supportedGenerationMethods)

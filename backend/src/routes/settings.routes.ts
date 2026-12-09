@@ -52,6 +52,7 @@ router.put('/ai', requireAdmin, async (req, res) => {
   try { res.json(await writeAISettings({ profiles: req.body?.profiles ?? {}, apiKey: req.body?.apiKey, requestsPerMinute: req.body?.requestsPerMinute })); }
   catch (error) {
     if (error instanceof Error && error.message === 'INVALID_API_KEY') return res.status(400).json({ error: 'Ключ Gemini должен содержать не менее 10 символов' });
+    if (error instanceof Error && error.message === 'INVALID_MODEL') return res.status(400).json({ error: 'Выбрана недопустимая модель Gemini' });
     if (error instanceof Error && error.message === 'INVALID_PROMPT') return res.status(400).json({ error: 'Промпт не должен быть пустым и не может быть длиннее 10 000 символов' });
     if (error instanceof Error && error.message === 'INVALID_PROFILE') return res.status(400).json({ error: 'Неизвестный профиль ИИ' });
     res.status(500).json({ error: 'Не удалось сохранить настройки ИИ' });

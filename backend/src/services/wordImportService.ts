@@ -1,4 +1,3 @@
-import type { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import type { PartOfSpeech } from './partOfSpeech';
 import {
@@ -94,36 +93,46 @@ export async function importWords(options: WordImportOptions): Promise<WordImpor
   };
   if (dryRun || planned.length === 0) return summary;
 
-  const metaByName = new Map(raw.categories.map((category) => [normalizeCategoryName(category.name), category]));
-  for (const [key, name] of newCategoryNames) {
-    const meta = metaByName.get(key);
-    const created = await prisma.category.create({
-      data: { name, normalizedName: normalizeCategoryName(name), icon: meta?.icon || DEFAULT_CATEGORY_ICON, color: meta?.color || DEFAULT_CATEGORY_COLOR, isBuiltin: false },
-    });
-    categoryByName.set(key, created);
-  }
-
   const fallbackPos: PartOfSpeech | null = partOfSpeech ?? null;
-  const operations = planned.map(({ row, categoryNames }) => {
-    const unique = new Map<string, (typeof categories)[number]>();
-    for (const name of categoryNames) {
-      const category = categoryByName.get(normalizeCategoryName(name));
-      if (!category) throw new Error(`Category "${name}" is missing`);
-      unique.set(category.id, category);
-    }
-    const [primary, ...extra] = [...unique.values()];
-    return prisma.word.create({
-      data: {
-        de: row.de,
-        normalizedDe: duplicateKey(row.de),
-        ru: row.ru,
-        partOfSpeech: resolvePartOfSpeech(row, [primary, ...extra].map((category) => category.name).join(' '), fallbackPos),
-        ...row.fields,
-        category: { connect: { id: primary.id } },
-        extraCategories: { connect: extra.map((category) => ({ id: category.id })) },
-      },
-    });
-  });
-  await prisma.$transaction(operations);
+  const metaByName = new Map(raw.categories.map((category) => [normalizeCategoryName(category.name), category]));
+  await prisma.$transaction(
+    async (tx) => {
+      for (const [key, name] of newCategoryNames) {
+        const meta = metaByName.get(key);
+        const created = await tx.category.create({
+          data: {
+            name,
+            normalizedName: normalizeCategoryName(name),
+            icon: meta?.icon || DEFAULT_CATEGORY_ICON,
+            color: meta?.color || DEFAULT_CATEGORY_COLOR,
+            isBuiltin: false,
+          },
+        });
+        categoryByName.set(key, created);
+      }
+
+      for (const { row, categoryNames } of planned) {
+        const unique = new Map<string, (typeof categories)[number]>();
+        for (const name of categoryNames) {
+          const category = categoryByName.get(normalizeCategoryName(name));
+          if (!category) throw new Error(`Category "${name}" is missing`);
+          unique.set(category.id, category);
+        }
+        const [primary, ...extra] = [...unique.values()];
+        await tx.word.create({
+          data: {
+            de: row.de,
+            normalizedDe: duplicateKey(row.de),
+            ru: row.ru,
+            partOfSpeech: resolvePartOfSpeech(row, [primary, ...extra].map((category) => category.name).join(' '), fallbackPos),
+            ...row.fields,
+            category: { connect: { id: primary.id } },
+            extraCategories: { connect: extra.map((category) => ({ id: category.id })) },
+          },
+        });
+      }
+    },
+    { timeout: 30_000 },
+  );
   return summary;
 }

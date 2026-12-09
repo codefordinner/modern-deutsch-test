@@ -210,6 +210,7 @@ router.post('/import', requireAdmin, async (req: Request, res: Response) => {
     res.json(result);
   } catch (error) {
     if (error instanceof Error && error.name === 'ImportFormatError') return res.status(400).json({ error: error.message });
+    if (isPrismaError(error, 'P2002')) return res.status(409).json({ error: 'Импорт содержит немецкое слово, которое уже существует. Обновите словарь и повторите импорт.' });
     console.error('[import] failed:', error);
     res.status(500).json({ error: 'Import failed' });
   }
