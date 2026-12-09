@@ -58,7 +58,7 @@ export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose
                   <td className="cell-bold">{v.de}</td>
                   <td className="cell-accent">{v.praeteritum || '—'}</td>
                   <td className="cell-success">{v.partizip2 || '—'}</td>
-                  <td className="cell-italic">{v.hilfsverb || 'haben'}</td>
+                  <td className="cell-italic">{v.hilfsverb || '—'}</td>
                   <td>{v.ru}</td>
                   <td>
                     <button
