@@ -27,19 +27,16 @@ export const ColumnChart: React.FC<ColumnChartProps> = ({ items, unit, ariaLabel
 
   return (
     <div>
-      <div className="achart" role="group" aria-label={ariaLabel} onMouseLeave={() => setActive(null)}>
+      <div className="achart" role="img" aria-label={`${ariaLabel}. Всего: ${total} ${unit}.`} onMouseLeave={() => setActive(null)}>
         {items.map((item, i) => (
-          <button
+          <div
             key={i}
-            type="button"
             className={`achart-col ${item.value === 0 ? 'is-zero' : ''} ${active === i ? 'is-active' : ''}`}
-            aria-label={`${item.title}: ${item.value} ${unit}`}
             onMouseEnter={() => setActive(i)}
-            onFocus={() => setActive(i)}
             onClick={() => setActive(i)}
           >
             <span className="achart-bar" style={{ height: `${(item.value / max) * 100}%` }} />
-          </button>
+          </div>
         ))}
       </div>
       <div className="achart-axis" aria-hidden="true">
@@ -53,6 +50,20 @@ export const ColumnChart: React.FC<ColumnChartProps> = ({ items, unit, ariaLabel
         <span>{shown ? `${shown.title}: ${shown.value} ${unit}` : 'Наведите или нажмите на столбец'}</span>
         <span>Всего: {total}</span>
       </div>
+      <details className="achart-data">
+        <summary>Показать данные таблицей</summary>
+        <table className="data-table">
+          <caption>{ariaLabel}</caption>
+          <thead>
+            <tr><th scope="col">Период</th><th scope="col">{unit}</th></tr>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr key={index}><th scope="row">{item.title}</th><td>{item.value}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </div>
   );
 };
