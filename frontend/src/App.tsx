@@ -189,8 +189,10 @@ export function App() {
   // matched any selector and the switch silently did nothing. Toggle the
   // `light` class instead.
   useEffect(() => {
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (isDark) {
       document.documentElement.classList.remove('light');
+      themeColor?.setAttribute('content', '#0e1015');
       try {
         localStorage.setItem('theme', 'dark');
       } catch {
@@ -198,6 +200,7 @@ export function App() {
       }
     } else {
       document.documentElement.classList.add('light');
+      themeColor?.setAttribute('content', '#eef1f6');
       try {
         localStorage.setItem('theme', 'light');
       } catch {

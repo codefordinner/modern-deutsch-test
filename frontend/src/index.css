@@ -13,6 +13,7 @@
   --border-color: rgba(255, 255, 255, 0.08);
   --border-focus: #10b981;
   --accent-primary: #047857;
+  --accent-text: #34d399;
   --accent-hover: #065f46;
   --accent-light: rgba(16, 185, 129, 0.15);
   --success: #10b981;
@@ -46,6 +47,7 @@ html.light {
   --border-color: #dde3ec;
   --border-focus: #059669;
   --accent-primary: #047857;
+  --accent-text: #047857;
   --accent-hover: #065f46;
   --accent-light: #d3f5e6;
   --success: #059669;
@@ -224,7 +226,7 @@ body {
 
 .nav-tab-btn.active {
   background: var(--accent-light);
-  color: var(--accent-primary);
+  color: var(--accent-text);
   border-color: var(--accent-primary);
 }
 

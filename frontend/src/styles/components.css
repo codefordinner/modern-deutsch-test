@@ -225,7 +225,7 @@
   align-items: center;
   gap: 0.35rem;
   margin-top: 12px;
-  color: var(--accent-primary);
+  color: var(--accent-text);
   border: 0;
   padding: 0;
   background: transparent;
@@ -813,7 +813,7 @@
 
 .cell-accent {
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--accent-text);
 }
 
 .cell-success {
