@@ -1,6 +1,11 @@
 import { prisma } from '../db';
 import { AIServiceError, normalizeAIError, recordAIError } from './aiErrorLog';
 import { configureAIRequestRateLimit, enqueueAI } from './aiQueue';
+import {
+  decryptAISettingsApiKey,
+  encryptAISettingsApiKey,
+  isEncryptedAISettingsApiKey,
+} from './aiSettingsCrypto';
 
 /** Central AI settings and model-catalog module; prompt-based operations live under ./ai. */
 export const AI_SETTINGS_KEY = 'aiSettings';
@@ -249,7 +254,33 @@ export async function readStored(): Promise<StoredAISettings | null> {
   const row = await prisma.setting.findUnique({ where: { key: AI_SETTINGS_KEY } });
   let value: StoredAISettings | null = null;
   if (row) {
-    try { value = sanitizeStored(JSON.parse(row.value)); } catch { value = null; }
+    let raw: Record<string, unknown> | null = null;
+    try {
+      const parsed: unknown = JSON.parse(row.value);
+      if (typeof parsed === 'object' && parsed !== null) raw = parsed as Record<string, unknown>;
+    } catch {
+      raw = null;
+    }
+
+    if (raw && typeof raw.apiKey === 'string') {
+      let apiKey: string;
+      if (isEncryptedAISettingsApiKey(raw.apiKey)) {
+        apiKey = decryptAISettingsApiKey(raw.apiKey);
+      } else {
+        if (!isValidApiKey(raw.apiKey)) {
+          configureAIRequestRateLimit(DEFAULT_AI_REQUESTS_PER_MINUTE);
+          return null;
+        }
+        apiKey = raw.apiKey.trim();
+        const migrated = JSON.stringify({ ...raw, apiKey: encryptAISettingsApiKey(apiKey) });
+        const result = await prisma.setting.updateMany({
+          where: { key: AI_SETTINGS_KEY, value: row.value },
+          data: { value: migrated },
+        });
+        if (result.count === 0) return readStored();
+      }
+      value = sanitizeStored({ ...raw, apiKey });
+    }
   }
   configureAIRequestRateLimit(value?.requestsPerMinute ?? DEFAULT_AI_REQUESTS_PER_MINUTE);
   return value;
@@ -331,10 +362,11 @@ export async function writeAISettings(input: {
     profiles: profiles as StoredAISettings['profiles'],
   };
   configureAIRequestRateLimit(requestsPerMinute);
+  const serialized = JSON.stringify({ ...value, apiKey: encryptAISettingsApiKey(value.apiKey) });
   await prisma.setting.upsert({
     where: { key: AI_SETTINGS_KEY },
-    create: { key: AI_SETTINGS_KEY, value: JSON.stringify(value) },
-    update: { value: JSON.stringify(value) },
+    create: { key: AI_SETTINGS_KEY, value: serialized },
+    update: { value: serialized },
   });
   return {
     provider: 'gemini',
@@ -358,10 +390,11 @@ export async function resetAIProfile(profileId: string): Promise<AISettingsPubli
     ...(config.hasBatch ? { batchSize: currentProfile?.batchSize ?? DEFAULT_AI_BATCH_SIZE } : {}),
   };
   const value: StoredAISettings = { ...current, profiles: { ...current.profiles, [profileId]: profile } };
+  const serialized = JSON.stringify({ ...value, apiKey: encryptAISettingsApiKey(value.apiKey) });
   await prisma.setting.upsert({
     where: { key: AI_SETTINGS_KEY },
-    create: { key: AI_SETTINGS_KEY, value: JSON.stringify(value) },
-    update: { value: JSON.stringify(value) },
+    create: { key: AI_SETTINGS_KEY, value: serialized },
+    update: { value: serialized },
   });
   return {
     provider: 'gemini',

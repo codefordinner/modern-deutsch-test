@@ -22,6 +22,10 @@ import rateLimit from 'express-rate-limit';
 
 const router = Router();
 
+function aiEncryptionKeyMissing(error: unknown): boolean {
+  return error instanceof Error && error.message === 'AI_SETTINGS_ENCRYPTION_KEY_REQUIRED';
+}
+
 const wordFillLimiter = rateLimit({
   windowMs: 60_000,
   limit: 20,
@@ -32,7 +36,10 @@ const wordFillLimiter = rateLimit({
 
 router.get('/ai', requireAdmin, async (_req, res) => {
   try { res.setHeader('Cache-Control', 'no-store'); res.json(await readAISettings()); }
-  catch { res.status(500).json({ error: 'Не удалось загрузить настройки ИИ' }); }
+  catch (error) {
+    if (aiEncryptionKeyMissing(error)) return res.status(503).json({ error: 'Задайте AI_SETTINGS_ENCRYPTION_KEY на сервере для доступа к настройкам ИИ' });
+    return res.status(500).json({ error: 'Не удалось загрузить настройки ИИ' });
+  }
 });
 
 router.get('/ai/models', requireAdmin, async (_req, res) => {
@@ -41,6 +48,7 @@ router.get('/ai/models', requireAdmin, async (_req, res) => {
     // The catalog request has no prompt and is not an AI generation operation;
     // keep it out of the persistent prompt/response diagnostics.
     if (error instanceof Error && error.message === 'MISSING_API_KEY') return res.status(400).json({ error: 'Сначала сохраните ключ Gemini' });
+    if (aiEncryptionKeyMissing(error)) return res.status(503).json({ error: 'Задайте AI_SETTINGS_ENCRYPTION_KEY на сервере для доступа к настройкам ИИ' });
     if (error instanceof Error && error.message === 'INVALID_API_KEY') return res.status(400).json({ error: 'Ключ Gemini недействителен или не имеет доступа' });
     if (error instanceof Error && error.message === 'AI_RATE_LIMITED') return res.status(503).json({ error: 'Gemini временно ограничил запросы. Попробуйте позже.' });
     if (error instanceof Error && error.message === 'AI_TIMEOUT') return res.status(504).json({ error: 'Gemini не ответил вовремя. Попробуйте позже.' });
@@ -51,6 +59,7 @@ router.get('/ai/models', requireAdmin, async (_req, res) => {
 router.put('/ai', requireAdmin, async (req, res) => {
   try { res.json(await writeAISettings({ profiles: req.body?.profiles ?? {}, apiKey: req.body?.apiKey, requestsPerMinute: req.body?.requestsPerMinute })); }
   catch (error) {
+    if (aiEncryptionKeyMissing(error)) return res.status(503).json({ error: 'Задайте AI_SETTINGS_ENCRYPTION_KEY на сервере для доступа к настройкам ИИ' });
     if (error instanceof Error && error.message === 'INVALID_API_KEY') return res.status(400).json({ error: 'Ключ Gemini должен содержать не менее 10 символов' });
     if (error instanceof Error && error.message === 'INVALID_MODEL') return res.status(400).json({ error: 'Выбрана недопустимая модель Gemini' });
     if (error instanceof Error && error.message === 'INVALID_PROMPT') return res.status(400).json({ error: 'Промпт не должен быть пустым и не может быть длиннее 10 000 символов' });
@@ -61,7 +70,10 @@ router.put('/ai', requireAdmin, async (req, res) => {
 
 router.post('/ai/check', requireAdmin, async (_req, res) => {
   try { res.json(await checkAISettings()); }
-  catch { res.status(500).json({ error: 'Не удалось проверить настройки ИИ' }); }
+  catch (error) {
+    if (aiEncryptionKeyMissing(error)) return res.status(503).json({ error: 'Задайте AI_SETTINGS_ENCRYPTION_KEY на сервере для доступа к настройкам ИИ' });
+    return res.status(500).json({ error: 'Не удалось проверить настройки ИИ' });
+  }
 });
 
 router.delete('/ai/profile/:profileId', requireAdmin, async (req, res) => {
