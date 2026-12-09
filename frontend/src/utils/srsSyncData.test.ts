@@ -59,6 +59,31 @@ describe('SRS sync data', () => {
       range: { min: 5, max: 200 },
     });
   });
+
+  it('does not let trainer preference changes overwrite newer profile settings', () => {
+    const profile = sanitizeSyncData({
+      settings: {
+        dailyGoal: 42,
+        updatedAt: 500,
+        trainerPrefsUpdatedAt: 100,
+      },
+    });
+    const trainerPrefs = sanitizeSyncData({
+      settings: {
+        dailyGoal: 20,
+        updatedAt: 100,
+        trainerPrefsUpdatedAt: 600,
+        trainerPrefs: { srs: { dueOnly: true } },
+      },
+    });
+
+    expect(mergeSyncData(profile, trainerPrefs).settings).toMatchObject({
+      dailyGoal: 42,
+      updatedAt: 500,
+      trainerPrefsUpdatedAt: 600,
+      trainerPrefs: { srs: { dueOnly: true } },
+    });
+  });
 });
 
 describe('score and daily counter sync', () => {

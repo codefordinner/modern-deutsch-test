@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptySyncData } from './srsSyncData';
-import { getAccountSettingValue, getAccountTrainerSettings, setAccountTrainerSettings, updateAccountDailyGoal, updateAccountSetting } from './trainerSettingsStore';
+import { getAccountSettingValue, getAccountTrainerSettings, setAccountTrainerSettings, updateAccountDailyGoal, updateAccountDueOnly, updateAccountSetting } from './trainerSettingsStore';
 
 describe('account trainer settings store', () => {
   afterEach(() => {
@@ -43,7 +43,7 @@ describe('account trainer settings store', () => {
     expect(getAccountSettingValue('verbs_praesens_submode')).toBe('form_to_infinitive');
   });
 
-  it('gives a goal change a timestamp newer than the current sync snapshot', () => {
+  it('updates only the profile timestamp for a daily goal change', () => {
     vi.stubGlobal('window', { dispatchEvent: vi.fn() });
     vi.spyOn(Date, 'now').mockReturnValue(1_000);
     const settings = emptySyncData().settings;
@@ -58,6 +58,38 @@ describe('account trainer settings store', () => {
       dailyGoal: 42,
     });
     expect(getAccountTrainerSettings()?.updatedAt).toBeGreaterThan(1_000);
+    expect(getAccountTrainerSettings()?.trainerPrefsUpdatedAt).toBe(1_000);
+  });
+
+  it('updates only the trainer preference timestamp for due-only changes', () => {
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    const settings = emptySyncData().settings;
+    settings.updatedAt = 1_000;
+    settings.trainerPrefsUpdatedAt = 1_000;
+    setAccountTrainerSettings(settings, 'learner-1');
+
+    updateAccountDueOnly(true);
+
+    expect(getAccountTrainerSettings()?.updatedAt).toBe(1_000);
     expect(getAccountTrainerSettings()?.trainerPrefsUpdatedAt).toBeGreaterThan(1_000);
+    expect(getAccountTrainerSettings()?.trainerPrefs.srs.dueOnly).toBe(true);
+  });
+
+  it('does not advance timestamps for unchanged preferences', () => {
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    const settings = emptySyncData().settings;
+    settings.updatedAt = 1_000;
+    settings.trainerPrefsUpdatedAt = 1_000;
+    setAccountTrainerSettings(settings, 'learner-1');
+
+    updateAccountDailyGoal(settings.dailyGoal);
+    updateAccountDueOnly(settings.trainerPrefs.srs.dueOnly);
+
+    expect(getAccountTrainerSettings()).toMatchObject({
+      updatedAt: 1_000,
+      trainerPrefsUpdatedAt: 1_000,
+    });
   });
 });

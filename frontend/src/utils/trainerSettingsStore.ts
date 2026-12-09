@@ -89,11 +89,10 @@ export function clearAccountTrainerSettings(userId?: string): void {
 }
 
 export function updateAccountDueOnly(value: boolean): void {
-  if (!settings) return;
+  if (!settings || settings.trainerPrefs.srs.dueOnly === value) return;
   const timestamp = nextSettingsTimestamp(settings);
   settings = {
     ...settings,
-    updatedAt: timestamp,
     trainerPrefsUpdatedAt: timestamp,
     trainerPrefs: {
       ...settings.trainerPrefs,
@@ -103,9 +102,9 @@ export function updateAccountDueOnly(value: boolean): void {
 }
 
 export function updateAccountDailyGoal(value: number): void {
-  if (!settings) return;
+  if (!settings || settings.dailyGoal === value) return;
   const timestamp = nextSettingsTimestamp(settings);
-  settings = { ...settings, dailyGoal: value, updatedAt: timestamp, trainerPrefsUpdatedAt: timestamp };
+  settings = { ...settings, dailyGoal: value, updatedAt: timestamp };
 }
 
 export function updateAccountSetting(key: string, value: unknown): void {
@@ -144,9 +143,20 @@ export function updateAccountSetting(key: string, value: unknown): void {
     }
     default: return;
   }
+  const trainerPrefsChanged = JSON.stringify(next.trainerPrefs) !== JSON.stringify(original.trainerPrefs);
+  const profileChanged = next.wordsCategories.some((category, index) => category !== original.wordsCategories[index])
+    || next.wordsCategories.length !== original.wordsCategories.length
+    || next.articlesCategories.some((category, index) => category !== original.articlesCategories[index])
+    || next.articlesCategories.length !== original.articlesCategories.length;
+  if (!trainerPrefsChanged && !profileChanged) return;
+
   const timestamp = nextSettingsTimestamp(settings);
-  settings = { ...next, updatedAt: timestamp, trainerPrefsUpdatedAt: timestamp };
-  if (settings !== original) window.dispatchEvent(new CustomEvent('app-storage-updated', { detail: { keys: [key] } }));
+  settings = {
+    ...next,
+    ...(profileChanged ? { updatedAt: timestamp } : {}),
+    ...(trainerPrefsChanged ? { trainerPrefsUpdatedAt: timestamp } : {}),
+  };
+  window.dispatchEvent(new CustomEvent('app-storage-updated', { detail: { keys: [key] } }));
 }
 
 export function clearLocalAccountSettings(): void {

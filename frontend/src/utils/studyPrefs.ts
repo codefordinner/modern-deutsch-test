@@ -42,13 +42,16 @@ let prefs: StudyPrefs = DEFAULT_STUDY_PREFS;
 export const getStudyPrefs = (): StudyPrefs => prefs;
 
 export function setStudyPrefs(partial: Partial<StudyPrefs>): void {
-  prefs = {
-    dueOnly: partial.dueOnly ?? prefs.dueOnly,
-    dailyGoal: partial.dailyGoal === undefined ? prefs.dailyGoal : sanitizeGoal(partial.dailyGoal),
-  };
+  const dueOnly = partial.dueOnly ?? prefs.dueOnly;
+  const dailyGoal = partial.dailyGoal === undefined ? prefs.dailyGoal : sanitizeGoal(partial.dailyGoal);
+  const dueOnlyChanged = dueOnly !== prefs.dueOnly;
+  const dailyGoalChanged = dailyGoal !== prefs.dailyGoal;
+  if (!dueOnlyChanged && !dailyGoalChanged) return;
+
+  prefs = { dueOnly, dailyGoal };
   if (hasAccountTrainerSettings()) {
-    updateAccountDueOnly(prefs.dueOnly);
-    updateAccountDailyGoal(prefs.dailyGoal);
+    if (dueOnlyChanged) updateAccountDueOnly(dueOnly);
+    if (dailyGoalChanged) updateAccountDailyGoal(dailyGoal);
     window.dispatchEvent(new Event('learner-account-setting-changed'));
   }
   notify();
