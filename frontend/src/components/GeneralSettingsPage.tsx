@@ -6,6 +6,7 @@ import { useSyncStatus } from '../hooks/useSrsSync';
 import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../utils/srsSync';
 import { getErrorMessage } from '../api/request';
 import { getReminderPreferences, saveReminderPreferences, type ReminderPreferences } from '../api/reminders';
+import { validateReminderSchedule } from '../utils/reminderValidation';
 
 interface GeneralSettingsPageProps {
   onClose: () => void;
@@ -30,8 +31,10 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
   });
   const [reminderStatus, setReminderStatus] = useState('');
   const [reminderError, setReminderError] = useState('');
+  const [reminderValidationErrors, setReminderValidationErrors] = useState<Record<number, { time?: string; days?: string }>>({});
   const [remindersLoading, setRemindersLoading] = useState(true);
   const reminderSettingsRef = useRef<HTMLFormElement>(null);
+  const reminderFocusTarget = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isLearnerSignedIn) return;
@@ -50,15 +53,37 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
     return () => window.cancelAnimationFrame(frame);
   }, [focusReminders]);
 
+  useEffect(() => {
+    const selector = reminderFocusTarget.current;
+    if (!selector) return;
+    reminderFocusTarget.current = null;
+    const scheduleDetails = reminderSettingsRef.current?.querySelector<HTMLDetailsElement>('.reminder-schedule');
+    if (scheduleDetails) scheduleDetails.open = true;
+    reminderSettingsRef.current?.querySelector<HTMLInputElement>(selector)?.focus();
+  }, [reminderValidationErrors]);
+
   const updateReminder = (partial: Partial<ReminderPreferences>) => {
     setReminderStatus('');
     setReminderError('');
-    setReminders((current) => ({ ...current, ...partial }));
+    const next = { ...reminders, ...partial };
+    setReminders(next);
+    setReminderValidationErrors(next.mode === 'off' ? {} : validateReminderSchedule(next.schedule));
   };
 
   const saveReminders = async () => {
     setReminderError('');
     setReminderStatus('');
+    if (reminders.mode !== 'off') {
+      const errors = validateReminderSchedule(reminders.schedule);
+      setReminderValidationErrors(errors);
+      const firstInvalid = Object.entries(errors)[0];
+      if (firstInvalid) {
+        const [index, error] = firstInvalid;
+        reminderFocusTarget.current = error.time ? `#reminder-time-${index}` : `input[name="reminder-days-${index}"]`;
+        return;
+      }
+    }
+    setReminderValidationErrors({});
     try {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const saved = await saveReminderPreferences({ ...reminders, timezone });
@@ -200,10 +225,17 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                           className="text-input"
                           value={entry.time}
                           disabled={remindersLoading}
+                          aria-invalid={reminderValidationErrors[index]?.time ? 'true' : undefined}
+                          aria-describedby={reminderValidationErrors[index]?.time ? `reminder-time-error-${index}` : undefined}
                           onChange={(event) => updateReminder({
                             schedule: reminders.schedule.map((value, current) => current === index ? { ...value, time: event.target.value } : value),
                           })}
                         />
+                        {reminderValidationErrors[index]?.time && (
+                          <span id={`reminder-time-error-${index}`} className="field-error">
+                            {reminderValidationErrors[index].time}
+                          </span>
+                        )}
                         <button
                           type="button"
                           className="btn-secondary reminder-remove-time"
@@ -216,7 +248,9 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                         <div className="reminder-day-list">
                           {WEEKDAYS.map((day, dayIndex) => (
                             <label key={day} className="reminder-day">
-                              <input type="checkbox" checked={entry.days.includes(dayIndex)} disabled={remindersLoading}
+                              <input type="checkbox" name={`reminder-days-${index}`} checked={entry.days.includes(dayIndex)} disabled={remindersLoading}
+                                aria-invalid={reminderValidationErrors[index]?.days ? 'true' : undefined}
+                                aria-describedby={reminderValidationErrors[index]?.days ? `reminder-days-error-${index}` : undefined}
                                 onChange={(event) => updateReminder({ schedule: reminders.schedule.map((value, current) => current !== index ? value : {
                                   ...value,
                                   days: event.target.checked ? [...value.days, dayIndex].sort((a, b) => a - b) : value.days.filter((value) => value !== dayIndex),
@@ -225,6 +259,11 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
                             </label>
                           ))}
                         </div>
+                        {reminderValidationErrors[index]?.days && (
+                          <span id={`reminder-days-error-${index}`} className="field-error">
+                            {reminderValidationErrors[index].days}
+                          </span>
+                        )}
                       </div>
                     ))}
                     <button
