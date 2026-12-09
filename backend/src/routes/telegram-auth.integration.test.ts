@@ -288,8 +288,22 @@ test('learner progress is stored on the Telegram account without legacy sync imp
   };
 
   const firstCookie = await login(700000004);
+  const category = await prisma.category.create({
+    data: {
+      name: `SRS sync test ${Date.now()}`,
+      normalizedName: `srs-sync-test-${Date.now()}`,
+    },
+  });
+  const word = await prisma.word.create({
+    data: {
+      de: `Syncwort ${Date.now()}`,
+      normalizedDe: `syncwort-${Date.now()}`,
+      ru: 'слово синхронизации',
+      categoryId: category.id,
+    },
+  });
   const incoming = emptySyncData();
-  incoming.srs.words.currentCard = {
+  incoming.srs.words[`${word.id}:ru_to_de:base`] = {
     box: 2,
     streak: 1,
     mistakes: 0,
@@ -304,15 +318,16 @@ test('learner progress is stored on the Telegram account without legacy sync imp
   assert.equal(firstResponse.status, 200);
   const firstBody = await firstResponse.json() as {
     data: { srs: { words: Record<string, unknown> } };
+    revision: number;
   };
-  assert.ok(firstBody.data.srs.words.currentCard);
-  assert.equal(firstBody.data.srs.words.legacyCard, undefined);
+  assert.ok(firstBody.data.srs.words[`${word.id}:ru_to_de:base`]);
+  assert.equal(firstBody.revision, 0);
 
   const learner = await prisma.telegramUser.findUniqueOrThrow({
     where: { telegramId: '700000004' },
     include: { progress: true },
   });
-  assert.equal(learner.progress?.data.includes('currentCard'), true);
+  assert.equal(learner.progress?.data.includes(`${word.id}:ru_to_de:base`), true);
 
   const unauthenticated = await fetch(`${base}/api/learner-auth/progress/srs`, {
     method: 'POST',

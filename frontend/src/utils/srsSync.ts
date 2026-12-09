@@ -30,6 +30,7 @@ export const RESET_AT_KEY = 'app_srs_reset_at';
 const SCORES_KEY = 'app_scores';
 const LEARNER_PROFILE_ID_KEY = 'app_learner_profile_id';
 const SYNC_CURSOR_KEY = 'app_srs_sync_cursor';
+const SYNC_REVISION_KEY = 'app_srs_sync_revision';
 const PUSH_DELAY_MS = 2500;
 
 const stateKeyOf = (trainer: SrsTrainer) => `${trainer}_srs_state`;
@@ -67,6 +68,11 @@ function readLocal(): SrsSyncData {
 function readSyncCursor(): number {
   const value = readJSON(SYNC_CURSOR_KEY);
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function readSyncRevision(): number {
+  const value = readJSON(SYNC_REVISION_KEY);
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : -1;
 }
 
 /** Keep uploads small: the server already owns everything before this cursor. */
@@ -238,7 +244,6 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
   if (running) {
     rerun = true;
     await new Promise<void>((resolve) => syncWaiters.push(resolve));
-    await syncNow(options);
     return;
   }
   running = true;
@@ -262,20 +267,36 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
       // sufficient to hydrate account settings that exist only in memory.
       const fullSnapshot = shouldRequestFullAccountSnapshot(replaceLocal, hasAccountTrainerSettings());
       const since = fullSnapshot ? 0 : readSyncCursor();
+      const sinceRevision = fullSnapshot ? -1 : readSyncRevision();
       const sent = replaceLocal ? emptySyncData() : fullSnapshot ? readLocal() : changedSince(readLocal(), since);
       try {
-        const response = await syncLearnerSrs(sent, since, options.keepalive);
+        const requestStartedAt = Date.now();
+        const response = await syncLearnerSrs(sent, sinceRevision, options.keepalive);
         const fromServer = sanitizeSyncData(response.data);
         setStoredLearnerId(accountUserId);
 
         // Answers given while the request was in flight must survive: merge with the CURRENT local data.
         const current = replaceLocal ? emptySyncData() : readLocal();
         const merged = mergeSyncData(fromServer, current);
+        const removedWordIds = new Set(response.removedWordIds ?? []);
+        if (removedWordIds.size) {
+          for (const trainer of SRS_TRAINERS) {
+            for (const key of Object.keys(merged.srs[trainer])) {
+              const separator = key.indexOf(':');
+              if (separator > 0 && removedWordIds.has(key.slice(0, separator))) {
+                delete merged.srs[trainer][key];
+              }
+            }
+          }
+        }
         if (replaceLocal) clearLocalSyncedData();
         const localChanged = writeLocal(merged, replaceLocal ? emptySyncData() : current, replaceLocal);
         if (localChanged || replaceLocal) window.dispatchEvent(new Event(SRS_SYNCED_EVENT));
         if (replaceLocal && forceReplaceForUserId === accountUserId) forceReplaceForUserId = null;
-        try { localStorage.setItem(SYNC_CURSOR_KEY, String(Date.now())); } catch { /* non-blocking */ }
+        try {
+          localStorage.setItem(SYNC_CURSOR_KEY, String(requestStartedAt));
+          localStorage.setItem(SYNC_REVISION_KEY, String(response.revision));
+        } catch { /* non-blocking */ }
         // A delta response is intentionally smaller than the merged local map;
         // never compare them as full snapshots (that would recreate the old
         // 2.5s + 3-round traffic pattern).
@@ -303,6 +324,7 @@ function clearLocalSyncedData(): void {
     localStorage.removeItem(RESET_AT_KEY);
     localStorage.removeItem('app_daily_progress');
     localStorage.removeItem(SYNC_CURSOR_KEY);
+    localStorage.removeItem(SYNC_REVISION_KEY);
   } catch {
     // The account snapshot remains available on the server.
   }

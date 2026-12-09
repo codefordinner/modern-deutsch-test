@@ -4,6 +4,7 @@ import {
   sanitizeSyncData,
   type SyncData,
 } from './srsSync';
+import { removeUnknownWordProgress } from './wordProgressMerge';
 
 /** Columns used by the reminder poller, derived from the synced SRS snapshot. */
 interface ProgressCounters {
@@ -26,7 +27,7 @@ type ProgressStore = {
     create: (args: { data: { userId: string; data: string; revision: number } & ProgressCounters }) => Promise<unknown>;
     updateMany: (args: {
       where: { userId: string; revision: number };
-      data: { data: string; revision: { increment: number } } & ProgressCounters;
+      data: { data?: string; revision: { increment: number } | number } & Partial<ProgressCounters>;
     }) => Promise<{ count: number }>;
   };
 };
@@ -63,13 +64,19 @@ export async function syncLearnerProgress(
   store: ProgressStore,
   userId: string,
   incomingRaw: unknown,
-  since = 0,
-): Promise<{ data: SyncData }> {
+  sinceRevision = -1,
+  validWordIds?: ReadonlySet<string>,
+): Promise<{ data: SyncData; revision: number; removedWordIds: string[] }> {
   const incoming = sanitizeSyncData(incomingRaw);
+  const removedWordIds = new Set(validWordIds ? removeUnknownWordProgress(incoming, validWordIds) : []);
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const stored = await store.learnerProgress.findUnique({ where: { userId } });
     const previous = parseStoredData(stored?.data);
+    const previousSnapshot = JSON.stringify(previous);
+    if (validWordIds) {
+      for (const id of removeUnknownWordProgress(previous, validWordIds)) removedWordIds.add(id);
+    }
     const merged = mergeSyncData(previous, incoming);
     const data = JSON.stringify(merged);
     const counters = progressCounters(merged);
@@ -78,15 +85,26 @@ export async function syncLearnerProgress(
         await store.learnerProgress.create({
           data: { userId, data, revision: 0, ...counters },
         });
-        return { data: deltaSince(merged, since) };
+        return { data: merged, revision: 0, removedWordIds: [...removedWordIds] };
       }
 
+      // Compare sanitized snapshots, not the raw JSON string. Older rows may
+      // differ only in serialization/property order, which must not advance
+      // the server revision on every sync.
+      const changed = JSON.stringify(merged) !== previousSnapshot;
       const updated = await store.learnerProgress.updateMany({
         where: { userId, revision: stored.revision },
-        data: { data, revision: { increment: 1 }, ...counters },
+        data: changed
+          ? { data, revision: { increment: 1 }, ...counters }
+          : { revision: stored.revision },
       });
       if (updated.count === 1) {
-        return { data: deltaSince(merged, since) };
+        const revision = stored.revision + (changed ? 1 : 0);
+        return {
+          data: revision === sinceRevision ? emptySyncData() : merged,
+          revision,
+          removedWordIds: [...removedWordIds],
+        };
       }
     } catch (error) {
       if ((error as { code?: string }).code !== 'P2002') throw error;
@@ -96,24 +114,6 @@ export async function syncLearnerProgress(
   }
 
   throw new Error('Синхронизация занята. Повторите попытку.');
-}
-
-function deltaSince(data: SyncData, since: number): SyncData {
-  if (!since) return data;
-  const delta = emptySyncData();
-  for (const trainer of Object.keys(data.srs) as Array<keyof SyncData['srs']>) {
-    delta.resetAt[trainer] = data.resetAt[trainer] > since ? data.resetAt[trainer] : 0;
-    for (const [key, record] of Object.entries(data.srs[trainer])) {
-      if (Date.parse(record.lastReviewed) > since) delta.srs[trainer][key] = record;
-    }
-  }
-  for (const trainer of Object.keys(data.scores) as Array<keyof SyncData['scores']>) {
-    if (data.scores[trainer].updatedAt > since) delta.scores[trainer] = data.scores[trainer];
-  }
-  if (data.settings.updatedAt > since || data.settings.trainerPrefsUpdatedAt > since) delta.settings = data.settings;
-  delta.daily = data.daily;
-  delta.onboardingSeen = data.onboardingSeen;
-  return delta;
 }
 
 /**

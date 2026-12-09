@@ -20,6 +20,9 @@ export function createApp() {
   app.use('/api/words/import', express.json({ limit: '6mb' }));
   app.use('/api/internal/word-import', express.json({ limit: '6mb' }));
   app.use('/api/pictures', express.json({ limit: '6mb' }));
+  // SRS sync sends a complete snapshot when a device's revision is stale;
+  // allow large dictionaries without raising the limit for other API routes.
+  app.use('/api/learner-auth/progress/srs', express.json({ limit: '20mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {

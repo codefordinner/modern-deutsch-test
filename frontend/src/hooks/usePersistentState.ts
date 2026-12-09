@@ -6,9 +6,19 @@ import { getAccountSettingValue, hasAccountTrainerSettings, readDeviceSetting, r
 const ACCOUNT_SETTING_KEYS = new Set([
   'words_settings', 'numbers_direction', 'numbers_range', 'verbs_mode',
   'verbs_praesens_submode', 'time_display_mode', 'time_step_mode', 'articles_category',
+  'words_use_srs', 'verbs_use_srs', 'articles_use_srs',
 ]);
 const values = new Map<string, unknown>();
 const listeners = new Map<string, Set<() => void>>();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('app-storage-updated', (event) => {
+    const keys = (event as CustomEvent<{ keys?: unknown }>).detail?.keys;
+    for (const key of ACCOUNT_SETTING_KEYS) {
+      if (!Array.isArray(keys) || keys.includes(key)) values.delete(key);
+    }
+  });
+}
 
 function notify(key: string): void {
   listeners.get(key)?.forEach((listener) => listener());

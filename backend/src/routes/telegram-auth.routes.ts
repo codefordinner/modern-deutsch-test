@@ -216,13 +216,15 @@ router.post('/progress/srs', limiter(60_000, 60, 'Слишком много за
   if (!user) return res.status(401).json({ error: 'Требуется войти через Telegram.' });
 
   try {
+    const wordIds = await prisma.word.findMany({ select: { id: true } });
     const result = await syncLearnerProgress({
       learnerProgress: {
         findUnique: (args) => prisma.learnerProgress.findUnique(args),
         create: (args) => prisma.learnerProgress.create(args),
         updateMany: (args) => prisma.learnerProgress.updateMany(args),
       },
-      }, user.id, req.body?.data, typeof req.body?.since === 'number' ? req.body.since : 0);
+      }, user.id, req.body?.data, typeof req.body?.sinceRevision === 'number' ? req.body.sinceRevision : -1,
+      new Set(wordIds.map((word) => word.id)));
     return res.json(result);
   } catch (error) {
     if (error instanceof Error && error.message === 'Синхронизация занята. Повторите попытку.') {

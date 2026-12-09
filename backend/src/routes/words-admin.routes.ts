@@ -23,6 +23,7 @@ import rateLimit from 'express-rate-limit';
 import { listAIBulkJobs, persistAIBulkJob, readAIBulkJob, startAIBulkJob } from '../services/aiBulkJobs';
 import { resolveWordCheckDuplicates } from '../services/wordCheckDuplicates';
 import { normalizeCategoryName } from '../services/wordCategories';
+import { mergeWordProgressIds } from '../services/wordProgressMerge';
 
 /**
  * Admin-only tools for working with many words at once:
@@ -316,29 +317,46 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
     }
     allCategoryIds.delete(keeper.categoryId);
 
-    // SRS keys contain the word id. Move progress before deleting duplicate
-    // words so the learner does not lose cards when a duplicate is merged.
-    const progressRows = await prisma.learnerProgress.findMany({ select: { userId: true, data: true } });
-    await prisma.$transaction(async (tx) => {
-      await tx.word.update({
-        where: { id: keepId },
-        data: {
-          ...(patch as Prisma.WordUpdateInput),
-          extraCategories: { set: [...allCategoryIds].map((id) => ({ id })) },
-        },
-      });
-      for (const row of progressRows) {
-        let data = row.data;
-        for (const oldId of removeIds) {
-          // Only replace the id prefix, preserving the card direction/form suffix.
-          data = data.replaceAll(`"${oldId}:`, `"${keepId}:`);
-        }
-        if (data !== row.data) {
-          await tx.learnerProgress.update({ where: { userId: row.userId }, data: { data } });
-        }
+    // Read progress inside the transaction and update only rows containing a removed word id.
+    // Revision checks prevent an in-flight SRS sync from being overwritten by this merge.
+    let merged = false;
+    for (let attempt = 0; attempt < 3 && !merged; attempt += 1) {
+      try {
+        await prisma.$transaction(async (tx) => {
+          const progressRows = new Map<string, { data: string; revision: number }>();
+          for (const ids of chunked(removeIds)) {
+            const rows = await tx.learnerProgress.findMany({
+              where: {
+                OR: ids.map((id) => ({ data: { contains: `"${id}:` } })),
+              },
+              select: { userId: true, data: true, revision: true },
+            });
+            for (const row of rows) progressRows.set(row.userId, { data: row.data, revision: row.revision });
+          }
+
+          await tx.word.update({
+            where: { id: keepId },
+            data: {
+              ...(patch as Prisma.WordUpdateInput),
+              extraCategories: { set: [...allCategoryIds].map((id) => ({ id })) },
+            },
+          });
+          for (const [userId, row] of progressRows) {
+            const data = mergeWordProgressIds(row.data, keepId, removeIds);
+            if (data === row.data) continue;
+            const updated = await tx.learnerProgress.updateMany({
+              where: { userId, revision: row.revision },
+              data: { data, revision: { increment: 1 } },
+            });
+            if (updated.count !== 1) throw new Error('PROGRESS_CHANGED');
+          }
+          await tx.word.deleteMany({ where: { id: { in: removeIds } } });
+        }, { timeout: 30_000 });
+        merged = true;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== 'PROGRESS_CHANGED' || attempt === 2) throw error;
       }
-      await tx.word.deleteMany({ where: { id: { in: removeIds } } });
-    });
+    }
 
     res.json({ success: true, removed: removeIds.length, filledFields: Object.keys(patch) });
   } catch (error) {
