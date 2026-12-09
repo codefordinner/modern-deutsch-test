@@ -221,6 +221,8 @@ export function App() {
   useEffect(() => {
     if (previousTab.current === activeTab) return;
     previousTab.current = activeTab;
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.focus({ preventScroll: true });
     if (getTabDefinition(activeTab).surface !== 'primary') trackEvent('tab_switch', activeTab);
   }, [activeTab]);
 
@@ -266,7 +268,7 @@ export function App() {
     return (
       <div className="app-shell">
         <Navbar activeTab={activeTab} isAdmin={false} />
-        <main className="app-container" id="main">
+        <main className="app-container" id="main" tabIndex={-1}>
           <section className="telegram-login" role="status">
             <h1>Доступ к админке не предоставлен</h1>
             <p>У вашей учётной записи нет прав администратора.</p>
@@ -292,7 +294,7 @@ export function App() {
         isAdmin={Boolean(learner?.isAdmin)}
       />
 
-       <main className="app-container" id="main">
+       <main className="app-container" id="main" tabIndex={-1}>
          {activeTab === 'profile' && isSettingsOpen ? (
             <GeneralSettingsPage
               onClose={() => setIsSettingsOpen(false)}
