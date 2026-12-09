@@ -43,10 +43,13 @@ export function App() {
     if (typeof window === 'undefined') return true;
     try {
       const saved = localStorage.getItem('theme');
-      return saved ? saved === 'dark' : true; // Default dark theme
+      if (saved) return saved === 'dark';
     } catch {
-      return true;
+      // Fall back to the system preference when browser storage is unavailable.
     }
+    return typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : true;
   });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
