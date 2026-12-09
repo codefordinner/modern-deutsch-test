@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { LeitnerBadge } from '../srs/LeitnerBadge';
 import { FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
+import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import type { Feedback, SRSRecord, Word } from '../../types';
 
 const options = [['nominativ', 'Nominativ'], ['akkusativ', 'Akkusativ'], ['dativ', 'Dativ'], ['genitiv', 'Genitiv']] as const;
@@ -21,23 +22,7 @@ interface RequiredCaseQuizProps {
 export const RequiredCaseQuiz: React.FC<RequiredCaseQuizProps> = ({ verb, srsItem, useSRS, value, feedback, onSelect, onNext }) => {
   const [settings] = useUISettings();
 
-  // The selected option becomes disabled after the answer. Keep Enter working
-  // even when focus stays on that disabled button or on the card itself.
-  useEffect(() => {
-    if (!feedback) return undefined;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter') return;
-      const target = event.target;
-      if (target instanceof HTMLButtonElement && !target.disabled) return;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
-      event.preventDefault();
-      onNext();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [feedback, onNext]);
+  useEnterToContinue(feedback !== null, onNext);
 
   return (
     <div className="question-card">

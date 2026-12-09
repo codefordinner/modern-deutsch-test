@@ -10,6 +10,7 @@ import { useCategories, useWords } from '../hooks/useDictionary';
 import { usePersistentState } from '../hooks/usePersistentState';
 import { useSRSProgress } from '../hooks/useSRSProgress';
 import { useUISettings } from '../hooks/useUISettings';
+import { useEnterToContinue } from '../hooks/useEnterToContinue';
 import { ARTICLES, articleSrsKey, isArticleNoun, splitArticle } from '../utils/articles';
 import type { Article } from '../utils/articles';
 import { speakGerman } from '../utils/audio';
@@ -89,6 +90,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
     },
     [current, parts, picked, recordAnswer, onAnswer]
   );
+  useEnterToContinue(picked !== null, nextWord);
 
   // Keys 1 / 2 / 3 answer; "Дальше" holds focus, so Enter / Space move on without a handler here.
   useEffect(() => {

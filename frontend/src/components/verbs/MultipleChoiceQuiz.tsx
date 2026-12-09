@@ -3,6 +3,7 @@ import { Volume2 } from 'lucide-react';
 import { LeitnerBadge } from '../srs/LeitnerBadge';
 import { FeedbackBox } from '../FeedbackBox';
 import { useUISettings } from '../../hooks/useUISettings';
+import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import { speakGerman } from '../../utils/audio';
 import type { Feedback, Word, SRSRecord } from '../../types';
 
@@ -26,6 +27,7 @@ export const MultipleChoiceQuiz: React.FC<MultipleChoiceQuizProps> = ({
   onNext,
 }) => {
   const [settings] = useUISettings();
+  useEnterToContinue(feedback !== null, onNext);
   const currentBox = srsItem ? srsItem.box : 1;
 
   return (

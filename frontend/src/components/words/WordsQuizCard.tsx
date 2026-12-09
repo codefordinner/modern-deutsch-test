@@ -5,6 +5,7 @@ import { FeedbackSlot } from '../FeedbackBox';
 import { ArticleText, ArticleWord } from '../ArticleText';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
+import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import type { WordHint } from '../../utils/wordHint';
 import type { Word, SRSRecord, Feedback } from '../../types';
 
@@ -40,6 +41,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
+  useEnterToContinue(feedback !== null, onNext);
   const boxNum = srsItem?.box || 1;
 
   let promptLabel = direction === 'de_to_ru' ? 'Переведите на русский' : 'Напишите по-немецки';

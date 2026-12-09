@@ -5,6 +5,7 @@ import { UmlautBar } from '../UmlautBar';
 import { FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
+import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import type { SRSRecord, Feedback } from '../../types';
 
 interface FormToInfinitiveQuizProps {
@@ -34,6 +35,7 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
+  useEnterToContinue(feedback !== null, onNext);
   const currentBox = srsItem ? srsItem.box : 1;
 
   return (

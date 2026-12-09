@@ -4,6 +4,7 @@ import { UmlautBar } from '../UmlautBar';
 import { FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
+import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import type { Feedback } from '../../types';
 
 interface NumbersQuizCardProps {
@@ -30,6 +31,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
+  useEnterToContinue(feedback !== null, onNext);
 
   return (
     <div className="question-card">
