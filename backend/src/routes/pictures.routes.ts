@@ -132,6 +132,14 @@ router.get('/admin', requireAdmin, async (_req: Request, res: Response) => {
   }
 });
 
+router.get('/admin/ai-jobs/:jobId', requireAdmin, async (req: Request, res: Response) => {
+  const job = await readAIBulkJob(req.params.jobId);
+  if (!job || job.operation !== 'picture-description')
+    return res.status(404).json({ error: 'Задание ИИ не найдено' });
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(job);
+});
+
 router.get('/:id/image', requireLearner, async (req: Request, res: Response) => {
   try {
     const picture = await prisma.picture.findUnique({
@@ -229,35 +237,35 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
   activePictureDescriptions.add(req.params.id);
   try {
     const picture = await prisma.picture.findUnique({ where: { id: req.params.id } });
-    if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
-    const metadata = await generatePictureMetadata(picture.dataUrl);
-    const updated = await prisma.picture.update({
-      where: { id: picture.id },
-      data: metadata,
-      select: META_SELECT,
-    });
-    return res.json(serializePicture(updated, true));
+    if (!picture) {
+      activePictureDescriptions.delete(req.params.id);
+      return res.status(404).json({ error: 'Картинка не найдена' });
+    }
+    const job = startAIBulkJob(1, async (state) => {
+      try {
+        const metadata = await generatePictureMetadata(picture.dataUrl);
+        const updated = await prisma.picture.update({
+          where: { id: picture.id },
+          data: metadata,
+          select: META_SELECT,
+        });
+        state.result = serializePicture(updated, true);
+        state.completed = 1;
+        await persistAIBulkJob(state);
+        return 1;
+      } finally {
+        activePictureDescriptions.delete(picture.id);
+      }
+    }, async (error) => {
+      await recordAIError({ operation: 'picture-description', profileId: 'pictureDescription', error }).catch(
+        () => undefined,
+      );
+      activePictureDescriptions.delete(picture.id);
+    }, undefined, undefined, 'picture-description', picture.id);
+    return res.status(202).json({ jobId: job.id });
   } catch (error) {
-    await recordAIError({ operation: 'picture-description', profileId: 'pictureDescription', error }).catch(
-      () => undefined,
-    );
-    const messages: Record<string, [number, string]> = {
-      MISSING_API_KEY: [400, 'Сначала настройте API-ключ Gemini'],
-      MISSING_MODEL: [400, 'Сначала выберите модель Gemini'],
-      INVALID_API_KEY: [400, 'Ключ Gemini недействителен'],
-      GEMINI_UNAVAILABLE: [502, 'Gemini не смог обработать изображение'],
-      AI_RATE_LIMITED: [503, 'Gemini временно ограничил запросы. Попробуйте позже.'],
-      GEMINI_REQUEST_FAILED: [502, 'Gemini отклонил запрос. Проверьте настройки ИИ.'],
-      AI_TIMEOUT: [504, 'ИИ не ответил вовремя. Попробуйте ещё раз.'],
-      AI_QUEUE_TIMEOUT: [503, 'Очередь ИИ перегружена. Попробуйте отправить ответ позже.'],
-      INVALID_AI_RESPONSE: [502, 'Gemini вернул некорректный ответ'],
-    };
-    const result = error instanceof Error ? messages[error.message] : undefined;
-    return res
-      .status(result?.[0] ?? 500)
-      .json({ error: result?.[1] ?? 'Не удалось заполнить описание через ИИ' });
-  } finally {
     activePictureDescriptions.delete(req.params.id);
+    return res.status(500).json({ error: 'Не удалось запустить заполнение через ИИ' });
   }
 });
 
