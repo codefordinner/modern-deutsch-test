@@ -2,7 +2,7 @@ import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Search, Volume2 } from 'lucide-react';
 import { Modal } from '../Modal';
 import type { Word } from '../../types';
-import { speakGerman } from '../../utils/audio';
+import { joinGermanSpeechParts, speakGerman } from '../../utils/audio';
 
 interface VerbsTableModalProps {
   verbs: Word[];
@@ -64,7 +64,7 @@ export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose
                     <button
                       type="button"
                       className="icon-btn icon-btn--xs"
-                      onClick={() => speakGerman(`${v.de}, ${v.praeteritum || ''}, ${v.partizip2 || ''}`)}
+                      onClick={() => speakGerman(joinGermanSpeechParts([v.de, v.praeteritum, v.partizip2]))}
                       aria-label={`Озвучить: ${v.de}`}
                     >
                       <Volume2 size={14} />
