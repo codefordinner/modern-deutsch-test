@@ -61,8 +61,11 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   }, [settings, directionMode]);
 
   useEffect(() => {
-    const task = window.setTimeout(nextQuestion, 0);
-    return () => window.clearTimeout(task);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) nextQuestion();
+    });
+    return () => { active = false; };
   }, [nextQuestion]);
 
   // All accepted spellings; the first is the canonical one (shown as the question and as "Правильно").

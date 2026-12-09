@@ -30,8 +30,11 @@ export const TimeTrainer: React.FC = () => {
   }, [stepMode]);
 
   useEffect(() => {
-    const task = window.setTimeout(nextQuestion, 0);
-    return () => window.clearTimeout(task);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) nextQuestion();
+    });
+    return () => { active = false; };
   }, [nextQuestion]);
 
   // Keyboard shortcut listener for space/enter

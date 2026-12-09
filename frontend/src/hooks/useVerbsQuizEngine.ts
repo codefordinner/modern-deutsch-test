@@ -86,8 +86,11 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   // the SRS switch change, so this re-deals a question whenever any of them does.
   useEffect(() => {
     if (verbs.length === 0) return;
-    const task = window.setTimeout(nextQuestion, 0);
-    return () => window.clearTimeout(task);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) nextQuestion();
+    });
+    return () => { active = false; };
   }, [verbs.length, nextQuestion]);
 
   // Right after a mode switch the old card is still in state for one render; never show it in the new mode.
