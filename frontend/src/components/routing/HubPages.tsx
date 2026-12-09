@@ -75,6 +75,7 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
   const [history, setHistory] = useState<LearnerProgressDay[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
+  const [selectedHistoryDate, setSelectedHistoryDate] = useState<string | null>(null);
   const total = Object.values(scores).reduce((sum, score) => sum + score.total, 0);
   const correct = Object.values(scores).reduce((sum, score) => sum + score.correct, 0);
   const accuracy = total ? Math.round((correct / total) * 100) : 0;
@@ -85,6 +86,7 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
     activeDays: summary.activeDays + (day.answers > 0 ? 1 : 0),
   }), { answers: 0, correct: 0, activeDays: 0 }), [history]);
   const maxDailyAnswers = Math.max(1, ...history.map((day) => day.answers));
+  const selectedHistoryDay = history.find((day) => day.date === selectedHistoryDate);
 
   useEffect(() => {
     let active = true;
@@ -206,7 +208,8 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                 Высота столбца показывает число ответов за день; выделенная часть — правильные ответы, контрастная — ошибки.
                 Точность за период: {historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%.
               </figcaption>
-              <div className="progress-chart-bars">
+              <div className="progress-chart-scroll" role="region" aria-label="Статистика по дням, прокручиваемая по горизонтали" tabIndex={0}>
+                <div className="progress-chart-bars">
                 {history.map((day) => {
                   const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
                   const details = `${day.date}: ${day.answers} ответов, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
@@ -215,6 +218,8 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                       type="button"
                       className="progress-chart-day"
                       key={day.date}
+                      aria-pressed={selectedHistoryDate === day.date}
+                      onClick={() => setSelectedHistoryDate((selected) => selected === day.date ? null : day.date)}
                       title={details}
                       aria-label={details}
                     >
@@ -233,7 +238,17 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
                     </button>
                   );
                 })}
+                </div>
               </div>
+              {selectedHistoryDay && (() => {
+                const day = selectedHistoryDay;
+                const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
+                return (
+                  <p className="progress-chart-selection" role="status">
+                    <strong>{day.date}</strong>: {day.answers} ответов · верно {day.correct} · ошибок {day.answers - day.correct} · точность {percent}%
+                  </p>
+                );
+              })()}
             </figure>
         }
       </section>

@@ -233,6 +233,10 @@
   margin: 18px 0 0;
 }
 
+.progress-chart-scroll {
+  min-width: 0;
+}
+
 .progress-chart-bars {
   display: grid;
   height: 150px;
@@ -325,6 +329,21 @@
   right: 0;
   left: auto;
   transform: none;
+}
+
+.progress-chart-selection {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  color: var(--text-muted);
+  background: var(--bg-primary);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.progress-chart-selection strong {
+  color: var(--text-primary);
 }
 
 .progress-list,
@@ -479,11 +498,29 @@
   }
 
   .progress-chart-bars {
-    gap: 1px;
+    width: max-content;
+    min-width: 100%;
+    grid-template-columns: repeat(30, 44px);
+    gap: 4px;
+  }
+
+  .progress-chart-scroll {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
   }
 
   .progress-chart-label {
-    font-size: 0.55rem;
+    font-size: 0.7rem;
+  }
+
+  .progress-chart-day:not(:nth-child(5n + 1)):not(:last-child) .progress-chart-label {
+    visibility: hidden;
+  }
+
+  .progress-chart-day:focus .progress-chart-tooltip {
+    display: none;
   }
 
   .progress-goal-icon {
@@ -498,6 +535,13 @@
 
   .profile-admin-badge {
     margin-left: 64px;
+  }
+}
+
+@media (hover: none) {
+  .progress-chart-day:hover .progress-chart-tooltip,
+  .progress-chart-day:focus .progress-chart-tooltip {
+    display: none;
   }
 }
 
