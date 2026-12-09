@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import apiRouter from './api';
 import { apiErrorHandler } from './middleware/errorHandler';
 
@@ -13,7 +12,6 @@ export function createApp() {
 
   // TRUST_PROXY is configured by the caller BEFORE createApp, because each entry
   // point has a different default (0 for server.ts, 1 behind nginx in index.ts).
-  app.use(cors());
   // Large payloads are confined to the routes that accept bulk imports or
   // base64-encoded pictures; unrelated API requests keep Express's small limit.
   app.use('/api/internal/telegram/confirm', express.json({ limit: '1kb' }));
