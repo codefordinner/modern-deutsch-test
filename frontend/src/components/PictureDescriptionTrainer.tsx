@@ -170,14 +170,6 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     if (!draftLoaded || !pictureId) return;
     try { if (answer) localStorage.setItem('picture_draft', JSON.stringify({ pictureId, answer })); else localStorage.removeItem('picture_draft'); } catch { /* storage unavailable */ }
   }, [answer, draftLoaded, pictureId]);
-  useEffect(() => {
-    if (!isExamMode || startedAt === null || elapsed < 90) return;
-    const task = window.setTimeout(() => {
-      stopSpeech();
-      setStartedAt(null); setIsFinished(true); setHasTimedOut(true);
-    }, 0);
-    return () => window.clearTimeout(task);
-  }, [elapsed, isExamMode, startedAt, stopSpeech]);
   const resetDescription = () => { setStartedAt(Date.now()); setElapsed(0); setIsFinished(false); setHasTimedOut(false); setAnswer(''); setResult(null); setSelectedSegment(null); };
   const skip = () => {
     stopSpeech();
@@ -188,11 +180,15 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     }
     setIsRevealed(false); setStartedAt(null); setElapsed(0); setIsFinished(false); setHasTimedOut(false); setAnswer(''); setResult(null); setSelectedSegment(null); setInputMode(null);
   };
-  const finish = () => {
-    stopSpeech(); setStartedAt(null); setIsFinished(true); setHasTimedOut(false);
-    if (inputMode !== 'voice' || !answer.trim()) return;
+  const finish = useCallback((timedOut = false) => {
+    stopSpeech();
+    setStartedAt(null);
+    setIsFinished(true);
+    setHasTimedOut(timedOut);
+    const currentAnswer = answerRef.current;
+    if (inputMode !== 'voice' || !currentAnswer.trim()) return;
     setFormatting(true);
-    void formatPictureAnswer(picture?.id ?? '', answer)
+    void formatPictureAnswer(picture?.id ?? '', currentAnswer)
       .then(({ jobId }) => waitForPictureAIJob(jobId))
       .then((job) => {
         if (job.status !== 'completed' || job.result?.type !== 'format') throw pictureJobError(job.error);
@@ -201,7 +197,12 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       .then((formatted) => { setAnswer(formatted); answerRef.current = formatted; })
       .catch((error) => { reportError(error, 'Не удалось расставить знаки препинания. Текст можно исправить вручную.'); })
       .finally(() => setFormatting(false));
-  };
+  }, [inputMode, picture?.id, stopSpeech]);
+  useEffect(() => {
+    if (!isExamMode || startedAt === null || elapsed < 90) return;
+    const task = window.setTimeout(() => finish(true), 0);
+    return () => window.clearTimeout(task);
+  }, [elapsed, finish, isExamMode, startedAt]);
   const submit = async () => {
     if (checking || !picture || !answer.trim()) return;
     setChecking(true);
@@ -216,11 +217,9 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       const result = job.result.value;
       setResult(result);
       setJobStatus(null);
-      setProgress((current) => {
-        const updated = addPictureAttempt(current, result);
-        savePictureProgress(learnerId, updated);
-        return updated;
-      });
+      const updatedProgress = addPictureAttempt(progress, result);
+      setProgress(updatedProgress);
+      savePictureProgress(learnerId, updatedProgress);
       try { localStorage.removeItem('picture_draft'); } catch { /* storage unavailable */ }
       if (job.result.historyId) {
         const viewed = await markPictureHistoryViewed(job.result.historyId).catch(() => null);
@@ -344,7 +343,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
        {(startedAt !== null || (isFinished && !result)) && <label className="picture-answer-label" htmlFor="picture-answer">Ваше описание</label>}
             {(startedAt !== null || (isFinished && !result)) && <><textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" /><div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>{formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}{inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}{speechError && <div className="picture-speech-error" role="status">{speechError}</div>}{inputMode === 'voice' && speechState === 'listening' && <div className="picture-listening-indicator" role="status" aria-live="polite"><span className="picture-listening-dot" aria-hidden="true" /><span>Слушаю вас</span><span className="picture-speech-wave" aria-hidden="true">{Array.from({ length: 7 }, (_, bar) => <i key={bar} ref={(el) => { if (el) waveBarRefs.current[bar] = el; }} />)}</span></div>}</>}
        <div className="picture-actions">
-          {!isRevealed ? null : startedAt !== null ? <button className="btn-primary" onClick={finish}><Check size={17} /> Завершить</button> : <>
+          {!isRevealed ? null : startedAt !== null ? <button className="btn-primary" onClick={() => finish()}><Check size={17} /> Завершить</button> : <>
               <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? (jobStatus === 'queued' ? 'В очереди…' : 'Проверяется…') : 'Отправить ответ'}</button>
             <button className="btn-secondary" disabled={checking || formatting} onClick={restart}><RotateCcw size={17} /> Начать заново</button>
             <button className="btn-secondary" disabled={checking || formatting} onClick={next}><SkipForward size={17} /> Следующая картинка</button>
