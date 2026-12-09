@@ -232,7 +232,19 @@
     width: auto;
   }
   body .app-container .time-trainer-toolbar > .time-trainer-actions {
-    justify-content: flex-start;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+  body .app-container .time-trainer-toolbar {
+    flex-wrap: wrap;
+  }
+  body .app-container .time-trainer-toolbar > .toolbar-filters {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  body .app-container .time-trainer-toolbar .toolbar-filters .mode-switch {
+    flex: 1 1 140px;
+    min-width: 0;
   }
 
   /* Toolbar buttons: icon only, 44px tap target */

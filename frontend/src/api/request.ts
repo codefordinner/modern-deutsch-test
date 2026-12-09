@@ -20,6 +20,7 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   responseType?: 'json' | 'blob';
+  allowNull?: boolean;
   timeoutMs?: number;
   keepalive?: boolean;
 }
@@ -29,6 +30,7 @@ export async function request<T>(path: string, {
   body,
   auth = false,
   responseType = 'json',
+  allowNull = false,
   timeoutMs,
   keepalive = false,
 }: RequestOptions = {}): Promise<T> {
@@ -81,6 +83,6 @@ export async function request<T>(path: string, {
     );
   }
 
-  if (data === null) throw new ApiError('Сервер вернул некорректный ответ', res.status);
+  if (data === null && !allowNull) throw new ApiError('Сервер вернул некорректный ответ', res.status);
   return data as T;
 }

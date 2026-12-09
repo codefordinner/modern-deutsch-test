@@ -706,6 +706,7 @@ body {
 }
 
 .modal-body {
+  min-width: 0;
   padding: 22px;
   overflow-y: auto;
   flex: 1;
@@ -793,6 +794,8 @@ body {
    whole modal/page to overflow sideways. */
 .table-scroll {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }

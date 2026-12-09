@@ -20,6 +20,18 @@ describe('request gateway errors', () => {
     } satisfies Partial<ApiError>);
   });
 
+  it('accepts a JSON null response when explicitly allowed', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('null', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+
+    await expect(request('/pictures/ai-jobs/latest', { allowNull: true })).resolves.toBeNull();
+    await expect(request('/pictures/ai-jobs/latest')).rejects.toMatchObject({
+      message: 'Сервер вернул некорректный ответ',
+    });
+  });
+
   it('drops keepalive when the body exceeds the browser limit', async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('{"ok":true}', {
       status: 200,

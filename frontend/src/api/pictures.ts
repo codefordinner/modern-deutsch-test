@@ -21,7 +21,7 @@ export interface PictureAIJob { id: string; status: 'queued' | 'running' | 'comp
 export const checkPictureAnswer = (id: string, answer: string, severity?: number) => request<{ jobId: string }>(`/pictures/${id}/check-answer`, { method: 'POST', body: { answer, ...(severity === undefined ? {} : { severity }) }, auth: true });
 export const formatPictureAnswer = (id: string, answer: string) => request<{ jobId: string }>(`/pictures/${id}/format-answer`, { method: 'POST', body: { answer }, auth: true });
 export const getPictureAIJob = (id: string) => request<PictureAIJob>(`/pictures/ai-jobs/${encodeURIComponent(id)}`, { auth: true });
-export const getLatestPictureAIJob = () => request<PictureAIJob | null>('/pictures/ai-jobs/latest', { auth: true });
+export const getLatestPictureAIJob = () => request<PictureAIJob | null>('/pictures/ai-jobs/latest', { auth: true, allowNull: true });
 export async function waitForPictureAIJob(id: string): Promise<PictureAIJob> {
   const deadline = Date.now() + 8 * 60_000;
   while (Date.now() < deadline) {
