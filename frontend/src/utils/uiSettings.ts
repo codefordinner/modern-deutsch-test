@@ -90,6 +90,13 @@ export function setUISettings(partial: Partial<UISettings>): UISettings {
 export function subscribeUISettings(cb: (settings: UISettings) => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const handler = (e: Event) => cb((e as CustomEvent<UISettings>).detail);
+  const storageHandler = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY || event.key === null) cb(getUISettings());
+  };
   window.addEventListener(EVENT_NAME, handler as EventListener);
-  return () => window.removeEventListener(EVENT_NAME, handler as EventListener);
+  window.addEventListener('storage', storageHandler);
+  return () => {
+    window.removeEventListener(EVENT_NAME, handler as EventListener);
+    window.removeEventListener('storage', storageHandler);
+  };
 }
