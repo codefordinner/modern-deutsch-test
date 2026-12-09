@@ -127,7 +127,11 @@ export const FeedbackSlot: React.FC<{ feedback: Feedback | null }> = ({ feedback
   }, [feedback, minHeight]);
 
   return (
-    <div ref={ref} className="feedback-slot" style={minHeight > 0 ? { minHeight } : undefined}>
+    <div
+      ref={ref}
+      className="feedback-slot"
+      style={feedback && minHeight > 0 ? { minHeight } : undefined}
+    >
       {feedback && <FeedbackBox feedback={feedback} />}
     </div>
   );

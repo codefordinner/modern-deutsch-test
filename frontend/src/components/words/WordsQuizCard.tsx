@@ -129,34 +129,36 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
         </div>
       </form>
 
-      {/* The row is always rendered, so showing a hint never moves the layout (see FeedbackSlot). */}
-      <div className="hint-row">
-        <button
-          type="button"
-          className="btn-secondary btn-xs hint-btn"
-          disabled={feedback !== null || hintExhausted}
-          // Keep focus (and the on-screen keyboard) in the answer field when the button is tapped.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onHint}
-          title={hint.level === 0 ? 'Показать артикль, дальше — по букве' : 'Показать ещё одну букву'}
-        >
-          <Lightbulb size={14} aria-hidden="true" /> Подсказка
-        </button>
-        {hint.level > 0 && (
-          <span className="hint-text" aria-live="polite">
-            {hint.article && (
-              <>
-                <ArticleWord article={hint.article} />{' '}
-              </>
-            )}
-            {hint.masked}
-          </span>
-        )}
-      </div>
-
-      <UmlautBar onInsert={onInsertChar} />
-
       <FeedbackSlot feedback={feedback} />
+
+      {!feedback && (
+        <>
+          <div className="hint-row">
+            <button
+              type="button"
+              className="btn-secondary btn-xs hint-btn"
+              disabled={hintExhausted}
+              // Keep focus (and the on-screen keyboard) in the answer field when the button is tapped.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onHint}
+              title={hint.level === 0 ? 'Показать артикль, дальше — по букве' : 'Показать ещё одну букву'}
+            >
+              <Lightbulb size={14} aria-hidden="true" /> Подсказка
+            </button>
+            {hint.level > 0 && (
+              <span className="hint-text" aria-live="polite">
+                {hint.article && (
+                  <>
+                    <ArticleWord article={hint.article} />{' '}
+                  </>
+                )}
+                {hint.masked}
+              </span>
+            )}
+          </div>
+          <UmlautBar onInsert={onInsertChar} />
+        </>
+      )}
     </div>
   );
 };

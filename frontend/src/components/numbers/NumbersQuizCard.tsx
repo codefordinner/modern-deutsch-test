@@ -88,9 +88,8 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
         </div>
       </form>
 
-      <UmlautBar onInsert={onInsertChar} />
-
       <FeedbackSlot feedback={feedback} />
+      {!feedback && <UmlautBar onInsert={onInsertChar} />}
     </div>
   );
 };

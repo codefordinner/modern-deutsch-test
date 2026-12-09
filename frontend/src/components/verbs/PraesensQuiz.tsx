@@ -85,9 +85,8 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
         </div>
       </form>
 
-      <UmlautBar onInsert={onInsertChar} />
-
       <FeedbackSlot feedback={feedback} />
+      {!feedback && <UmlautBar onInsert={onInsertChar} />}
     </div>
   );
 };

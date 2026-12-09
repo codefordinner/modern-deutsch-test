@@ -122,9 +122,8 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
         )}
       </form>
 
-      <UmlautBar onInsert={handleInsert} />
-
       <FeedbackSlot feedback={feedback} />
+      {!feedback && <UmlautBar onInsert={handleInsert} />}
     </div>
   );
 };

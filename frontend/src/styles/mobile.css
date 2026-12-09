@@ -84,6 +84,36 @@ button, a, select, label, input, .mode-pill {
   -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 480px) {
+  /* Give the exercise card more of the phone's short visible viewport. */
+  .question-card {
+    padding: 16px 12px;
+    margin: 8px 0;
+  }
+  .question-header { margin-bottom: 8px; }
+  .question-prompt-label { margin-bottom: 6px; }
+  .question-text {
+    margin-bottom: 8px;
+    line-height: 1.15;
+  }
+  .question-subtext { margin-bottom: 10px; }
+  .question-pronoun { margin: 6px 0 10px; }
+  body .app-container .trainer-toolbar { margin-bottom: 8px; }
+  .feedback-box {
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px 12px;
+  }
+  .answer-compare-list {
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .answer-compare-row {
+    gap: 6px;
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .answer-compare-tag { flex-basis: 76px; }
+
   .modal-backdrop { padding: 8px; align-items: flex-end; }
   .modal-content { border-radius: 16px 16px 12px 12px; }
   .modal-footer { flex-wrap: wrap; }
@@ -91,6 +121,11 @@ button, a, select, label, input, .mode-pill {
   .stat-cards { grid-template-columns: 1fr 1fr; }
   .hbar-count { width: 32px; }
   .digital-display { font-size: 30px; padding: 10px 20px; }
+  .flash-card {
+    min-height: 0;
+    padding-block: 16px;
+  }
+  .flash-action { margin-top: 16px; }
 
   .onboarding-content {
     gap: 10px;
@@ -107,6 +142,12 @@ button, a, select, label, input, .mode-pill {
   .onboarding-content ol {
     display: grid;
     gap: 7px;
+  }
+}
+
+@media (max-width: 640px) {
+  .feedback-slot {
+    min-height: 0;
   }
 }
 

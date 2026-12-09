@@ -85,9 +85,8 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
         </div>
       </form>
 
-      <UmlautBar onInsert={onInsertChar} />
-
       <FeedbackSlot feedback={feedback} />
+      {!feedback && <UmlautBar onInsert={onInsertChar} />}
     </div>
   );
 };
