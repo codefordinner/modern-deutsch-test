@@ -201,6 +201,18 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     setUserInput(typeof value === 'function' ? value(userInput) : value);
     setEmptySubmitCount(0);
   };
+  const handlePraeteritumChange = (value: string) => {
+    setPraeteritumInput(value);
+    setEmptySubmitCount(0);
+  };
+  const handlePartizip2Change = (value: string) => {
+    setPartizip2Input(value);
+    setEmptySubmitCount(0);
+  };
+  const handleHilfsverbChange = (value: string) => {
+    setHilfsverbInput(value);
+    setEmptySubmitCount(0);
+  };
 
   return {
     // data
@@ -219,9 +231,11 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     currentSrsItem,
     // inputs
     userInput, setUserInput: handleUserInputChange,
-    praeteritumInput, setPraeteritumInput, partizip2Input, setPartizip2Input, hilfsverbInput, setHilfsverbInput,
+    praeteritumInput, setPraeteritumInput: handlePraeteritumChange,
+    partizip2Input, setPartizip2Input: handlePartizip2Change,
+    hilfsverbInput, setHilfsverbInput: handleHilfsverbChange,
     requiredCaseInput, setRequiredCaseInput,
-    feedback,
+    feedback, emptySubmitHint: emptySubmitCount > 0,
     // actions
     nextQuestion, handlePraesensSubmit, handleFormToInfinitiveSubmit, handleStammSubmit, handleSelectOption, handleCaseSelect,
   };

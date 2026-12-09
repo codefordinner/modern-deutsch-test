@@ -115,3 +115,12 @@ export const FeedbackSlot: React.FC<{ feedback: Feedback | null }> = ({ feedback
     </div>
   );
 };
+
+export const EmptySubmitHint: React.FC<{ show: boolean }> = ({ show }) => {
+  if (!show) return null;
+  return (
+    <p className="empty-submit-hint" role="status" aria-live="polite">
+      Нажмите ещё раз, чтобы пропустить
+    </p>
+  );
+};

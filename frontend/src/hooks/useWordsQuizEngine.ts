@@ -243,7 +243,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     // current card
     currentWord, activeDirection, currentFormType, currentSrsItem,
     userInput, setUserInput, handleInputChange, feedback,
-    hint, requestHint,
+    hint, requestHint, emptySubmitHint: emptySubmitCount > 0,
     nextWord, handleSubmit,
   };
 }

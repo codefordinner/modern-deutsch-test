@@ -2,7 +2,7 @@ import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { LeitnerBadge } from '../srs/LeitnerBadge';
 import { UmlautBar } from '../UmlautBar';
-import { FeedbackSlot } from '../FeedbackBox';
+import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import type { Word, SRSRecord, Feedback } from '../../types';
@@ -15,6 +15,7 @@ interface StammformenQuizProps {
   partizip2Input: string;
   hilfsverbInput: string;
   feedback: Feedback | null;
+  emptySubmitHint: boolean;
   onPraeteritumChange: (val: string) => void;
   onPartizip2Change: (val: string) => void;
   onHilfsverbChange: (val: string) => void;
@@ -29,6 +30,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
   partizip2Input,
   hilfsverbInput,
   feedback,
+  emptySubmitHint,
   onPraeteritumChange,
   onPartizip2Change,
   onHilfsverbChange,
@@ -119,6 +121,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
         )}
       </form>
 
+      <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
       {!feedback && <UmlautBar onInsert={handleInsert} />}
     </div>

@@ -21,7 +21,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
     currentVerb, currentPronoun, currentPraesensType, currentFormText, expectedPraesens, mcOptions, currentSrsItem,
     userInput, setUserInput,
     praeteritumInput, setPraeteritumInput, partizip2Input, setPartizip2Input, hilfsverbInput, setHilfsverbInput, requiredCaseInput,
-    feedback,
+    feedback, emptySubmitHint,
     nextQuestion, handlePraesensSubmit, handleFormToInfinitiveSubmit, handleStammSubmit, handleSelectOption, handleCaseSelect,
   } = useVerbsQuizEngine(onAnswer);
 
@@ -107,17 +107,17 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
         <StammformenQuiz
           verb={currentVerb} srsItem={currentSrsItem} useSRS={useSRS} praeteritumInput={praeteritumInput} partizip2Input={partizip2Input} hilfsverbInput={hilfsverbInput} feedback={feedback}
           onPraeteritumChange={setPraeteritumInput} onPartizip2Change={setPartizip2Input} onHilfsverbChange={setHilfsverbInput}
-          onSubmit={handleStammSubmit}
+          onSubmit={handleStammSubmit} emptySubmitHint={emptySubmitHint}
         />
       ) : currentVerb && mode === 'praesens' && currentPraesensType === 'praesens' ? (
         <PraesensQuiz
           verb={currentVerb} srsItem={currentSrsItem} useSRS={useSRS} pronoun={currentPronoun} expected={expectedPraesens} userInput={userInput} feedback={feedback}
-          onInputChange={setUserInput} onSubmit={handlePraesensSubmit} onNext={nextQuestion} onInsertChar={(c) => setUserInput((p) => p + c)}
+          onInputChange={setUserInput} onSubmit={handlePraesensSubmit} onNext={nextQuestion} onInsertChar={(c) => setUserInput((p) => p + c)} emptySubmitHint={emptySubmitHint}
         />
       ) : currentVerb && mode === 'praesens' && currentPraesensType === 'form_to_infinitive' ? (
         <FormToInfinitiveQuiz
           srsItem={currentSrsItem} useSRS={useSRS} pronoun={currentPronoun} formText={currentFormText} userInput={userInput} feedback={feedback}
-          onInputChange={setUserInput} onSubmit={handleFormToInfinitiveSubmit} onNext={nextQuestion} onInsertChar={(c) => setUserInput((p) => p + c)}
+          onInputChange={setUserInput} onSubmit={handleFormToInfinitiveSubmit} onNext={nextQuestion} onInsertChar={(c) => setUserInput((p) => p + c)} emptySubmitHint={emptySubmitHint}
         />
       ) : currentVerb && mode === 'multiple_choice' ? (
         <MultipleChoiceQuiz

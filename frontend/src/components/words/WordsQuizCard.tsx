@@ -1,7 +1,7 @@
 import React from 'react';
 import { Lightbulb, Volume2 } from 'lucide-react';
 import { UmlautBar } from '../UmlautBar';
-import { FeedbackSlot } from '../FeedbackBox';
+import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { ArticleText, ArticleWord } from '../ArticleText';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
@@ -17,6 +17,7 @@ interface WordsQuizCardProps {
   useSRS?: boolean;
   userInput: string;
   feedback: Feedback | null;
+  emptySubmitHint: boolean;
   hint: WordHint;
   onHint: () => void;
   onInputChange: (val: string) => void;
@@ -33,6 +34,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   useSRS = true,
   userInput,
   feedback,
+  emptySubmitHint,
   hint,
   onHint,
   onInputChange,
@@ -131,6 +133,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
         </div>
       </form>
 
+      <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
 
       {!feedback && (

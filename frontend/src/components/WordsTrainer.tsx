@@ -18,7 +18,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
     enablePlural, setEnablePlural, enableFeminine, setEnableFeminine,
     useSRS, setUseSRS, srsMap, resetSRS, poolKeys,
     currentWord, activeDirection, currentFormType, currentSrsItem,
-    userInput, setUserInput, handleInputChange, feedback, hint, requestHint, nextWord, handleSubmit,
+    userInput, setUserInput, handleInputChange, feedback, emptySubmitHint, hint, requestHint, nextWord, handleSubmit,
   } = useWordsQuizEngine(onAnswer);
 
   const [isDictOpen, setIsDictOpen] = useState(false);
@@ -96,7 +96,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
       ) : currentWord ? (
         <WordsQuizCard
           currentWord={currentWord} direction={activeDirection} formType={currentFormType}
-          srsItem={currentSrsItem} useSRS={useSRS}
+          srsItem={currentSrsItem} useSRS={useSRS} emptySubmitHint={emptySubmitHint}
           userInput={userInput} feedback={feedback} hint={hint} onHint={requestHint} onInputChange={handleInputChange}
           onSubmit={handleSubmit} onNext={nextWord} onInsertChar={(c) => setUserInput((p) => p + c)}
         />

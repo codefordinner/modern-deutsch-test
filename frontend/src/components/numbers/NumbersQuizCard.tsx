@@ -1,7 +1,7 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { UmlautBar } from '../UmlautBar';
-import { FeedbackSlot } from '../FeedbackBox';
+import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { useEnterToContinue } from '../../hooks/useEnterToContinue';
@@ -13,6 +13,7 @@ interface NumbersQuizCardProps {
   isGermanToDigits: boolean;
   userInput: string;
   feedback: Feedback | null;
+  emptySubmitHint: boolean;
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onNext: () => void;
@@ -25,6 +26,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
   isGermanToDigits,
   userInput,
   feedback,
+  emptySubmitHint,
   onInputChange,
   onSubmit,
   onNext,
@@ -90,6 +92,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
         </div>
       </form>
 
+      <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
       {!feedback && <UmlautBar onInsert={onInsertChar} />}
     </div>

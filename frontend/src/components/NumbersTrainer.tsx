@@ -125,6 +125,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         isGermanToDigits={activeDirection === 'de_to_num'}
         userInput={userInput}
         feedback={feedback}
+        emptySubmitHint={emptySubmitCount > 0}
         onInputChange={(value) => { setUserInput(value); setEmptySubmitCount(0); }}
         onSubmit={handleSubmit}
         onNext={nextQuestion}
