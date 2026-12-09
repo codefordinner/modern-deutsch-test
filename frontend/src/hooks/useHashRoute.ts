@@ -9,6 +9,11 @@ export const TABS: readonly AppTab[] = TAB_IDS;
 export const DEFAULT_TAB: AppTab = 'trainers';
 
 export const tabHref = (tab: AppTab): string => `#/${tab}`;
+export const settingsRouteHref = (): string => `${tabHref('profile')}/settings`;
+
+export function isSettingsRoute(hash: string): boolean {
+  return /^#\/?profile\/settings\/?$/.test(hash);
+}
 
 function parseTab(hash: string): AppTab | null {
   const id = /^#\/?([a-z]+)(?:[/?].*)?$/.exec(hash)?.[1];

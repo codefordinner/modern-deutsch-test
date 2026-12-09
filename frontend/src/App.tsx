@@ -4,7 +4,7 @@ import { GeneralSettingsPage } from './components/GeneralSettingsPage';
 import { TrainerContent } from './components/routing/TrainerContent';
 import { ToastHost } from './components/ToastHost';
 import { trackEvent } from './api/analytics';
-import { useHashRoute } from './hooks/useHashRoute';
+import { isSettingsRoute, settingsRouteHref, tabHref, useHashRoute } from './hooks/useHashRoute';
 import { useServiceWorkerUpdates } from './hooks/useServiceWorkerUpdates';
 import { useScores } from './hooks/useScores';
 import { useSrsWeightsSync } from './hooks/useSrsWeightsSync';
@@ -52,12 +52,33 @@ export function App() {
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : true;
   });
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const isSettingsOpen = activeTab === 'profile'
+    && typeof window !== 'undefined'
+    && isSettingsRoute(window.location.hash);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const closeOnboarding = () => {
     markLearnerOnboardingSeen();
     setIsOnboardingOpen(false);
     void syncNow();
+  };
+  const openSettings = (focusReminders = false) => {
+    setFocusReminderSettings(focusReminders);
+    const state = window.history.state;
+    window.history.pushState(
+      { ...(state && typeof state === 'object' ? state : {}), settingsRoute: true },
+      '',
+      settingsRouteHref(),
+    );
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  };
+  const closeSettings = () => {
+    setFocusReminderSettings(false);
+    if (window.history.state?.settingsRoute) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(window.history.state, '', tabHref('profile'));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
 
   const handleLearnerAuthenticated = useCallback(async (user: LearnerSession['user']) => {
@@ -303,7 +324,7 @@ export function App() {
        <main className="app-container" id="main" tabIndex={-1}>
          {activeTab === 'profile' && isSettingsOpen ? (
             <GeneralSettingsPage
-              onClose={() => setIsSettingsOpen(false)}
+              onClose={closeSettings}
               isLearnerSignedIn={Boolean(learner)}
               focusReminders={focusReminderSettings}
             />
@@ -314,20 +335,11 @@ export function App() {
                onAnswer={handleAnswer}
                 scores={scores}
                 resetScore={resetScore}
-               onOpenReminders={() => {
-                 setFocusReminderSettings(true);
-                 setIsSettingsOpen(true);
-               }}
-               profileProps={{
-                 isAdmin: Boolean(learner?.isAdmin),
-                 onOpenSettings: () => {
-                   setFocusReminderSettings(false);
-                   setIsSettingsOpen(true);
-                 },
-                 onOpenReminders: () => {
-                   setFocusReminderSettings(true);
-                   setIsSettingsOpen(true);
-                 },
+                onOpenReminders={() => openSettings(true)}
+                profileProps={{
+                  isAdmin: Boolean(learner?.isAdmin),
+                  onOpenSettings: () => openSettings(),
+                  onOpenReminders: () => openSettings(true),
                 onToggleTheme: () => setIsDark((value) => !value),
                 isDark,
                  onLogout: () => { void handleLearnerLogout(); },
