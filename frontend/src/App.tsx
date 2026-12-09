@@ -26,6 +26,7 @@ import {
 import { ApiError, getErrorMessage, UNAUTHORIZED_EVENT } from './api/request';
 import type { LearnerSession } from './api/telegramAuth';
 import { clearPictureProgress } from './utils/pictureProgress';
+import { clearDictionaryCache } from './utils/dictionaryCache';
 
 export function App() {
   useServiceWorkerUpdates();
@@ -147,6 +148,7 @@ export function App() {
 
   useEffect(() => {
     const handleUnauthorized = () => {
+      void clearDictionaryCache();
       clearAccountTrainerSettings(learner?.id);
       resetAccountStudyPrefs();
       clearPictureProgress();
@@ -163,6 +165,7 @@ export function App() {
     setLogoutError('');
     try {
       await logoutLearner();
+      await clearDictionaryCache();
       clearAccountTrainerSettings(learner?.id);
       resetAccountStudyPrefs();
       try {
