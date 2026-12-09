@@ -841,6 +841,12 @@
   font-weight: 600;
 }
 
+.field-error {
+  margin: 4px 0 0;
+  color: var(--error);
+  font-size: 13px;
+}
+
 .field-label--sm {
   margin-bottom: 2px;
   font-size: 12px;
