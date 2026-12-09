@@ -191,6 +191,27 @@ model Picture {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  descriptionHistory PictureDescriptionHistory[]
+}
+
+/// Successful learner submissions; unlike AiBulkJob these records are durable and user-owned.
+model PictureDescriptionHistory {
+  id               String       @id @default(cuid())
+  learnerId        String
+  learner          TelegramUser @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  jobId            String       @unique
+  pictureId        String?
+  picture          Picture?     @relation(fields: [pictureId], references: [id], onDelete: SetNull)
+  pictureTitle     String
+  pictureUpdatedAt DateTime?
+  answer           String
+  result           String
+  score            Int
+  createdAt        DateTime     @default(now())
+  viewedAt         DateTime?
+
+  @@index([learnerId, createdAt])
+  @@index([learnerId, viewedAt, createdAt])
 }
 
 /// A learner account identified by a verified Telegram user ID.
@@ -205,6 +226,7 @@ model TelegramUser {
   sessions   UserSession[]
   progress   LearnerProgress?
   reminderSettings ReminderSettings?
+  pictureDescriptionHistory PictureDescriptionHistory[]
 }
 
 /// Per-learner Telegram reminder schedule and one-off snooze state.

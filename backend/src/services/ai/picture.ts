@@ -9,6 +9,8 @@ import type { PictureCheckResult, PictureCheckSeverity, PictureMetadata } from '
 import { callGemini, getGeminiTiming, readGeminiText, recordGeminiSuccess } from './gemini';
 import { AIServiceError } from '../aiErrorLog';
 
+const PICTURE_GEMINI_TIMEOUT_MS = 9 * 60_000;
+
 type PictureSegment = {
   text: string;
   severity: PictureCheckSeverity;
@@ -74,7 +76,7 @@ export async function generatePictureMetadata(dataUrl: string): Promise<PictureM
     profileId: AI_PROFILE_PICTURE_DESCRIPTION,
     operation: 'picture-description',
     prompt: profile.prompt,
-    timeout: 120_000,
+    timeout: PICTURE_GEMINI_TIMEOUT_MS,
     parts: [{ text: profile.prompt }, { inline_data: { mime_type: match[1], data: match[2] } }],
     schema: {
       type: 'OBJECT',
@@ -143,7 +145,7 @@ export async function formatPictureAnswer(answer: string): Promise<string> {
     profileId: AI_PROFILE_PICTURE_FORMAT,
     operation: 'picture-format',
     prompt,
-    timeout: 90_000,
+    timeout: PICTURE_GEMINI_TIMEOUT_MS,
     parts: [{ text: prompt }],
     maxOutputTokens: 2048,
     thinkingBudget: 128,
@@ -200,14 +202,13 @@ export async function checkPictureAnswer(input: {
     reference: input.reference,
     answer: input.answer,
   });
-  let responseText = '';
   const response = await callGemini({
     profile,
     apiKey: stored.apiKey,
     profileId: AI_PROFILE_PICTURE_CHECK,
     operation: 'picture-check',
     prompt,
-    timeout: 90_000,
+    timeout: PICTURE_GEMINI_TIMEOUT_MS,
     parts: [{ text: prompt }, { inline_data: { mime_type: match[1], data: match[2] } }],
     schema: {
       type: 'OBJECT',
@@ -221,12 +222,12 @@ export async function checkPictureAnswer(input: {
     },
     maxOutputTokens: 4096,
     thinkingBudget: 512,
+    logContent: false,
   });
   const text = await readGeminiText(response);
-  responseText = text;
   const timing = getGeminiTiming(response);
   const invalidResponse = () => {
-    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, prompt, response: responseText, queueWaitMs: timing.queueWaitMs });
+    const error = new AIServiceError('INVALID_AI_RESPONSE', { model: profile.model, queueWaitMs: timing.queueWaitMs });
     error.durationMs = timing.durationMs;
     return error;
   };
@@ -297,8 +298,8 @@ export async function checkPictureAnswer(input: {
     operation: 'picture-check',
     profileId: AI_PROFILE_PICTURE_CHECK,
     model: profile.model,
-    prompt,
-    responseText: text,
+    prompt: '',
+    responseText: '',
     responseStatus: response.status,
     ...timing,
   });

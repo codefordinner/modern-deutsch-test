@@ -19,8 +19,20 @@ export interface GeminiSuccessTrace {
   queueWaitMs?: number;
 }
 
-const geminiTiming = new WeakMap<Response, { durationMs: number; queueWaitMs: number; model?: string; prompt?: string }>();
-export function getGeminiTiming(response: Response): { durationMs: number; queueWaitMs: number; model?: string; prompt?: string } {
+const geminiTiming = new WeakMap<Response, {
+  durationMs: number;
+  queueWaitMs: number;
+  model?: string;
+  prompt?: string;
+  logContent?: boolean;
+}>();
+export function getGeminiTiming(response: Response): {
+  durationMs: number;
+  queueWaitMs: number;
+  model?: string;
+  prompt?: string;
+  logContent?: boolean;
+} {
   return geminiTiming.get(response) ?? { durationMs: 0, queueWaitMs: 0 };
 }
 
@@ -40,8 +52,11 @@ export async function callGemini(input: {
   prompt: string;
   maxOutputTokens?: number;
   thinkingBudget?: number;
+  /** Avoid persisting learner-provided content in diagnostic logs. */
+  logContent?: boolean;
 }): Promise<Response> {
   const { profile, apiKey, parts, schema, json, timeout, operation, profileId, prompt } = input;
+  const diagnosticPrompt = input.logContent === false ? undefined : prompt;
   let response: Response;
   const queuedAt = Date.now();
   try {
@@ -72,10 +87,16 @@ export async function callGemini(input: {
             signal: AbortSignal.timeout(timeout),
           },
           );
-          geminiTiming.set(result, { durationMs: Date.now() - requestStartedAt, queueWaitMs: requestStartedAt - queuedAt, model: profile.model, prompt });
+          geminiTiming.set(result, {
+            durationMs: Date.now() - requestStartedAt,
+            queueWaitMs: requestStartedAt - queuedAt,
+            model: profile.model,
+            prompt: diagnosticPrompt,
+            logContent: input.logContent,
+          });
           return result;
         } catch (error) {
-          const normalized = normalizeAIError(error, { model: profile.model, prompt });
+          const normalized = normalizeAIError(error, { model: profile.model, prompt: diagnosticPrompt });
           if (normalized && typeof normalized === 'object') {
             (normalized as { durationMs?: number }).durationMs = Date.now() - requestStartedAt;
             (normalized as { queueWaitMs?: number }).queueWaitMs ??= requestStartedAt - queuedAt;
@@ -84,10 +105,10 @@ export async function callGemini(input: {
         }
       },
       profile.model,
-      { prompt },
+      { prompt: diagnosticPrompt, logContent: input.logContent },
     );
   } catch (error) {
-    throw normalizeAIError(error, { model: profile.model, prompt });
+    throw normalizeAIError(error, { model: profile.model, prompt: diagnosticPrompt });
   }
 
   if (!response.ok) {
@@ -106,11 +127,10 @@ export async function callGemini(input: {
       {
         providerStatus: response.status,
         model: profile.model,
-        prompt,
-        response: await response
-          .clone()
-          .text()
-          .catch(() => undefined),
+        ...(input.logContent === false ? {} : {
+          prompt,
+          response: await response.clone().text().catch(() => undefined),
+        }),
       },
     );
   }
@@ -121,7 +141,13 @@ export async function readGeminiText(response: Response): Promise<string> {
   const raw = await response.text().catch(() => '');
   const timing = getGeminiTiming(response);
   const invalid = (code: string, cause?: unknown) => {
-    const error = new AIServiceError(code, { model: timing.model, prompt: timing.prompt, response: raw, queueWaitMs: timing.queueWaitMs, cause });
+    const error = new AIServiceError(code, {
+      model: timing.model,
+      prompt: timing.prompt,
+      ...(timing.logContent === false ? {} : { response: raw }),
+      queueWaitMs: timing.queueWaitMs,
+      cause,
+    });
     error.durationMs = timing.durationMs;
     return error;
   };

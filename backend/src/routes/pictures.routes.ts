@@ -16,6 +16,7 @@ import { registerAiUsage, releaseAiUsage } from '../services/aiUsage';
 import { AIServiceError, recordAIError } from '../services/aiErrorLog';
 import { claimLearnerJob, persistAIBulkJob, readAIBulkJob, readLatestLearnerJob, releaseLearnerJob, startAIBulkJob } from '../services/aiBulkJobs';
 import type { AIBulkJob } from '../services/aiBulkJobs';
+import { savePictureDescriptionHistory } from '../services/pictureDescriptionHistory';
 
 const router = Router();
 const IMAGE_PATTERN = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -37,6 +38,50 @@ const pictureFormatLimiter = rateLimit({
   keyGenerator: (_req, res) => `learner:${String(res.locals.learner.id)}`,
   message: { error: 'Слишком много обработок диктовки. Подождите минуту.' },
 });
+const HISTORY_PAGE_SIZE = 20;
+
+function historyCursor(value: unknown): { createdAt: Date; id: string } | null {
+  if (typeof value !== 'string' || value.length > 200) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as { createdAt?: unknown; id?: unknown };
+    const createdAt = typeof parsed.createdAt === 'string' ? new Date(parsed.createdAt) : null;
+    return createdAt && !Number.isNaN(createdAt.getTime()) && typeof parsed.id === 'string'
+      ? { createdAt, id: parsed.id }
+      : null;
+  } catch { return null; }
+}
+
+function encodeHistoryCursor(row: { createdAt: Date; id: string }): string {
+  return Buffer.from(JSON.stringify({ createdAt: row.createdAt.toISOString(), id: row.id })).toString('base64url');
+}
+
+function isValidCheckResult(value: unknown): value is import('../services/aiSettings').PictureCheckResult {
+  if (!value || typeof value !== 'object') return false;
+  const result = value as Record<string, unknown>;
+  const categories = result.categories as Record<string, unknown> | null;
+  const validSegments = Array.isArray(result.segments) && result.segments.every((segment) => {
+    if (!segment || typeof segment !== 'object') return false;
+    const item = segment as Record<string, unknown>;
+    return typeof item.text === 'string' && item.text.length <= MAX_PICTURE_ANSWER_LENGTH
+      && ['neutral', 'good', 'style', 'error', 'lie'].includes(String(item.severity))
+      && (item.note === undefined || (typeof item.note === 'string' && item.note.length <= 500))
+      && (item.correction === undefined || (typeof item.correction === 'string' && item.correction.length <= 500));
+  });
+  const validCategories = !!categories && ['content', 'grammar', 'vocabulary', 'fluency'].every((key) =>
+    Number.isInteger(categories[key]) && Number(categories[key]) >= 0 && Number(categories[key]) <= 25);
+  return Number.isInteger(result.score) && Number(result.score) >= 0 && Number(result.score) <= 100
+    && result.maxScore === 100
+    && typeof result.report === 'string' && result.report.length <= 5000
+    && typeof result.correctedText === 'string' && result.correctedText.length <= MAX_PICTURE_ANSWER_LENGTH
+    && ['A1', 'A2', 'B1', 'B2', 'C1'].includes(String(result.level))
+    && validSegments
+    && Array.isArray(result.usefulExpressions)
+    && result.usefulExpressions.length <= 5
+    && result.usefulExpressions.every((item) => typeof item === 'string' && item.length <= 300)
+    && validCategories
+    && Number(result.score) === ['content', 'grammar', 'vocabulary', 'fluency']
+      .reduce((sum, key) => sum + Number(categories![key]), 0);
+}
 
 const pictureAIErrorMessages: Record<string, [number, string]> = {
   MISSING_API_KEY: [503, 'Проверка ИИ пока не настроена'],
@@ -86,6 +131,100 @@ const serializePicture = (
   createdAt: picture.createdAt,
   updatedAt: picture.updatedAt,
   imageUrl: `/api/pictures/${picture.id}/image?v=${picture.updatedAt.getTime()}`,
+});
+
+router.get('/history', requireLearner, async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const learnerId = res.locals.learner.id as string;
+  const limitValue = Number(req.query.limit ?? HISTORY_PAGE_SIZE);
+  const limit = Number.isFinite(limitValue) ? Math.max(1, Math.min(HISTORY_PAGE_SIZE, Math.floor(limitValue))) : HISTORY_PAGE_SIZE;
+  const cursor = req.query.cursor === undefined ? null : historyCursor(req.query.cursor);
+  if (req.query.cursor !== undefined && !cursor) return res.status(400).json({ error: 'Некорректная страница истории' });
+  const unreadOnly = req.query.unread === 'true';
+  try {
+    const where = {
+      learnerId,
+      ...(unreadOnly ? { viewedAt: null } : {}),
+      ...(cursor ? { OR: [
+        { createdAt: { lt: cursor.createdAt } },
+        { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+      ] } : {}),
+    };
+    const [rows, unreadCount] = await Promise.all([
+      prisma.pictureDescriptionHistory.findMany({
+        where, take: limit + 1, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, pictureTitle: true, answer: true, score: true, createdAt: true, viewedAt: true },
+      }),
+      prisma.pictureDescriptionHistory.count({ where: { learnerId, viewedAt: null } }),
+    ]);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit);
+    return res.json({
+      items,
+      unreadCount,
+      nextCursor: hasMore && items.length ? encodeHistoryCursor(items[items.length - 1]) : null,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Не удалось загрузить историю проверок' });
+  }
+});
+
+router.get('/history/:id', requireLearner, async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const row = await prisma.pictureDescriptionHistory.findFirst({
+      where: { id: req.params.id, learnerId: res.locals.learner.id },
+    });
+    if (!row) return res.status(404).json({ error: 'Запись истории не найдена' });
+    let result: unknown;
+    try { result = JSON.parse(row.result); } catch { return res.status(500).json({ error: 'Не удалось прочитать результат проверки' }); }
+    let imageUrl: string | null = null;
+    if (row.pictureId && row.pictureUpdatedAt) {
+      const picture = await prisma.picture.findUnique({
+        where: { id: row.pictureId }, select: { updatedAt: true, isActive: true },
+      });
+      if (picture?.isActive && picture.updatedAt.getTime() === row.pictureUpdatedAt.getTime())
+        imageUrl = `/api/pictures/${row.pictureId}/image?v=${picture.updatedAt.getTime()}`;
+    }
+    return res.json({
+      id: row.id, pictureTitle: row.pictureTitle, pictureUpdatedAt: row.pictureUpdatedAt,
+      imageUrl, answer: row.answer, result, score: row.score, createdAt: row.createdAt, viewedAt: row.viewedAt,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Не удалось загрузить запись истории' });
+  }
+});
+
+router.post('/history/:id/viewed', requireLearner, async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const changed = await prisma.pictureDescriptionHistory.updateMany({
+      where: { id: req.params.id, learnerId: res.locals.learner.id, viewedAt: null },
+      data: { viewedAt: new Date() },
+    });
+    if (!changed.count) {
+      const own = await prisma.pictureDescriptionHistory.findFirst({
+        where: { id: req.params.id, learnerId: res.locals.learner.id }, select: { id: true },
+      });
+      if (!own) return res.status(404).json({ error: 'Запись истории не найдена' });
+    }
+    const unreadCount = await prisma.pictureDescriptionHistory.count({
+      where: { learnerId: res.locals.learner.id, viewedAt: null },
+    });
+    return res.json({ success: true, unreadCount });
+  } catch {
+    return res.status(500).json({ error: 'Не удалось отметить запись просмотренной' });
+  }
+});
+
+router.delete('/history', requireLearner, async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await prisma.pictureDescriptionHistory.deleteMany({ where: { learnerId: res.locals.learner.id } });
+    return res.json({ success: true, unreadCount: 0 });
+  } catch {
+    return res.status(500).json({ error: 'Не удалось очистить историю проверок' });
+  }
 });
 
 router.get('/', requireLearner, async (_req: Request, res: Response) => {
@@ -263,7 +402,7 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
       activePictureDescriptions.delete(picture.id);
     }, undefined, undefined, 'picture-description', picture.id);
     return res.status(202).json({ jobId: job.id });
-  } catch (error) {
+  } catch {
     activePictureDescriptions.delete(req.params.id);
     return res.status(500).json({ error: 'Не удалось запустить заполнение через ИИ' });
   }
@@ -346,6 +485,8 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
     claimed = claimLearnerJob(learnerId);
     if (!claimed) return res.status(409).json({ error: 'Дождитесь завершения предыдущей проверки.' });
     const pictureId = picture.id;
+    const pictureTitle = picture.title?.trim() || 'Картинка без названия';
+    const pictureUpdatedAt = picture.updatedAt;
     const input = {
       imageDataUrl: picture.dataUrl,
       reference: picture.description || '',
@@ -362,9 +503,18 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
       reservationDay = usage.day;
       currentJob.quotaDay = usage.day;
       const result = await checkPictureAnswer(input);
-      currentJob.result = { type: 'check', value: result, answer: input.answer, pictureId };
+      if (!isValidCheckResult(result)) throw new AIServiceError('INVALID_AI_RESPONSE');
+      const history = await savePictureDescriptionHistory({
+        learnerId,
+        jobId: currentJob.id,
+        pictureId,
+        pictureTitle,
+        pictureUpdatedAt,
+        answer: input.answer,
+        result,
+      });
+      currentJob.result = { type: 'check', value: result, answer: input.answer, pictureId, historyId: history.id };
       currentJob.completed = 1;
-      await persistAIBulkJob(currentJob);
       return 1;
     }, async (error) => {
       if (reservationDay && taskJobId) {

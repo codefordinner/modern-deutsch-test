@@ -57,20 +57,47 @@ export async function generatePictureDescription(id: string): Promise<Picture> {
   throw new ApiError('ИИ всё ещё обрабатывает картинку. Проверьте результат позже.', 408);
 }
 export interface PictureCheckResult { segments: Array<{ text: string; severity: 'neutral' | 'good' | 'style' | 'error' | 'lie'; note?: string; correction?: string }>; report: string; score: number; maxScore: number; categories: { content: number; grammar: number; vocabulary: number; fluency: number }; correctedText: string; level: string; usefulExpressions: string[] }
-export interface PictureAIJob { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; operation?: string; resourceId?: string; error?: string; result?: { type: 'check'; value: PictureCheckResult; answer: string; pictureId: string } | { type: 'format'; answer: string; pictureId: string } }
+export interface PictureAIJob { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; operation?: string; resourceId?: string; error?: string; result?: { type: 'check'; value: PictureCheckResult; answer: string; pictureId: string; historyId?: string } | { type: 'format'; answer: string; pictureId: string } }
 export const checkPictureAnswer = (id: string, answer: string, severity?: number) => request<{ jobId: string }>(`/pictures/${id}/check-answer`, { method: 'POST', body: { answer, ...(severity === undefined ? {} : { severity }) }, auth: true });
 export const formatPictureAnswer = (id: string, answer: string) => request<{ jobId: string }>(`/pictures/${id}/format-answer`, { method: 'POST', body: { answer }, auth: true });
 export const getPictureAIJob = (id: string) => request<PictureAIJob>(`/pictures/ai-jobs/${encodeURIComponent(id)}`, { auth: true });
 export const getLatestPictureAIJob = () => request<PictureAIJob | null>('/pictures/ai-jobs/latest', { auth: true, allowNull: true });
-export async function waitForPictureAIJob(id: string): Promise<PictureAIJob> {
-  const deadline = Date.now() + 8 * 60_000;
+export async function waitForPictureAIJob(
+  id: string,
+  options: { signal?: AbortSignal; onStatus?: (status: PictureAIJob['status']) => void } = {},
+): Promise<PictureAIJob> {
+  const deadline = Date.now() + 35 * 60_000;
+  const delays = [1_500, 3_000, 5_000, 10_000];
+  let attempt = 0;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => window.setTimeout(resolve, 1_500));
+    if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    await new Promise<void>((resolve, reject) => {
+      const timer = globalThis.setTimeout(() => { options.signal?.removeEventListener('abort', abort); resolve(); }, delays[Math.min(attempt++, delays.length - 1)]);
+      const abort = () => { globalThis.clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+      options.signal?.addEventListener('abort', abort, { once: true });
+    });
     const job = await getPictureAIJob(id);
+    options.onStatus?.(job.status);
     if (job.status === 'completed' || job.status === 'failed') return job;
   }
-  throw new Error('Время ожидания проверки истекло. Результат можно будет восстановить при следующем открытии тренажёра.');
+  throw new Error('Проверка всё ещё выполняется на сервере. Можно уйти — результат появится в истории проверок.');
 }
+
+export interface PictureHistoryItem {
+  id: string; pictureTitle: string; answer: string; score: number; createdAt: string; viewedAt: string | null;
+}
+export interface PictureHistoryDetail extends PictureHistoryItem {
+  pictureUpdatedAt: string | null; imageUrl: string | null; result: PictureCheckResult;
+}
+export interface PictureHistoryPage { items: PictureHistoryItem[]; unreadCount: number; nextCursor: string | null }
+export const getPictureHistory = (cursor?: string | null, unread = false) => request<PictureHistoryPage>(
+  `/pictures/history?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${unread ? '&unread=true' : ''}`,
+  { auth: true },
+);
+export const getPictureHistoryDetail = (id: string) => request<PictureHistoryDetail>(`/pictures/history/${encodeURIComponent(id)}`, { auth: true });
+export const markPictureHistoryViewed = (id: string) => request<{ success: boolean; unreadCount: number }>(
+  `/pictures/history/${encodeURIComponent(id)}/viewed`, { method: 'POST', auth: true },
+);
 
 interface PicturePromptTestJob {
   id: string;

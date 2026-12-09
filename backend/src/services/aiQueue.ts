@@ -22,6 +22,7 @@ type Task = {
   priority: AIQueuePriority;
   run: () => Promise<unknown>;
   prompt?: string;
+  logContent?: boolean;
   resolve: (value: unknown) => void;
   reject: (error: unknown) => void;
   controller: AbortController;
@@ -71,7 +72,7 @@ function schedulePictureQueueTimeout(task: Task): void {
     }
     task.controller.abort();
     void pump();
-  }, 180_000);
+  }, 5 * 60_000);
 }
 
 function nextTaskIndex(): number {
@@ -117,7 +118,11 @@ async function pump(): Promise<void> {
                 : result.status === 429 ? 'AI_RATE_LIMITED'
                   : result.status === 408 || result.status === 504 ? 'AI_TIMEOUT'
                     : result.status >= 500 ? 'GEMINI_UNAVAILABLE' : 'GEMINI_REQUEST_FAILED',
-              { providerStatus: result.status, model: task.item.model, prompt: task.prompt, response },
+              {
+                providerStatus: result.status,
+                model: task.item.model,
+                ...(task.logContent === false ? {} : { prompt: task.prompt, response }),
+              },
             );
           }
           if (result instanceof Response && !result.ok) {
@@ -181,7 +186,7 @@ async function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
 async function waitForRequestSlot(operation: string, signal: AbortSignal): Promise<void> {
   // Model-catalog requests are synchronous admin UX, not durable jobs. Fail
   // quickly rather than holding the HTTP request until a proxy times it out.
-  const maxWaitMs = operation === 'models' ? 15_000 : operation.startsWith('picture-') ? 180_000 : 10 * 60_000;
+  const maxWaitMs = operation === 'models' ? 15_000 : operation.startsWith('picture-') ? 5 * 60_000 : 10 * 60_000;
   const startedWaitingAt = Date.now();
   while (true) {
     if (signal.aborted) throw new AIServiceError('AI_QUEUE_TIMEOUT');
@@ -200,7 +205,7 @@ export function enqueueAI<T>(
   profileId: string | undefined,
   run: () => Promise<T>,
   model?: string,
-  trace?: { prompt?: string; priority?: AIQueuePriority },
+  trace?: { prompt?: string; priority?: AIQueuePriority; logContent?: boolean },
 ): Promise<T> {
   const item: AIQueueItem = {
     id: randomUUID(), operation, ...(profileId ? { profileId } : {}), ...(model ? { model } : {}),
@@ -211,7 +216,7 @@ export function enqueueAI<T>(
   return new Promise<T>((resolve, reject) => {
     const task: Task = {
       item, operation, priority: trace?.priority ?? (operation.startsWith('picture-') ? 'interactive' : 'batch'),
-      run: run as () => Promise<unknown>, prompt: trace?.prompt,
+      run: run as () => Promise<unknown>, prompt: trace?.prompt, logContent: trace?.logContent,
       resolve: resolve as (value: unknown) => void, reject, controller: new AbortController(),
     };
     tasks.push(task);
