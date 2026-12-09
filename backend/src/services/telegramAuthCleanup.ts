@@ -1,19 +1,22 @@
 import { prisma } from '../db';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { encryptSqliteBackup, parseSqliteBackupKey } from './sqliteBackupCrypto';
 
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const ANALYTICS_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 const AI_LOG_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const SQLITE_BACKUP_RETENTION_COUNT = 7;
-const SQLITE_BACKUP_FILENAME = /^backup-\d{4}-\d{2}-\d{2}\.db$/;
+const SQLITE_BACKUP_FILENAME = /^backup-\d{4}-\d{2}-\d{2}\.db\.enc$/;
+const LEGACY_SQLITE_BACKUP_FILENAME = /^backup-\d{4}-\d{2}-\d{2}\.db$/;
 
 export function obsoleteSqliteBackupNames(names: string[]): string[] {
-  return names
-    .filter((name) => SQLITE_BACKUP_FILENAME.test(name))
-    .sort((a, b) => b.localeCompare(a))
-    .slice(SQLITE_BACKUP_RETENTION_COUNT);
+  const datedNames = names.filter((name) => SQLITE_BACKUP_FILENAME.test(name)).sort((a, b) => b.localeCompare(a));
+  const legacyPlaintextNames = names.filter((name) => LEGACY_SQLITE_BACKUP_FILENAME.test(name));
+  return [...legacyPlaintextNames, ...datedNames
+    .slice(SQLITE_BACKUP_RETENTION_COUNT)];
 }
 
 export async function cleanupExpiredTelegramAuth(): Promise<void> {
@@ -28,22 +31,37 @@ export async function cleanupExpiredTelegramAuth(): Promise<void> {
   ]);
 }
 
-/** Optional local SQLite maintenance. Set SQLITE_BACKUP_DIR to enable daily VACUUM INTO backups. */
+/** Optional local SQLite maintenance. Daily backups are encrypted and retain only the seven newest dates. */
 async function backupSqlite(): Promise<void> {
   const dbUrl = process.env.DATABASE_URL ?? '';
   const backupDir = process.env.SQLITE_BACKUP_DIR;
   if (!dbUrl.startsWith('file:') || !backupDir) return;
+  const key = parseSqliteBackupKey(process.env.SQLITE_BACKUP_ENCRYPTION_KEY);
   const targetDir = path.resolve(backupDir);
   await fs.mkdir(targetDir, { recursive: true });
-  const target = path.join(targetDir, `backup-${new Date().toISOString().slice(0, 10)}.db`);
-  await fs.rm(target, { force: true });
-  await prisma.$executeRawUnsafe('VACUUM INTO ?', target);
+  const date = new Date().toISOString().slice(0, 10);
+  const target = path.join(targetDir, `backup-${date}.db.enc`);
+  const suffix = randomBytes(8).toString('hex');
+  const plaintextTemp = path.join(targetDir, `.backup-${date}-${suffix}.plain.tmp.db`);
+  const encryptedTemp = path.join(targetDir, `.backup-${date}-${suffix}.enc.tmp`);
+  try {
+    const tempHandle = await fs.open(plaintextTemp, 'wx', 0o600);
+    await tempHandle.close();
+    await prisma.$executeRawUnsafe('VACUUM INTO ?', plaintextTemp);
+    await encryptSqliteBackup(plaintextTemp, encryptedTemp, key);
+    await fs.rename(encryptedTemp, target);
+  } finally {
+    await Promise.all([
+      fs.rm(plaintextTemp, { force: true }),
+      fs.rm(encryptedTemp, { force: true }),
+    ]);
+  }
   await Promise.all(
     obsoleteSqliteBackupNames(await fs.readdir(targetDir)).map((name) =>
       fs.rm(path.join(targetDir, name), { force: true }),
     ),
   );
-  console.log(`[db] SQLite backup created: ${target}`);
+  console.log(`[db] Encrypted SQLite backup created: ${target}`);
 }
 
 /** Starts periodic cleanup without keeping the Node process alive on its own. */

@@ -11,6 +11,7 @@
     "lint": "eslint src",
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\"",
+    "backup:decrypt": "tsx src/scripts/decryptSqliteBackup.ts",
     "start": "npx prisma db push --accept-data-loss && node dist/index.js",
     "admin:set": "node dist/scripts/setAdmin.js"
   },

@@ -81,12 +81,14 @@
 | `AI_QUEUE_CONCURRENCY` | число одновременных запросов Gemini | `2` |
 | `AI_DAILY_LEARNER_CAP` | дневной лимит платных AI-запросов на одного ученика | `50` |
 | `AI_DAILY_GLOBAL_CAP` | общий дневной лимит платных AI-запросов | `500` |
-| `SQLITE_BACKUP_DIR` | каталог ежедневных SQLite-бэкапов через `VACUUM INTO`; сохраняются 7 последних датированных файлов, Litestream настраивается отдельно | не задан (бэкапы выключены) |
+| `SQLITE_BACKUP_DIR` | каталог ежедневных SQLite-бэкапов; сохраняются 7 последних шифрованных файлов, Litestream настраивается отдельно | не задан (бэкапы выключены) |
+| `SQLITE_BACKUP_ENCRYPTION_KEY` | обязательный для бэкапов ключ AES-256-GCM (64 hex-символа), создать `openssl rand -hex 32`; хранить отдельно от бэкапов | не задан |
 
 Пустое значение (`TRUST_PROXY=`) не равно «не задано» — оно превращается в 0. Необязательные переменные не оставляйте пустыми.
 
 ## Backend
 - Express 4: JSON-лимит 100 КБ по умолчанию, 6 МБ для импорта/картинок, 20 МБ для авторизованного полного SRS-снимка; nginx задаёт такой же предел для этих крупных маршрутов.
+- Локальные SQLite-бэкапы (`SQLITE_BACKUP_DIR`) создаются через `VACUUM INTO`, шифруются AES-256-GCM и автоматически оставляют 7 последних датированных файлов; предыдущие открытые `backup-YYYY-MM-DD.db` в этом каталоге удаляются после успешного создания шифрованного бэкапа. Ключ нужно хранить отдельно: восстановление выполняется командой `SQLITE_BACKUP_ENCRYPTION_KEY=... npm --workspace backend run backup:decrypt -- <backup.db.enc> <restored.db>`. Без ключа зашифрованный бэкап восстановить нельзя.
 - **Аутентификация админа**: отдельного пароля нет. `requireAdmin` проверяет действующую Telegram-сессию и актуальный `TelegramUser.isAdmin` в БД для каждого защищённого запроса.
 - **Ученические аккаунты Telegram**: отдельные таблицы `TelegramUser`, `TelegramChallenge`, `UserSession`. HttpOnly-cookie содержит случайный токен сессии, в SQLite хранится только его digest; logout отзывает сессию. По HTTPS cookie имеет `SameSite=None; Secure; Partitioned` для Telegram WebView; по HTTP в dev сохраняется `SameSite=Lax`. Админские права определяются ролью того же Telegram-пользователя.
 - У `TelegramUser.isAdmin` по умолчанию `false`; `/learner-auth/me` и успешные входы возвращают этот флаг, frontend показывает вкладку «Админка» только таким Telegram-пользователям. Выдать/снять флаг можно внутри backend-контейнера: `npm run admin:set -- <telegramId> grant|revoke`. Админские API используют ту же HttpOnly Telegram-cookie и проверяют флаг через `requireAdmin`.
