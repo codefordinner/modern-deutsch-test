@@ -33,10 +33,22 @@ const limiter = (windowMs: number, limit: number, message: string) => rateLimit(
   message: { error: message },
 });
 
-const miniAppLimiter = limiter(60_000, 10, 'Слишком много попыток входа. Попробуйте позже.');
-const issueLimiter = limiter(60_000, 5, 'Слишком часто запрашивается код. Попробуйте позже.');
-const statusLimiter = limiter(60_000, 30, 'Слишком частые проверки. Попробуйте чуть позже.');
-const completeLimiter = limiter(60_000, 10, 'Слишком много попыток завершить вход.');
+const miniAppLimiter = limiter(60_000, 60, 'Слишком много попыток входа. Попробуйте позже.');
+const issueLimiter = limiter(60_000, 30, 'Слишком часто запрашивается код. Попробуйте позже.');
+const statusLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Слишком частые проверки. Попробуйте чуть позже.' },
+  // A valid challenge cookie gives each learner their own polling budget.
+  // Only requests without a challenge fall back to the shared network IP.
+  keyGenerator: (req) => {
+    const token = getCookies(req, CHALLENGE_COOKIE)[0];
+    return token ? `challenge:${challengeCookieDigest(token)}` : `ip:${req.ip}`;
+  },
+});
+const completeLimiter = limiter(60_000, 30, 'Слишком много попыток завершить вход.');
 const asyncRoute = (handler: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => {
     void handler(req, res).catch(next);

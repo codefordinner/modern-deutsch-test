@@ -61,12 +61,13 @@ router.get('/', requireLearner, audioLimiter, async (req: Request, res: Response
     const cacheKey = await resolveAudioCacheKey(text, kind);
     if (req.query.k !== cacheKey) {
       const params = new URLSearchParams({ text, kind, k: cacheKey });
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       return res.redirect(302, `${req.baseUrl}${req.path}?${params.toString()}`);
     }
     const result = await getOrCreateAudioWithKey(text, kind);
-    // The content-addressed key changes when text, voice or synthesis settings change.
-    // It is therefore safe to keep successful responses in browser/proxy caches.
-    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=31536000, immutable', ETag: `"${result.cacheKey}"` }).send(result.audio);
+    // Audio still requires a learner session; do not allow shared caches to
+    // serve it to another client, even though its content-addressed URL is stable.
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'private, max-age=3600, immutable', ETag: `"${result.cacheKey}"` }).send(result.audio);
   } catch (error) {
     console.error('[audio] generation failed:', error);
     res.status(502).json({ error: 'Не удалось сгенерировать озвучку' });

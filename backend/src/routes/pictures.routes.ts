@@ -146,7 +146,7 @@ router.get('/:id/image', requireLearner, async (req: Request, res: Response) => 
     return res
       .set({
         'Content-Type': `image/${match[1] === 'jpg' ? 'jpeg' : match[1]}`,
-        'Cache-Control': picture.isActive ? 'public, max-age=31536000, immutable' : 'private, no-cache',
+        'Cache-Control': picture.isActive ? 'private, max-age=300' : 'private, no-cache',
         'X-Content-Type-Options': 'nosniff',
       })
       .send(Buffer.from(picture.dataUrl.slice(match[0].length), 'base64'));

@@ -1,6 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router, Request, Response, NextFunction } from 'express';
-import rateLimit from 'express-rate-limit';
 import { prisma } from '../db';
 import { generateWordFill } from '../services/aiSettings';
 import { recordAIError } from '../services/aiErrorLog';
@@ -87,13 +86,6 @@ const requireTelegramBotSecret = (req: Request, res: Response, next: NextFunctio
   return next();
 };
 
-const telegramConfirmLimiter = rateLimit({
-  windowMs: 60_000,
-  limit: 30,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-});
-
 const telegramAttempts = new Map<string, { count: number; resetAt: number }>();
 let attemptsCleanupAt = 0;
 const allowTelegramAttempt = (telegramId: string) => {
@@ -117,7 +109,7 @@ const allowTelegramAttempt = (telegramId: string) => {
   return bucket.count <= 5;
 };
 
-router.post('/telegram/confirm', telegramConfirmLimiter, requireTelegramBotSecret, async (req, res, next) => {
+router.post('/telegram/confirm', requireTelegramBotSecret, async (req, res, next) => {
   try {
     const code = typeof req.body?.code === 'string' ? req.body.code : '';
     const telegramId = typeof req.body?.telegramId === 'string' ? req.body.telegramId : String(req.body?.telegramId ?? '');

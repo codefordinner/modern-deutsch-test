@@ -14,11 +14,13 @@ export function createApp() {
   // TRUST_PROXY is configured by the caller BEFORE createApp, because each entry
   // point has a different default (0 for server.ts, 1 behind nginx in index.ts).
   app.use(cors());
-  // The bot confirmation endpoint has a tiny fixed payload; keep it from using
-  // the much larger import limit below.
+  // Large payloads are confined to the routes that accept bulk imports or
+  // base64-encoded pictures; unrelated API requests keep Express's small limit.
   app.use('/api/internal/telegram/confirm', express.json({ limit: '1kb' }));
-  // Bulk word import sends a whole list in one request body (the default limit is only 100 kb).
-  app.use(express.json({ limit: '6mb' }));
+  app.use('/api/words/import', express.json({ limit: '6mb' }));
+  app.use('/api/internal/word-import', express.json({ limit: '6mb' }));
+  app.use('/api/pictures', express.json({ limit: '6mb' }));
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', message: 'Backend is running!' });
