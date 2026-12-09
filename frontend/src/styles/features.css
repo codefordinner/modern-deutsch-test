@@ -154,6 +154,17 @@
 .daily-goal-done { margin-top: 8px; font-weight: 600; color: var(--success); }
 
 /* ---- Settings: backup ---- */
+.backup-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.backup-actions > .text-input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
 
 /* ---- Admin: bulk bar ---- */
 .th-check { width: 36px; text-align: center; }
