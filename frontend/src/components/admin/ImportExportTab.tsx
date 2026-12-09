@@ -179,8 +179,13 @@ export const ImportExportTab: React.FC<ImportExportTabProps> = ({ categories, on
       const a = document.createElement('a');
       a.href = url;
       a.download = `deutsch-words-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.hidden = true;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1000);
     } catch (e) {
       reportError(e, 'Ошибка экспорта');
     }
