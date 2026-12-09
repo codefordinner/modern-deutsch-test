@@ -28,7 +28,7 @@ import type { LearnerSession } from './api/telegramAuth';
 import { clearPictureProgress } from './utils/pictureProgress';
 import { clearDictionaryCache } from './utils/dictionaryCache';
 
-export function App() {
+function AppContent() {
   useServiceWorkerUpdates();
   const activeTab = useHashRoute();
   const [learner, setLearner] = useState<LearnerSession['user'] | null>(null);
@@ -265,31 +265,18 @@ export function App() {
 
   // A single Telegram session gates both trainers and administrator access.
   if (authLoading) {
-    return (
-      <>
-        <main className="telegram-login" id="main" aria-live="polite">Загружаем профиль ученика…</main>
-        <ToastHost />
-      </>
-    );
+    return <main className="telegram-login" id="main" aria-live="polite">Загружаем профиль ученика…</main>;
   }
   if (authUnavailable && !learner) {
     return (
-      <>
-        <main className="telegram-login" id="main" role="alert" aria-live="assertive">
-          <p>{authError || 'Не удалось проверить вход. Проверьте соединение.'}</p>
-          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>Повторить проверку</button>
-        </main>
-        <ToastHost />
-      </>
+      <main className="telegram-login" id="main" role="alert" aria-live="assertive">
+        <p>{authError || 'Не удалось проверить вход. Проверьте соединение.'}</p>
+        <button type="button" className="btn-primary" onClick={() => window.location.reload()}>Повторить проверку</button>
+      </main>
     );
   }
   if (authRequired && !learner) {
-    return (
-      <>
-        <TelegramLogin onAuthenticated={handleLearnerAuthenticated} initialError={authError} />
-        <ToastHost />
-      </>
-    );
+    return <TelegramLogin onAuthenticated={handleLearnerAuthenticated} initialError={authError} />;
   }
   if (activeTab === 'admin' && !learner?.isAdmin) {
     return (
@@ -308,7 +295,6 @@ export function App() {
             {logoutError && <p className="telegram-login-error" role="alert">{logoutError}</p>}
           </section>
         </main>
-        <ToastHost />
       </div>
     );
   }
@@ -351,10 +337,17 @@ export function App() {
 
       {isOnboardingOpen && <OnboardingModal onClose={closeOnboarding} />}
       {logoutError && <p className="telegram-login-error" role="alert">{logoutError}</p>}
-
-      <ToastHost />
     </div>
     </ConfirmProvider>
+  );
+}
+
+export function App() {
+  return (
+    <>
+      <AppContent />
+      <ToastHost />
+    </>
   );
 }
 
