@@ -9,6 +9,7 @@ const ACCOUNT_SETTING_KEYS = new Set([
   'words_use_srs', 'verbs_use_srs', 'articles_use_srs',
 ]);
 const values = new Map<string, unknown>();
+const snapshots = new Map<string, { json: string | undefined; value: unknown }>();
 const listeners = new Map<string, Set<() => void>>();
 
 if (typeof window !== 'undefined') {
@@ -48,7 +49,11 @@ export function usePersistentState<T>(
     return readDeviceSetting(key, defaultValue, sanitizeRef.current);
   }, [defaultValue, isAccountSetting, key]);
   const getSnapshot = useCallback((): T => {
-    if (!values.has(key)) values.set(key, readCurrent());
+    if (!values.has(key)) {
+      const value = readCurrent();
+      values.set(key, value);
+      snapshots.set(key, { json: JSON.stringify(value), value });
+    }
     return values.get(key) as T;
   }, [key, readCurrent]);
   const subscribe = useCallback((listener: () => void) => {
@@ -62,7 +67,13 @@ export function usePersistentState<T>(
         const next = isAccountSetting
           ? readCurrent()
           : refreshDeviceSetting(key, defaultValue, sanitizeRef.current);
-        if (JSON.stringify(values.get(key)) === JSON.stringify(next)) return;
+        const json = JSON.stringify(next);
+        const previous = snapshots.get(key);
+        if (previous?.json === json) {
+          values.set(key, previous.value);
+          return;
+        }
+        snapshots.set(key, { json, value: next });
         values.set(key, next);
         notify(key);
       } catch {
@@ -81,6 +92,7 @@ export function usePersistentState<T>(
   const setPersistentValue: Dispatch<SetStateAction<T>> = useCallback((action) => {
     const previous = getSnapshot();
     const next = typeof action === 'function' ? (action as (previous: T) => T)(previous) : action;
+    snapshots.set(key, { json: JSON.stringify(next), value: next });
     values.set(key, next);
     if (isAccountSetting) {
       if (hasAccountTrainerSettings()) updateAccountSetting(key, next);
