@@ -117,6 +117,43 @@ export function randomNumberInRange(min: number, max: number, previous?: number)
   return value;
 }
 
+export function randomNumberFromRanges(
+  ranges: readonly { min: number; max: number }[],
+  previous?: number,
+): number {
+  const availableRanges = ranges
+    .filter(({ min, max }) => Number.isInteger(min) && Number.isInteger(max) && max >= min)
+    .map(({ min, max }) => ({
+      min,
+      max,
+      count: max - min + 1 - (previous !== undefined && previous >= min && previous <= max ? 1 : 0),
+    }))
+    .filter(({ count }) => count > 0);
+  const total = availableRanges.reduce((sum, range) => sum + range.count, 0);
+
+  if (total === 0) {
+    const first = ranges[0];
+    if (first && Number.isInteger(first.min) && Number.isInteger(first.max) && first.max >= first.min) {
+      return first.min;
+    }
+    throw new RangeError('At least one valid number range is required');
+  }
+
+  let offset = Math.floor(Math.random() * total);
+  for (const { min, max, count } of availableRanges) {
+    if (offset >= count) {
+      offset -= count;
+      continue;
+    }
+    let value = min + offset;
+    if (previous !== undefined && previous >= min && previous <= max && value >= previous) value += 1;
+    if (value <= max) return value;
+    return max;
+  }
+
+  return availableRanges[availableRanges.length - 1].max;
+}
+
 /**
  * Every accepted spelling of `n`: the canonical one from `numberToGerman` plus
  * the common ones where the leading "ein" of "einhundert" / "eintausend" is

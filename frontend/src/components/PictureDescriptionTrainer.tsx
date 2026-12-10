@@ -325,13 +325,15 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         <div><h2>Описание картинки</h2><p>Представьте, что вы сдаёте устную часть экзамена.</p></div>
           {startedAt === null && <button className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }} aria-label={historyUnread ? `Открыть историю проверок, новых результатов: ${historyUnread}` : 'Открыть историю проверок'}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>}
       </div>
-      <div className="picture-progress" aria-label="Ваш прогресс в описании картинок">
-        {progress ? <>
-          <strong>Ваш прогресс</strong>
-          <span>Проверено ответов: {progress.attempts} · Средняя оценка: {average(progress.totalScore)}/100</span>
-          <span>Содержание {average(progress.categories.content)}/25 · Грамматика {average(progress.categories.grammar)}/25 · Лексика {average(progress.categories.vocabulary)}/25 · Связность {average(progress.categories.fluency)}/25</span>
-        </> : <span>Проверенные ответы и средние оценки появятся здесь.</span>}
-      </div>
+      {startedAt === null && (
+        <div className="picture-progress" aria-label="Ваш прогресс в описании картинок">
+          {progress ? <>
+            <strong>Ваш прогресс</strong>
+            <span>Проверено ответов: {progress.attempts} · Средняя оценка: {average(progress.totalScore)}/100</span>
+            <span>Содержание {average(progress.categories.content)}/25 · Грамматика {average(progress.categories.grammar)}/25 · Лексика {average(progress.categories.vocabulary)}/25 · Связность {average(progress.categories.fluency)}/25</span>
+          </> : <span>Проверенные ответы и средние оценки появятся здесь.</span>}
+        </div>
+      )}
       <label className="picture-mode-switch"><input type="checkbox" checked={isExamMode} disabled={startedAt !== null} onChange={(event) => setIsExamMode(event.target.checked)} /> Экзаменационный режим (90 секунд)</label>
        <div className={`picture-stage ${isRevealed ? 'is-visible' : ''}`}>
          {isRevealed ? <img src={picture.imageUrl} alt={picture.title || 'Картинка для описания'} decoding="async" /> : <div className="picture-hidden"><span>Картинка пока скрыта</span><span>Выберите режим ввода, чтобы начать описание.</span></div>}

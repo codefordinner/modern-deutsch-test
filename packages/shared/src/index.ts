@@ -115,7 +115,7 @@ interface SharedTrainerPrefs {
   };
   numbers: {
     directionMode: "de_to_num" | "num_to_de" | "mixed";
-    range: { min: number; max: number };
+    range: { presetIds: string[] };
   };
   verbs: {
     mode: "praesens" | "stammformen" | "multiple_choice" | "required_case";
@@ -183,7 +183,7 @@ export function emptySyncData(): SharedSyncData {
           enablePlural: false,
           enableFeminine: false,
         },
-        numbers: { directionMode: "num_to_de", range: { min: 0, max: 100 } },
+        numbers: { directionMode: "num_to_de", range: { presetIds: ["0-12"] } },
         verbs: { mode: "stammformen", praesensSubMode: "both" },
         time: { displayMode: "analog", stepMode: "any" },
         srs: { words: true, verbs: true, articles: true, dueOnly: false },
@@ -329,14 +329,38 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
   const verbs = isRecord(value.verbs) ? value.verbs : {};
   const time = isRecord(value.time) ? value.time : {};
   const srs = isRecord(value.srs) ? value.srs : {};
-  const min = Number(range.min);
-  const max = Number(range.max);
-  const validRange =
-    Number.isInteger(min) &&
-    Number.isInteger(max) &&
-    min >= 0 &&
-    max > min &&
-    max <= 999_999_999;
+  const rangePresets = [
+    { id: "0-12", min: 0, max: 12 },
+    { id: "13-99", min: 13, max: 99 },
+    { id: "100-1000", min: 100, max: 1000 },
+    { id: "1001-100000", min: 1001, max: 100000 },
+  ] as const;
+  let presetIds = Array.isArray(range.presetIds)
+    ? [...new Set(range.presetIds.filter(
+        (id): id is (typeof rangePresets)[number]["id"] =>
+          typeof id === "string" && rangePresets.some((preset) => preset.id === id),
+      ))]
+    : [];
+  if (presetIds.length === 0) {
+    const min = Number(range.min);
+    const max = Number(range.max);
+    const validRange =
+      Number.isInteger(min) &&
+      Number.isInteger(max) &&
+      min >= 0 &&
+      max > min &&
+      max <= 999_999_999;
+    if (validRange) {
+      const overlap = (preset: (typeof rangePresets)[number]) =>
+        Math.max(0, Math.min(max, preset.max) - Math.max(min, preset.min) + 1);
+      const best = rangePresets.reduce((current, preset) =>
+        overlap(preset) > overlap(current) ? preset : current,
+      );
+      presetIds = [best.id];
+    } else {
+      presetIds = [rangePresets[0].id];
+    }
+  }
   const select = <T extends string>(
     rawValue: unknown,
     allowed: readonly T[],
@@ -365,7 +389,7 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
         ["de_to_num", "num_to_de", "mixed"],
         "num_to_de",
       ),
-      range: validRange ? { min, max } : { min: 0, max: 100 },
+      range: { presetIds },
     },
     verbs: {
       mode: select(

@@ -65,9 +65,10 @@ export interface SyncSettings {
 }
 
 export interface NumberRangeSettings {
-  min: number;
-  max: number;
+  presetIds: NumberRangePresetId[];
 }
+
+export type NumberRangePresetId = '0-12' | '13-99' | '100-1000' | '1001-100000';
 
 export type { AppTab, TrainerTab } from './config/tabs';
 
