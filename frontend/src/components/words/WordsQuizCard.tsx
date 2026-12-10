@@ -6,7 +6,6 @@ import { ArticleText, ArticleWord } from '../ArticleText';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { useEnterToContinue } from '../../hooks/useEnterToContinue';
-import { useCorrectAnswerAdvance } from '../../hooks/useCorrectAnswerAdvance';
 import { formatCategories } from '../../utils/wordCategories';
 import type { WordHint } from '../../utils/wordHint';
 import type { Word, SRSRecord, Feedback } from '../../types';
@@ -46,8 +45,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
 }) => {
   const [settings] = useUISettings();
   const inputRef = useRef<HTMLInputElement>(null);
-  useEnterToContinue(feedback !== null && !feedback.isCorrect, onNext);
-  useCorrectAnswerAdvance(feedback?.isCorrect === true, onNext);
+  useEnterToContinue(feedback !== null, onNext);
   const boxNum = srsItem?.box || 1;
 
   let promptLabel = direction === 'de_to_ru' ? 'Переведите на русский' : 'Напишите по-немецки';
@@ -94,7 +92,6 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
         )}
       </div>
 
-      {feedback && !feedback.isCorrect && <FeedbackSlot feedback={feedback} />}
       {subText && <div className="question-subtext">{subText}</div>}
       {currentWord.hint && (
         <div className="question-subtext question-subtext--hint">
@@ -102,7 +99,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
         </div>
       )}
 
-      {!feedback && <form onSubmit={onSubmit} className="question-form">
+      <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
             ref={inputRef}
@@ -120,15 +117,25 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
             autoFocus={settings.autoFocus}
             aria-label="Ваш ответ"
           />
-          <button key="check" type="submit" className="btn-primary">Проверить</button>
+          {feedback ? (
+            <button
+              key="next"
+              type="button"
+              className="btn-primary"
+              onClick={onNext}
+              onMouseDown={(e) => e.preventDefault()}
+              autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
+            >
+              Дальше (Enter)
+            </button>
+          ) : (
+            <button key="check" type="submit" className="btn-primary">Проверить</button>
+          )}
         </div>
-      </form>}
+      </form>
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
-      {feedback?.isCorrect && <FeedbackSlot feedback={feedback} />}
-      {feedback && !feedback.isCorrect && (
-        <button type="button" className="btn-primary" onClick={onNext}>Дальше (Enter)</button>
-      )}
+      <FeedbackSlot feedback={feedback} />
 
       {!feedback && (
         <>

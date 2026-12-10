@@ -5,7 +5,6 @@ import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { useEnterToContinue } from '../../hooks/useEnterToContinue';
-import { useCorrectAnswerAdvance } from '../../hooks/useCorrectAnswerAdvance';
 import type { Feedback } from '../../types';
 
 interface NumbersQuizCardProps {
@@ -35,8 +34,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
 }) => {
   const [settings] = useUISettings();
   const inputRef = useRef<HTMLInputElement>(null);
-  useEnterToContinue(feedback !== null && !feedback.isCorrect, onNext);
-  useCorrectAnswerAdvance(feedback?.isCorrect === true, onNext);
+  useEnterToContinue(feedback !== null, onNext);
 
   return (
     <div className="question-card">
@@ -59,8 +57,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
         </button>}
       </div>
 
-      {feedback && !feedback.isCorrect && <FeedbackSlot feedback={feedback} />}
-      {!feedback && <form onSubmit={onSubmit} className="question-form">
+      <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
             ref={inputRef}
@@ -81,17 +78,27 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
             autoFocus={settings.autoFocus}
             aria-label="Ваш ответ"
           />
-          <button key="check" type="submit" className="btn-primary">
-            Проверить
-          </button>
+          {feedback ? (
+            <button
+              key="next"
+              type="button"
+              className="btn-primary"
+              onClick={onNext}
+              onMouseDown={(e) => e.preventDefault()}
+              autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
+            >
+              Дальше (Enter)
+            </button>
+          ) : (
+            <button key="check" type="submit" className="btn-primary">
+              Проверить
+            </button>
+          )}
         </div>
-      </form>}
+      </form>
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
-      {feedback?.isCorrect && <FeedbackSlot feedback={feedback} />}
-      {feedback && !feedback.isCorrect && (
-        <button type="button" className="btn-primary" onClick={onNext}>Дальше (Enter)</button>
-      )}
+      <FeedbackSlot feedback={feedback} />
       {!feedback && <UmlautBar onInsert={(char) => onInsertChar(char, inputRef.current)} />}
     </div>
   );

@@ -113,7 +113,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
         <StammformenQuiz
           verb={currentVerb} srsItem={currentSrsItem} useSRS={useSRS} praeteritumInput={praeteritumInput} partizip2Input={partizip2Input} hilfsverbInput={hilfsverbInput} feedback={feedback}
           onPraeteritumChange={setPraeteritumInput} onPartizip2Change={setPartizip2Input} onHilfsverbChange={setHilfsverbInput}
-          onSubmit={handleStammSubmit} onNext={nextQuestion} emptySubmitHint={emptySubmitHint}
+          onSubmit={handleStammSubmit} emptySubmitHint={emptySubmitHint}
         />
       ) : currentVerb && mode === 'praesens' && currentPraesensType === 'praesens' ? (
         <PraesensQuiz
