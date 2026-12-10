@@ -6,7 +6,6 @@ import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { oneOf, usePersistentState } from '../hooks/usePersistentState';
 import { germanNumberVariants, randomNumberInRange } from '../utils/numbers-generator';
-import { DEFAULT_NUMBER_RANGE, getNumberRangePreset, sanitizeNumberRange } from '../utils/numberRanges';
 import { pickClosestAnswer } from '../utils/answerDiff';
 import { answersMatch, cleanText, currentMatchOptions, parseTypedInteger } from '../utils/answerMatch';
 import type { NumberRangeSettings, Feedback } from '../types';
@@ -19,6 +18,17 @@ interface NumbersTrainerProps {
 type DirectionMode = 'de_to_num' | 'num_to_de' | 'mixed';
 const sanitizeDirection = oneOf<DirectionMode>(['de_to_num', 'num_to_de', 'mixed'], 'num_to_de');
 
+const DEFAULT_RANGE: NumberRangeSettings = { min: 0, max: 100 };
+
+function sanitizeRange(raw: unknown): NumberRangeSettings {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const min = Number(r.min);
+  const max = Number(r.max);
+  // numberToGerman handles 0 … 999 999 999; anything else in storage is junk.
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max <= min || max > 999999999) return DEFAULT_RANGE;
+  return { min, max };
+}
+
 // Spaces never matter in a German number word: "zwei und vierzig" is as good as "zweiundvierzig".
 const withoutSpaces = (text: string) => cleanText(text).replace(/ /g, '');
 
@@ -28,11 +38,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
     'num_to_de',
     sanitizeDirection
   );
-  const [settings, setSettings] = usePersistentState<NumberRangeSettings>(
-    'numbers_range',
-    { min: DEFAULT_NUMBER_RANGE.min, max: DEFAULT_NUMBER_RANGE.max },
-    sanitizeNumberRange
-  );
+  const [settings, setSettings] = usePersistentState<NumberRangeSettings>('numbers_range', DEFAULT_RANGE, sanitizeRange);
   const [activeDirection, setActiveDirection] = useState<'de_to_num' | 'num_to_de'>(() =>
     directionMode === 'mixed' ? (Math.random() > 0.5 ? 'num_to_de' : 'de_to_num') : directionMode
   );
@@ -123,8 +129,8 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         />
         <ToolbarButton
           icon={<Sliders size={15} />}
-          label={`Режим: ${getNumberRangePreset(settings).label}`}
-          compactLabel={getNumberRangePreset(settings).label}
+          label={`Диапазон: ${settings.min} – ${settings.max}`}
+          compactLabel={`${settings.min}–${settings.max}`}
           onClick={() => setIsModalOpen(true)}
         />
       </div>
