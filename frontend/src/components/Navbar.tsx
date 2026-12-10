@@ -1,5 +1,4 @@
 import React from 'react';
-import { Settings } from 'lucide-react';
 import { APP_TABS } from '../config/tabs';
 import type { AppTab } from '../config/tabs';
 import { getTabDefinition } from '../config/tabs';
@@ -9,13 +8,11 @@ import { useDailyCount, useStudyPrefs } from '../utils/studyPrefs';
 interface NavbarProps {
   activeTab: AppTab;
   isAdmin: boolean;
-  onOpenSettings: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   isAdmin,
-  onOpenSettings,
 }) => {
   const [{ dailyGoal }] = useStudyPrefs();
   const answeredToday = useDailyCount();
@@ -69,16 +66,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           <div className="header-actions">
-            <button
-              type="button"
-              className="nav-settings-btn"
-              onClick={onOpenSettings}
-              aria-label="Настройки приложения"
-              title="Настройки приложения"
-            >
-              <Settings size={18} aria-hidden="true" />
-              <span>Настройки</span>
-            </button>
             {dailyGoal > 0 && (
               <span
                 className={`daily-chip ${answeredToday >= dailyGoal ? 'is-done' : ''}`}
