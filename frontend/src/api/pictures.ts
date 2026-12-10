@@ -1,4 +1,4 @@
-import { ApiError, request } from './request';
+import { ApiError, request, UserFacingError } from './request';
 
 export interface Picture {
   id: string;
@@ -85,7 +85,7 @@ export async function waitForPictureAIJob(
     options.onStatus?.(job.status);
     if (job.status === 'completed' || job.status === 'failed') return job;
   }
-  throw new Error('Проверка всё ещё выполняется на сервере. Можно уйти — результат появится в истории проверок.');
+  throw new UserFacingError('Проверка всё ещё выполняется на сервере. Можно уйти — результат появится в истории проверок.');
 }
 
 export interface PictureHistoryItem {

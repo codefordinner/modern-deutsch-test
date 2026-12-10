@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle, Sparkles, Upload } from 'lucide-react';
 import { fillWordsViaAI, getWordFillJob } from '../../api/settings';
 import { importWords } from '../../api/adminWords';
-import { getErrorMessage } from '../../api/request';
+import { getErrorMessage, UserFacingError } from '../../api/request';
 import type { ImportResult } from '../../api/adminWords';
 import { invalidateQueries } from '../../api/queryCache';
 import { CATEGORIES_KEY, WORDS_KEY } from '../../hooks/useDictionary';
@@ -67,7 +67,7 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
       let outcomeJob = job;
       const deadline = Date.now() + 5 * 60_000;
       while (outcomeJob.status === 'queued' || outcomeJob.status === 'running') {
-        if (Date.now() >= deadline) throw new Error('ИИ обрабатывает запрос дольше обычного. Можно повторить попытку позже.');
+        if (Date.now() >= deadline) throw new UserFacingError('ИИ обрабатывает запрос дольше обычного. Можно повторить попытку позже.');
         await waitForPoll();
         if (!mountedRef.current) return;
         outcomeJob = await getWordFillJob(job.id);
@@ -91,7 +91,7 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
           GEMINI_UNAVAILABLE: 'Gemini временно недоступен',
           GEMINI_REQUEST_FAILED: 'Gemini отклонил запрос. Проверьте настройки профиля ИИ.',
         };
-        throw new Error(messages[outcomeJob.error ?? ''] ?? 'Не удалось заполнить слова через ИИ');
+        throw new UserFacingError(messages[outcomeJob.error ?? ''] ?? 'Не удалось заполнить слова через ИИ');
       }
       const outcome = outcomeJob.result;
       setGenerated(outcome.json);

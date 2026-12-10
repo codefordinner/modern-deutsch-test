@@ -11,8 +11,16 @@ export class ApiError extends Error {
   }
 }
 
+/** An application-generated message that is safe and intended to show to the user. */
+export class UserFacingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UserFacingError';
+  }
+}
+
 export function getErrorMessage(error: unknown, fallback = 'Что-то пошло не так'): string {
-  return error instanceof ApiError ? error.message : fallback;
+  return error instanceof ApiError || error instanceof UserFacingError ? error.message : fallback;
 }
 
 interface RequestOptions {

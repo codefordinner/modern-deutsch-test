@@ -81,6 +81,7 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
               type="button"
               className="btn-primary"
               onClick={onNext}
+              onMouseDown={(e) => e.preventDefault()}
               autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
             >
               Дальше (Enter)

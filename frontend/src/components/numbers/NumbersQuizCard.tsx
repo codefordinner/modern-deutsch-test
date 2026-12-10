@@ -44,7 +44,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
 
       <div className="question-title-row">
         <h2 className="question-text">{isGermanToDigits ? expectedGerman : currentNumber.toLocaleString('de-DE')}</h2>
-        <button
+        {(isGermanToDigits || feedback !== null) && <button
           type="button"
           className="icon-btn quiz-audio-btn"
           onClick={() => speakGerman(expectedGerman)}
@@ -52,7 +52,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
           aria-label="Озвучить"
         >
           <Volume2 size={18} />
-        </button>
+        </button>}
       </div>
 
       <form onSubmit={onSubmit} className="question-form">
@@ -82,6 +82,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
               type="button"
               className="btn-primary"
               onClick={onNext}
+              onMouseDown={(e) => e.preventDefault()}
               autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
             >
               Дальше (Enter)

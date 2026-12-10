@@ -21,6 +21,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const [loadError, setLoadError] = useState(false);
   const [index, setIndex] = useState(0);
   const [draftLoaded, setDraftLoaded] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [isRevealed, setIsRevealed] = useState(false);
@@ -65,7 +66,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       const draftIndex = draft?.pictureId ? items.findIndex((item) => item.id === draft?.pictureId) : -1;
       const nextIndex = draftIndex >= 0 ? draftIndex : items.length > 1 ? Math.floor(Math.random() * items.length) : 0;
       setIndex(nextIndex);
-      if (draft?.pictureId && items[nextIndex]?.id === draft.pictureId && draft.answer) setAnswer(draft.answer);
+       if (draft?.pictureId && items[nextIndex]?.id === draft.pictureId && draft.answer) {
+         setAnswer(draft.answer);
+         setDraftRestored(true);
+       }
       setDraftLoaded(true);
     }).catch((error) => { setLoadError(true); reportError(error, 'Не удалось загрузить картинки'); }).finally(() => setLoading(false));
   }, []);
@@ -177,7 +181,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     if (!draftLoaded || !pictureId) return;
     try { if (answer) localStorage.setItem('picture_draft', JSON.stringify({ pictureId, answer })); else localStorage.removeItem('picture_draft'); } catch { /* storage unavailable */ }
   }, [answer, draftLoaded, pictureId]);
-  const resetDescription = () => { setStartedAt(Date.now()); setElapsed(0); setIsFinished(false); setHasTimedOut(false); setAnswer(''); setResult(null); setSelectedSegment(null); };
+  const resetDescription = (keepAnswer = false) => { setStartedAt(Date.now()); setElapsed(0); setIsFinished(false); setHasTimedOut(false); if (!keepAnswer) setAnswer(''); setResult(null); setSelectedSegment(null); };
   const skip = () => {
     stopSpeech();
     if (pictures.length > 1) {
@@ -257,10 +261,11 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const start = useCallback((mode: 'text' | 'voice') => {
     setIsRevealed(true);
     setInputMode(mode);
-    resetDescription();
+    resetDescription(draftRestored);
+    setDraftRestored(false);
     if (mode !== 'voice') return;
     void startSpeech();
-  }, [startSpeech]);
+  }, [draftRestored, startSpeech]);
   useEffect(() => {
     if (!resumeMode || loading) return;
     const mode = resumeMode;
@@ -349,7 +354,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         </div>}
        {(startedAt !== null || (isFinished && !result)) && <label className="picture-answer-label" htmlFor="picture-answer">Ваше описание</label>}
              {(startedAt !== null || (isFinished && !result)) && <><textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" /><div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>{formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}{inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}{speechError && <div className="picture-speech-error" role="status">{speechError}</div>}{inputMode === 'voice' && speechState === 'listening' && <div className="picture-listening-indicator" role="status" aria-live="polite"><span className="picture-listening-dot" aria-hidden="true" /><span>Слушаю вас</span></div>}</>}
-       <div className="picture-actions">
+        {!result && <div className="picture-actions">
           {!isRevealed ? null : startedAt !== null ? <button className="btn-primary" onClick={() => finish()}><Check size={17} /> Завершить</button> : <>
               <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? (jobStatus === 'queued' ? 'В очереди…' : 'Проверяется…') : 'Отправить ответ'}</button>
             <button className="btn-secondary" disabled={checking || formatting} onClick={restart}><RotateCcw size={17} /> Начать заново</button>
@@ -358,7 +363,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
          {startedAt !== null && <button className="btn-secondary" onClick={skip}><SkipForward size={17} /> Пропустить</button>}
          {startedAt !== null && inputMode === 'voice' && speechState === 'listening' && <button className="btn-secondary" onClick={stopSpeech}>Остановить диктовку</button>}
           {startedAt !== null && inputMode === 'voice' && speechState === 'idle' && <button className="btn-secondary" onClick={() => { void startSpeech(); }}>Продолжить диктовку</button>}
-      </div>
+       </div>}
       {result && <div className="picture-check-result" aria-live="polite">
         <div className="picture-score">Оценка: <strong>{result.score} / {result.maxScore}</strong></div>
         <div className="picture-categories">Содержание: {result.categories.content}/25 · Грамматика: {result.categories.grammar}/25 · Лексика: {result.categories.vocabulary}/25 · Связность: {result.categories.fluency}/25 · Уровень: {result.level}</div>

@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, request } from './request';
+import { ApiError, getErrorMessage, request, UserFacingError } from './request';
 
 describe('request gateway errors', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('shows only explicitly user-facing application errors', () => {
+    expect(getErrorMessage(new UserFacingError('Проверка ещё выполняется'))).toBe('Проверка ещё выполняется');
+    expect(getErrorMessage(new Error('internal detail'), 'Общая ошибка')).toBe('Общая ошибка');
   });
 
   it.each([502, 504])('uses a general server message for HTTP %i responses', async (status) => {

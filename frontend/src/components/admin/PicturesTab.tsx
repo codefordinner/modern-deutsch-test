@@ -11,6 +11,7 @@ import {
 } from "../../api/pictures";
 import { reportError, showToast } from "../../utils/toast";
 import { useConfirm } from "../../hooks/useConfirm";
+import { UserFacingError } from "../../api/request";
 
 // The API limits the resulting Base64 Data URL to 5 MiB. Base64 is larger
 // than the source file, so the practical source-file limit is lower.
@@ -28,7 +29,7 @@ const readFile = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Не удалось прочитать файл"));
+    reader.onerror = () => reject(new UserFacingError("Не удалось прочитать файл"));
     reader.readAsDataURL(file);
   });
 
@@ -50,23 +51,23 @@ async function prepareImage(file: File): Promise<string> {
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const context = canvas.getContext("2d");
-      if (!context) throw new Error("Не удалось обработать изображение");
+      if (!context) throw new UserFacingError("Не удалось обработать изображение");
       context.fillStyle = "#fff";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const result = canvas.toDataURL("image/jpeg", 0.85);
       if (result.length > MAX_DATA_URL_LENGTH)
-        throw new Error("Изображение слишком большое даже после сжатия");
+        throw new UserFacingError("Изображение слишком большое даже после сжатия");
       return result;
     } finally {
       bitmap.close();
     }
   } catch (error) {
-    if (error instanceof Error && error.message.includes("слишком большое"))
+    if (error instanceof UserFacingError)
       throw error;
     const original = await readFile(file);
     if (original.length <= MAX_DATA_URL_LENGTH) return original;
-    throw new Error(`Не удалось обработать «${file.name}»`, { cause: error });
+    throw new UserFacingError(`Не удалось обработать «${file.name}»`);
   }
 }
 

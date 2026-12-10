@@ -81,6 +81,7 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
               type="button"
               className="btn-primary"
               onClick={onNext}
+              onMouseDown={(e) => e.preventDefault()}
               autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
             >
               Дальше (Enter)

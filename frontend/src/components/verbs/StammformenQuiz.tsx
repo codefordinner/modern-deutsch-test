@@ -120,6 +120,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
             key="next"
             type="submit"
             className="btn-primary btn-block"
+            onMouseDown={(e) => e.preventDefault()}
             autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
           >
             Дальше (Enter)
