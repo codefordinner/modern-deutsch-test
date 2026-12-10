@@ -281,7 +281,7 @@ function AppContent() {
   if (activeTab === 'admin' && !learner?.isAdmin) {
     return (
       <div className="app-shell">
-        <Navbar activeTab={activeTab} isAdmin={false} />
+        <Navbar activeTab={activeTab} isAdmin={false} onOpenSettings={() => openSettings()} />
         <main className="app-container" id="main" tabIndex={-1}>
           <section className="telegram-login" role="status">
             <h1>Доступ к админке не предоставлен</h1>
@@ -305,6 +305,7 @@ function AppContent() {
       <Navbar
         activeTab={activeTab}
         isAdmin={Boolean(learner?.isAdmin)}
+        onOpenSettings={() => openSettings()}
       />
 
        <main className="app-container" id="main" tabIndex={-1}>
