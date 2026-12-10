@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Volume2 } from 'lucide-react';
 import { LeitnerBadge } from '../srs/LeitnerBadge';
 import { UmlautBar } from '../UmlautBar';
@@ -20,7 +20,7 @@ interface PraesensQuizProps {
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onNext: () => void;
-  onInsertChar: (char: string) => void;
+  onInsertChar: (char: string, input: HTMLInputElement | null) => void;
 }
 
 export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
@@ -37,6 +37,7 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
+  const inputRef = useRef<HTMLInputElement>(null);
   useEnterToContinue(feedback !== null, onNext);
   const currentBox = srsItem ? srsItem.box : 1;
 
@@ -59,6 +60,7 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            ref={inputRef}
             id="praesens-answer"
             name="answer"
             type="text"
@@ -91,7 +93,7 @@ export const PraesensQuiz: React.FC<PraesensQuizProps> = ({
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
-      {!feedback && <UmlautBar onInsert={onInsertChar} />}
+      {!feedback && <UmlautBar onInsert={(char) => onInsertChar(char, inputRef.current)} />}
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { UmlautBar } from '../UmlautBar';
 import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
+import { insertAtSelection } from '../../utils/textInsertion';
 import type { Word, SRSRecord, Feedback } from '../../types';
 
 interface StammformenQuizProps {
@@ -38,14 +39,20 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
 }) => {
   const [settings] = useUISettings();
   const [activeField, setActiveField] = React.useState<'praeteritum' | 'partizip2'>('praeteritum');
+  const praeteritumRef = React.useRef<HTMLInputElement>(null);
+  const partizip2Ref = React.useRef<HTMLInputElement>(null);
   const currentBox = srsItem ? srsItem.box : 1;
 
   const handleInsert = (char: string) => {
-    if (activeField === 'partizip2') {
-      onPartizip2Change(partizip2Input + char);
-    } else {
-      onPraeteritumChange(praeteritumInput + char);
-    }
+    const input = activeField === 'partizip2' ? partizip2Ref.current : praeteritumRef.current;
+    const value = activeField === 'partizip2' ? partizip2Input : praeteritumInput;
+    const { value: nextValue, caret } = insertAtSelection(value, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
+    if (activeField === 'partizip2') onPartizip2Change(nextValue);
+    else onPraeteritumChange(nextValue);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(caret, caret);
+    });
   };
 
   return (
@@ -65,6 +72,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
       <form onSubmit={onSubmit} className="question-form question-form--wide">
         <div className="quiz-grid-3 quiz-fields">
           <input
+            ref={praeteritumRef}
             id="praeteritum-answer"
             name="praeteritum"
             type="text"
@@ -81,6 +89,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
             aria-label="Форма Präteritum"
           />
           <input
+            ref={partizip2Ref}
             id="partizip2-answer"
             name="partizip2"
             type="text"

@@ -9,6 +9,7 @@ import { germanNumberVariants } from '../utils/numbers-generator';
 import { pickClosestAnswer } from '../utils/answerDiff';
 import { answersMatch, cleanText, currentMatchOptions, parseTypedInteger } from '../utils/answerMatch';
 import type { NumberRangeSettings, Feedback } from '../types';
+import { insertAtSelection } from '../utils/textInsertion';
 
 interface NumbersTrainerProps {
   onAnswer: (isCorrect: boolean) => void;
@@ -44,6 +45,11 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   const [userInput, setUserInput] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
+  const insertChar = (char: string, input: HTMLInputElement | null) => {
+    const { value, caret } = insertAtSelection(userInput, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
+    setUserInput(value);
+    requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(caret, caret); });
+  };
 
   const nextQuestion = useCallback(() => {
     const { min, max } = settings;
@@ -129,7 +135,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         onInputChange={(value) => { setUserInput(value); setEmptySubmitCount(0); }}
         onSubmit={handleSubmit}
         onNext={nextQuestion}
-        onInsertChar={(char) => setUserInput((prev) => prev + char)}
+        onInsertChar={insertChar}
       />
 
       {isModalOpen && (

@@ -12,6 +12,7 @@ import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { useVerbsQuizEngine } from '../hooks/useVerbsQuizEngine';
 import type { PraesensSubMode, VerbQuizMode } from '../hooks/useVerbsQuizEngine';
+import { insertAtSelection } from '../utils/textInsertion';
 
 export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ onAnswer }) => {
   const {
@@ -27,6 +28,11 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
 
   const [isTableOpen, setIsTableOpen] = useState(false);
   const [isSrsOpen, setIsSrsOpen] = useState(false);
+  const insertChar = (char: string, input: HTMLInputElement | null) => {
+    const { value, caret } = insertAtSelection(userInput, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
+    setUserInput(value);
+    requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(caret, caret); });
+  };
 
   const emptyPoolMessage: Record<VerbQuizMode, string> = {
     stammformen: 'Нет глаголов, у которых заполнены обе формы — Präteritum и Partizip II. Заполните их в «Панели управления», чтобы этот режим заработал.',
@@ -112,12 +118,12 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
       ) : currentVerb && mode === 'praesens' && currentPraesensType === 'praesens' ? (
         <PraesensQuiz
           verb={currentVerb} srsItem={currentSrsItem} useSRS={useSRS} pronoun={currentPronoun} expected={expectedPraesens} userInput={userInput} feedback={feedback}
-          onInputChange={setUserInput} onSubmit={handlePraesensSubmit} onNext={nextQuestion} onInsertChar={(c) => setUserInput((p) => p + c)} emptySubmitHint={emptySubmitHint}
+          onInputChange={setUserInput} onSubmit={handlePraesensSubmit} onNext={nextQuestion} onInsertChar={insertChar} emptySubmitHint={emptySubmitHint}
         />
       ) : currentVerb && mode === 'praesens' && currentPraesensType === 'form_to_infinitive' ? (
         <FormToInfinitiveQuiz
           srsItem={currentSrsItem} useSRS={useSRS} pronoun={currentPronoun} formText={currentFormText} userInput={userInput} feedback={feedback}
-          onInputChange={setUserInput} onSubmit={handleFormToInfinitiveSubmit} onNext={nextQuestion} onInsertChar={(c) => setUserInput((p) => p + c)} emptySubmitHint={emptySubmitHint}
+          onInputChange={setUserInput} onSubmit={handleFormToInfinitiveSubmit} onNext={nextQuestion} onInsertChar={insertChar} emptySubmitHint={emptySubmitHint}
         />
       ) : currentVerb && mode === 'multiple_choice' ? (
         <MultipleChoiceQuiz

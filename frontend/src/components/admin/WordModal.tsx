@@ -33,6 +33,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const [praesensIhr, setPraesensIhr] = useState(() => word?.praesensIhr || '');
   const [praesensSie, setPraesensSie] = useState(() => word?.praesensSie || '');
   const [showConjugation, setShowConjugation] = useState(() => Boolean(word?.praesensIch || word?.praesensDu || word?.praesensErSieEs));
+  const [saving, setSaving] = useState(false);
   /** The word's categories in the order they were ticked; the first one is the primary one. */
   const [categoryIds, setCategoryIds] = useState<string[]>(() => {
     if (word) return wordCategoryIds(word);
@@ -60,9 +61,9 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const primaryCategory = categories.find((c) => c.id === categoryIds[0]);
   const noCategory = categoryIds.length === 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!de || !ru || noCategory) return;
+    if (saving || !de.trim() || !ru.trim() || noCategory) return;
     try {
       localStorage.setItem(LAST_CATEGORY_KEY, categoryIds[0]);
     } catch {
@@ -71,7 +72,9 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
     const isVerb = partOfSpeech === 'verb' || (
       !partOfSpeech && Boolean(hilfsverb || praeteritum || partizip2 || praesensIch || praesensDu || praesensErSieEs || praesensWir || praesensIhr || praesensSie)
     );
-    onSave({
+    setSaving(true);
+    try {
+      await onSave({
       de,
       ru,
       hint: hint || null,
@@ -90,7 +93,10 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       praesensSie: praesensSie || null,
       categoryId: categoryIds[0],
       categoryIds,
-    });
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -101,12 +107,6 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
             <div>
               <label className="field-label" htmlFor="word-de">Немецкий (с артиклем) *</label>
               <input id="word-de" type="text" className="text-input w-full" placeholder="der Tisch / sein" value={de} onChange={(e) => setDe(e.target.value)} required />
-            </div>
-            <div>
-              <label className="field-label field-label--sm" htmlFor="word-required-case">Падеж после глагола</label>
-              <select id="word-required-case" className="text-input w-full" value={requiredCase} onChange={(e) => setRequiredCase(e.target.value as NonNullable<Word['requiredCase']> | '')}>
-                <option value="">Не указан</option><option value="nominativ">Nominativ</option><option value="akkusativ">Akkusativ</option><option value="dativ">Dativ</option><option value="genitiv">Genitiv</option>
-              </select>
             </div>
             <div>
               <label className="field-label" htmlFor="word-ru">Русский перевод *</label>
@@ -171,6 +171,12 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
 
           <div className="form-section">
             <div className="form-section-title">Основные формы глагола (для глаголов)</div>
+            <div>
+              <label className="field-label field-label--sm" htmlFor="word-required-case">Падеж после глагола</label>
+              <select id="word-required-case" className="text-input w-full" value={requiredCase} onChange={(e) => setRequiredCase(e.target.value as NonNullable<Word['requiredCase']> | '')}>
+                <option value="">Не указан</option><option value="nominativ">Nominativ</option><option value="akkusativ">Akkusativ</option><option value="dativ">Dativ</option><option value="genitiv">Genitiv</option>
+              </select>
+            </div>
             <div className="form-grid-3 form-row">
               <div>
                 <label className="field-label field-label--sm" htmlFor="word-praeteritum">Präteritum</label>
@@ -234,8 +240,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
           </div>
         </div>
         <div className="modal-footer">
-          <button type="button" className="btn-secondary" onClick={onClose}>Отмена</button>
-          <button type="submit" className="btn-primary" disabled={noCategory}>Сохранить</button>
+          <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Отмена</button>
+          <button type="submit" className="btn-primary" disabled={saving || noCategory}>{saving ? 'Сохранение…' : 'Сохранить'}</button>
         </div>
       </form>
     </Modal>

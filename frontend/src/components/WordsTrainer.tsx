@@ -9,6 +9,7 @@ import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { useWordsQuizEngine } from '../hooks/useWordsQuizEngine';
 import type { DirectionMode } from '../hooks/useWordsQuizEngine';
+import { insertAtSelection } from '../utils/textInsertion';
 
 export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> = ({ onAnswer }) => {
   const {
@@ -24,6 +25,11 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
   const [isDictOpen, setIsDictOpen] = useState(false);
   const [isSrsOpen, setIsSrsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const insertChar = (char: string, input: HTMLInputElement | null) => {
+    const { value, caret } = insertAtSelection(userInput, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
+    setUserInput(value);
+    requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(caret, caret); });
+  };
 
   const scope = selectedCats.includes('all') ? 'все категории' : `выбрано категорий: ${selectedCats.length}`;
 
@@ -98,7 +104,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
           currentWord={currentWord} direction={activeDirection} formType={currentFormType}
           srsItem={currentSrsItem} useSRS={useSRS} emptySubmitHint={emptySubmitHint}
           userInput={userInput} feedback={feedback} hint={hint} onHint={requestHint} onInputChange={handleInputChange}
-          onSubmit={handleSubmit} onNext={nextWord} onInsertChar={(c) => setUserInput((p) => p + c)}
+          onSubmit={handleSubmit} onNext={nextWord} onInsertChar={insertChar}
         />
       ) : (
         <SRSIdleCard />

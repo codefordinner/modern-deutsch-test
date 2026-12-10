@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Volume2 } from 'lucide-react';
 import { UmlautBar } from '../UmlautBar';
 import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
@@ -17,7 +17,7 @@ interface NumbersQuizCardProps {
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onNext: () => void;
-  onInsertChar: (char: string) => void;
+  onInsertChar: (char: string, input: HTMLInputElement | null) => void;
 }
 
 export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
@@ -33,6 +33,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
+  const inputRef = useRef<HTMLInputElement>(null);
   useEnterToContinue(feedback !== null, onNext);
 
   return (
@@ -57,6 +58,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            ref={inputRef}
             id="numbers-answer"
             name="answer"
             type="text"
@@ -94,7 +96,7 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
-      {!feedback && <UmlautBar onInsert={onInsertChar} />}
+      {!feedback && <UmlautBar onInsert={(char) => onInsertChar(char, inputRef.current)} />}
     </div>
   );
 };

@@ -74,6 +74,7 @@ export function PicturesTab() {
   const confirm = useConfirm();
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [files, setFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [autoDescribe, setAutoDescribe] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -117,14 +118,14 @@ export function PicturesTab() {
   }, []);
 
   useEffect(() => {
-    if (!Object.keys(descriptionJobs).length) return undefined;
+    const activeJobs = Object.entries(descriptionJobs).filter(
+      ([, job]) => job.status === "queued" || job.status === "running",
+    );
+    if (!activeJobs.length) return undefined;
     let active = true;
     const refresh = async () => {
-      const entries = Object.entries(descriptionJobs).filter(
-        ([, job]) => job.status === "queued" || job.status === "running",
-      );
       await Promise.all(
-        entries.map(async ([pictureId, job]) => {
+        activeJobs.map(async ([pictureId, job]) => {
           if (pollingIds.current.has(job.jobId)) return;
           pollingIds.current.add(job.jobId);
           try {
@@ -192,6 +193,7 @@ export function PicturesTab() {
         }
       }
       setFiles([]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setAutoDescribe(false);
       await load();
       showToast(
@@ -207,6 +209,7 @@ export function PicturesTab() {
       // create duplicates. The current file is considered processed once its
       // record has been created, even if AI metadata generation failed.
       setFiles(files.slice(added));
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setAutoDescribe(false);
       reportError(
         error,
@@ -305,6 +308,7 @@ export function PicturesTab() {
           <ImagePlus size={18} /> Выбрать изображения (до 3,7 МБ каждое)
         </label>
         <input
+          ref={fileInputRef}
           id="picture-file"
           type="file"
           multiple

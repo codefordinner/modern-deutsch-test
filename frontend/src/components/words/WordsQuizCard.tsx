@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Lightbulb, Volume2 } from 'lucide-react';
 import { UmlautBar } from '../UmlautBar';
 import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
@@ -24,7 +24,7 @@ interface WordsQuizCardProps {
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onNext: () => void;
-  onInsertChar: (char: string) => void;
+  onInsertChar: (char: string, input: HTMLInputElement | null) => void;
 }
 
 export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
@@ -44,6 +44,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
+  const inputRef = useRef<HTMLInputElement>(null);
   useEnterToContinue(feedback !== null, onNext);
   const boxNum = srsItem?.box || 1;
 
@@ -101,6 +102,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
       <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
+            ref={inputRef}
             id="words-answer"
             name="answer"
             type="text"
@@ -159,7 +161,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
               </span>
             )}
           </div>
-          <UmlautBar onInsert={onInsertChar} />
+          <UmlautBar onInsert={(char) => onInsertChar(char, inputRef.current)} />
         </>
       )}
     </div>

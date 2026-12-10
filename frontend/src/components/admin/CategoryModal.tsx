@@ -12,11 +12,18 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({ category, onClose,
   const [name, setName] = useState(() => category?.name ?? '');
   const [icon, setIcon] = useState(() => category?.icon || '📌');
   const [color, setColor] = useState(() => category?.color || '#6366f1');
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name) return;
-    onSave({ name, icon, color });
+    const trimmedName = name.trim();
+    if (saving || !trimmedName) return;
+    setSaving(true);
+    try {
+      await onSave({ name: trimmedName, icon, color });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -39,8 +46,8 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({ category, onClose,
           </div>
         </div>
         <div className="modal-footer">
-          <button type="button" className="btn-secondary" onClick={onClose}>Отмена</button>
-          <button type="submit" className="btn-primary">Сохранить</button>
+          <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Отмена</button>
+          <button type="submit" className="btn-primary" disabled={saving || !name.trim()}>{saving ? 'Сохранение…' : 'Сохранить'}</button>
         </div>
       </form>
     </Modal>
