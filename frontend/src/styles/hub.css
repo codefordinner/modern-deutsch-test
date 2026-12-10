@@ -96,8 +96,7 @@
 }
 
 .trainer-hub-copy > span,
-.profile-action small,
-.profile-account-card > div > span {
+.profile-action small {
   color: var(--text-muted);
   font-size: 0.875rem;
   line-height: 1.4;
@@ -108,8 +107,7 @@
   color: var(--text-muted);
 }
 
-.progress-goal-card,
-.profile-account-card {
+.progress-goal-card {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -403,34 +401,26 @@
   color: var(--text-muted);
 }
 
-.profile-account-card {
-  margin-bottom: 16px;
-}
-
-.profile-avatar {
-  display: grid;
-  flex: 0 0 auto;
-  width: 52px;
-  height: 52px;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--accent-primary);
-  background: var(--accent-light);
-}
-
-.profile-account-card > div {
-  display: grid;
-  gap: 4px;
-}
-
 .profile-admin-badge {
-  margin-left: auto;
+  flex: 0 0 auto;
   padding: 6px 9px;
   border-radius: 999px;
   color: var(--accent-primary);
   background: var(--accent-light);
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+.profile-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile-heading-row .hub-heading {
+  min-width: 0;
+  margin-bottom: 30px;
 }
 
 .profile-action {
@@ -530,13 +520,14 @@
     height: 38px;
   }
 
-  .profile-account-card {
+  .profile-heading-row {
     flex-wrap: wrap;
-    padding: 15px;
+    gap: 0 12px;
   }
 
-  .profile-admin-badge {
-    margin-left: 64px;
+  .profile-heading-row .hub-heading {
+    flex: 1 1 180px;
+    margin-bottom: 20px;
   }
 }
 

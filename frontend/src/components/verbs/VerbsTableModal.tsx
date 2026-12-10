@@ -12,6 +12,7 @@ interface VerbsTableModalProps {
 export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose }) => {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
+  const [page, setPage] = useState(0);
 
   const filtered = useMemo(() => verbs.filter((v) => {
     return (
@@ -22,6 +23,10 @@ export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose
       v.partizip2?.toLowerCase().includes(deferredSearch.toLowerCase())
     );
   }), [verbs, deferredSearch]);
+  const pageSize = 50;
+  const pageCount = Math.ceil(filtered.length / pageSize);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const pageVerbs = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   return (
     <Modal title={`Таблица 3-х форм глаголов (${verbs.length})`} size="xl" onClose={onClose}>
@@ -34,10 +39,19 @@ export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose
             placeholder="Поиск глагола..."
             aria-label="Поиск глагола"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setPage(0); setSearch(e.target.value); }}
           />
         </div>
       </div>
+
+      {pageCount > 1 && (
+        <nav className="table-pagination" aria-label="Страницы таблицы глаголов">
+          <span>Показаны {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filtered.length)} из {filtered.length}</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0}>Назад</button>
+          <span>Страница {currentPage + 1} из {pageCount}</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage + 1)} disabled={currentPage + 1 >= pageCount}>Дальше</button>
+        </nav>
+      )}
 
       <div className="modal-body modal-body--flush">
         <div className="table-scroll">
@@ -53,7 +67,7 @@ export const VerbsTableModal: React.FC<VerbsTableModalProps> = ({ verbs, onClose
               </tr>
             </thead>
             <tbody>
-              {filtered.map((v) => (
+              {pageVerbs.map((v) => (
                 <tr key={v.id}>
                   <td className="cell-bold">{v.de}</td>
                   <td className="cell-accent">{v.praeteritum || '—'}</td>

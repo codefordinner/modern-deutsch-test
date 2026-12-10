@@ -50,10 +50,11 @@ export const WordsTab: React.FC<WordsTabProps> = ({
 
   // Only words that are currently listed count (a filter change must not act on hidden rows).
   const selectedIds = words.filter((w) => selected.has(w.id)).map((w) => w.id);
-  const allSelected = words.length > 0 && selectedIds.length === words.length;
+  const allFilteredSelected = words.length > 0 && selectedIds.length === words.length;
   const pageCount = Math.ceil(words.length / WORDS_PER_PAGE);
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
   const pageWords = words.slice(currentPage * WORDS_PER_PAGE, (currentPage + 1) * WORDS_PER_PAGE);
+  const allPageSelected = pageWords.length > 0 && pageWords.every((word) => selected.has(word.id));
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -63,7 +64,12 @@ export const WordsTab: React.FC<WordsTabProps> = ({
       return next;
     });
 
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(words.map((w) => w.id)));
+  const togglePage = () => setSelected((prev) => {
+    const next = new Set(prev);
+    if (allPageSelected) pageWords.forEach((word) => next.delete(word.id));
+    else pageWords.forEach((word) => next.add(word.id));
+    return next;
+  });
 
   const run = async (action: () => Promise<boolean>) => {
     setBusy(true);
@@ -113,6 +119,14 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <span>Страница {currentPage + 1} из {pageCount}</span>
           <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage + 1)} disabled={currentPage + 1 >= pageCount}>Дальше</button>
         </nav>
+      )}
+      {words.length > 0 && !allFilteredSelected && (
+        <div className="table-pagination">
+          <span>Выбрать все слова, подходящие под фильтр</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setSelected(new Set(words.map((word) => word.id)))}>
+            Выбрать все {words.length}
+          </button>
+        </div>
       )}
 
       {selectedIds.length > 0 && (
@@ -172,7 +186,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <thead>
             <tr>
               <th className="th-check" scope="col">
-                <input type="checkbox" aria-label="Выбрать все" checked={allSelected} onChange={toggleAll} disabled={words.length === 0} />
+                <input type="checkbox" aria-label="Выбрать слова на этой странице" checked={allPageSelected} onChange={togglePage} disabled={pageWords.length === 0} />
               </th>
               <th scope="col">Немецкий</th>
               <th scope="col">Русский</th>

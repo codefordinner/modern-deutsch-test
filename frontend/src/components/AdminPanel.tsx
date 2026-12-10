@@ -70,7 +70,7 @@ const readAdminRoute = (): { tab: AdminTab; category: string } => {
   };
 };
 
-export const AdminPanel: React.FC = () => {
+export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ currentUserId }) => {
   const isMountedRef = useRef(true);
   useEffect(() => {
     isMountedRef.current = true;
@@ -512,7 +512,7 @@ export const AdminPanel: React.FC = () => {
       {tab === "ai-settings" && <AISettingsTab view="settings" />}
       {tab === "ai-logs" && <AISettingsTab view="logs" />}
       {tab === "analytics" && <AnalyticsTab />}
-      {tab === "users" && <UsersTab />}
+      {tab === "users" && <UsersTab currentUserId={currentUserId} />}
 
       {isWordOpen && (
         <WordModal

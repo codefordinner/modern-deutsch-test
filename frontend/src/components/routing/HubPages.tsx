@@ -328,12 +328,14 @@ interface ProfilePageProps {
 export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
   return (
     <section className="hub-page" aria-labelledby="profile-title">
-      <div className="hub-heading">
-        <span className="hub-eyebrow">BlitzDeutsch</span>
-        <h2 id="profile-title">Профиль</h2>
-        <p>Аккаунт и настройки приложения.</p>
+      <div className="profile-heading-row">
+        <div className="hub-heading">
+          <span className="hub-eyebrow">BlitzDeutsch</span>
+          <h2 id="profile-title">Профиль</h2>
+          <p>Аккаунт и настройки приложения.</p>
+        </div>
+        {isAdmin && <span className="profile-admin-badge">Администратор</span>}
       </div>
-       {isAdmin && <span className="profile-admin-badge">Администратор</span>}
       <div className="profile-actions">
         <button className="profile-action" type="button" onClick={onOpenSettings}>
           <span className="profile-action-icon"><Settings size={19} aria-hidden="true" /></span>

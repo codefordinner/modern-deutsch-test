@@ -157,7 +157,7 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
       </div>
 
       <div className="modal-footer">
-        <button type="button" className="btn-primary" onClick={onClose}>Сохранить</button>
+        <button type="button" className="btn-primary" onClick={onClose}>Готово</button>
       </div>
     </Modal>
   );

@@ -11,7 +11,7 @@ const dateTime = (value: string | null) => value
   : '—';
 const titleByTrainer: Record<string, string> = { words: 'Слова', verbs: 'Глаголы', articles: 'Артикли' };
 
-export const UsersTab: React.FC = () => {
+export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentUserId }) => {
   const confirm = useConfirm();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,11 +66,12 @@ export const UsersTab: React.FC = () => {
 
   const actions = (user: AdminUser) => {
     const busy = busyId === user.id;
+    const isCurrentUser = Boolean(currentUserId && currentUserId === user.id);
     return <div className="user-admin-actions">
       <button type="button" className="btn-secondary" disabled={busy} onClick={() => void openProgress(user)}><Eye size={15} /> Прогресс</button>
-      <button type="button" className="btn-secondary" disabled={busy} onClick={() => void perform(user, () => setUserAdmin(user.id, !user.isAdmin), user.isAdmin ? 'Права администратора сняты' : 'Права администратора выданы')}>
+      {!isCurrentUser && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void perform(user, () => setUserAdmin(user.id, !user.isAdmin), user.isAdmin ? 'Права администратора сняты' : 'Права администратора выданы')}>
         {user.isAdmin ? <ShieldOff size={15} /> : <Shield size={15} />}{user.isAdmin ? 'Снять админку' : 'Выдать админку'}
-      </button>
+      </button>}
       <button type="button" className="btn-secondary" disabled={busy || user.isAdmin} onClick={() => void perform(user, () => setUserBanned(user.id, !user.isBanned), user.isBanned ? 'Пользователь разблокирован' : 'Пользователь заблокирован')}>
         <UserRoundX size={15} />{user.isBanned ? 'Разблокировать' : 'Заблокировать'}
       </button>
@@ -79,11 +80,11 @@ export const UsersTab: React.FC = () => {
           await perform(user, () => resetUserProgress(user.id), 'Прогресс пользователя сброшен');
         }
       }}><RotateCcw size={15} /> Сбросить прогресс</button>
-      <button type="button" className="btn-secondary btn-danger-text" disabled={busy} onClick={async () => {
+      {!isCurrentUser && <button type="button" className="btn-secondary btn-danger-text" disabled={busy} onClick={async () => {
         if (await confirm(`Удалить аккаунт Telegram ID ${user.telegramId}? Его сессии и прогресс будут удалены.`, { title: 'Удалить пользователя', confirmLabel: 'Удалить', danger: true })) {
           await perform(user, () => deleteAdminUser(user.id), 'Пользователь удалён');
         }
-      }}><Trash2 size={15} /> Удалить</button>
+      }}><Trash2 size={15} /> Удалить</button>}
       {busy && <LoaderCircle className="spin" size={16} aria-label="Выполняется действие" />}
     </div>;
   };

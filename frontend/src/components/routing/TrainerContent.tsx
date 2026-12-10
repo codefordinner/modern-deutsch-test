@@ -42,7 +42,7 @@ export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetSc
   if (activeTab === 'pictures') return <PictureDescriptionTrainer key={learnerId ?? 'anonymous'} learnerId={learnerId} />;
   return (
     <Suspense fallback={<div className="centered-message">Загрузка панели управления…</div>}>
-      <AdminPanel />
+      <AdminPanel currentUserId={learnerId} />
     </Suspense>
   );
 }
