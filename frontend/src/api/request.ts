@@ -56,7 +56,7 @@ export async function request<T>(path: string, {
     });
   } catch {
     if (controller?.signal.aborted) {
-      throw new ApiError('Сервер долго не отвечает. Проверьте соединение и попробуйте запросить код ещё раз.', 408);
+      throw new ApiError('Сервер долго не отвечает. Проверьте соединение и повторите попытку.', 408);
     }
     throw new ApiError('Нет соединения с сервером', 0);
   } finally {

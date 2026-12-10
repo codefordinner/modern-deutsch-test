@@ -117,6 +117,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   useEffect(() => {
     if (!pictureId) return;
     let active = true;
+    const controller = new AbortController();
     void getLatestPictureAIJob().then(async (latest) => {
       if (!latest || !active || latest.resourceId !== pictureId) return;
       let job = latest;
@@ -125,8 +126,11 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         if (job.operation === 'picture-format') setFormatting(true);
         else setChecking(true);
         jobController.current?.abort();
-        jobController.current = new AbortController();
-        job = await waitForPictureAIJob(job.id, { signal: jobController.current.signal, onStatus: setJobStatus });
+        jobController.current = controller;
+        job = await waitForPictureAIJob(job.id, {
+          signal: controller.signal,
+          onStatus: (status) => { if (active) setJobStatus(status); },
+        });
       }
       if (!active) return;
       if (job.status === 'completed' && job.result?.type === 'check' && job.result.pictureId === pictureId) {
@@ -136,6 +140,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         setJobStatus(null);
         if (job.result.historyId) {
           const viewed = await markPictureHistoryViewed(job.result.historyId).catch(() => null);
+          if (!active) return;
           if (viewed) setHistoryUnread(viewed.unreadCount);
           else void refreshUnread();
         }
@@ -153,7 +158,11 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       }
     }).catch((error) => { if (active && error?.name !== 'AbortError') { setJobError(error instanceof Error ? error.message : 'Не удалось получить результат. Можно продолжить позже — он появится в истории.'); } })
       .finally(() => { if (active) { setChecking(false); setFormatting(false); } });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+      if (jobController.current === controller) jobController.current = null;
+    };
   }, [pictureId, refreshUnread]);
 
   useEffect(() => {

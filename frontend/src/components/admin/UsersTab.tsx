@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, LoaderCircle, Search, Shield, ShieldOff, Trash2, UserRoundX, RotateCcw } from 'lucide-react';
 import { deleteAdminUser, getAdminUserProgress, getAdminUsers, resetUserProgress, setUserAdmin, setUserBanned } from '../../api/adminUsers';
 import type { AdminUser, LearnerProgressSnapshot } from '../../api/adminUsers';
@@ -20,6 +20,7 @@ export const UsersTab: React.FC = () => {
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [progress, setProgress] = useState<LearnerProgressSnapshot | null>(null);
   const [progressLoading, setProgressLoading] = useState(false);
+  const progressRequestId = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,6 +35,7 @@ export const UsersTab: React.FC = () => {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+  useEffect(() => () => { progressRequestId.current += 1; }, []);
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -48,12 +50,18 @@ export const UsersTab: React.FC = () => {
   };
 
   const openProgress = async (user: AdminUser) => {
+    const requestId = ++progressRequestId.current;
     setSelected(user);
     setProgress(null);
     setProgressLoading(true);
-    try { setProgress(await getAdminUserProgress(user.id)); }
-    catch (error) { reportError(error, 'Не удалось загрузить прогресс'); }
-    finally { setProgressLoading(false); }
+    try {
+      const result = await getAdminUserProgress(user.id);
+      if (requestId === progressRequestId.current) setProgress(result);
+    } catch (error) {
+      if (requestId === progressRequestId.current) reportError(error, 'Не удалось загрузить прогресс');
+    } finally {
+      if (requestId === progressRequestId.current) setProgressLoading(false);
+    }
   };
 
   const actions = (user: AdminUser) => {

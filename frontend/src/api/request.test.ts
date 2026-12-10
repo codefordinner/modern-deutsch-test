@@ -56,7 +56,7 @@ describe('request gateway errors', () => {
     const assertion = expect(pendingRequest).rejects.toMatchObject({
       name: 'ApiError',
       status: 408,
-      message: 'Сервер долго не отвечает. Проверьте соединение и попробуйте запросить код ещё раз.',
+      message: 'Сервер долго не отвечает. Проверьте соединение и повторите попытку.',
     } satisfies Partial<ApiError>);
     await vi.advanceTimersByTimeAsync(15_000);
     await assertion;

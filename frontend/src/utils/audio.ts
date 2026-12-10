@@ -3,8 +3,10 @@ import { getUISettings } from './uiSettings';
 import { reportError } from './toast';
 
 let currentAudio: HTMLAudioElement | null = null;
+let unlockedAudio: HTMLAudioElement | null = null;
 let currentObjectUrl: string | null = null;
 let requestId = 0;
+const SILENT_AUDIO = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
 export function joinGermanSpeechParts(parts: readonly (string | null | undefined)[]): string {
   return parts.map((part) => part?.trim()).filter((part): part is string => Boolean(part)).join(', ');
@@ -29,10 +31,18 @@ export async function speakGerman(text: string, kind: 'word' | 'sentence' = 'wor
   };
 
   try {
-    // Create the media element synchronously within the click's user activation.
-    const element = new Audio();
+    // Prime the media element synchronously in the gesture. Safari may discard
+    // transient activation while the audio request below is in flight.
+    const element = unlockedAudio ?? new Audio();
+    if (!unlockedAudio) {
+      unlockedAudio = element;
+      element.muted = true;
+      element.src = SILENT_AUDIO;
+      void element.play().catch(() => undefined);
+    }
     audio = element;
     currentAudio = element;
+    element.muted = false;
     element.volume = getUISettings().audioVolume;
     let errorReported = false;
     const showPlaybackError = (error: unknown) => {
@@ -41,14 +51,14 @@ export async function speakGerman(text: string, kind: 'word' | 'sentence' = 'wor
       reportError(error, 'Не удалось воспроизвести озвучку.');
     };
     reportPlaybackError = showPlaybackError;
-    element.addEventListener('ended', () => {
+    element.onended = () => {
       releaseObjectUrl();
       if (currentAudio === element) currentAudio = null;
-    }, { once: true });
-    element.addEventListener('error', () => {
+    };
+    element.onerror = () => {
       releaseObjectUrl();
       showPlaybackError(element.error ?? new Error('Audio playback failed'));
-    }, { once: true });
+    };
 
     // The server keeps the durable cache. Avoid a second, unbounded browser
     // cache so clearing/regenerating audio in the admin panel takes effect on

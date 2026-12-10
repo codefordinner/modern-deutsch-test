@@ -104,14 +104,14 @@ export const AdminPanel: React.FC = () => {
     if (wordsError) reportError(wordsError, "Не удалось загрузить слова");
   }, [wordsError]);
 
+  const searchQuery = deferredSearch.trim().toLowerCase();
   const words = useMemo(() => allWords.filter((w) => {
     // A word with several categories shows up under each of them.
     const matchesCategory = category === "all" || wordInCategory(w, category);
-    const q = deferredSearch.trim().toLowerCase();
     const matchesSearch =
-      !q || w.de.toLowerCase().includes(q) || w.ru.toLowerCase().includes(q);
+      !searchQuery || w.de.toLowerCase().includes(searchQuery) || w.ru.toLowerCase().includes(searchQuery);
     return matchesCategory && matchesSearch;
-  }), [allWords, category, deferredSearch]);
+  }), [allWords, category, searchQuery]);
 
   const refreshDictionary = () => invalidateQueries(WORDS_KEY);
   const refreshCategories = () => invalidateQueries(CATEGORIES_KEY);

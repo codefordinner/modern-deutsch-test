@@ -23,6 +23,8 @@ interface WordsTabProps {
   onCheckWords: (ids: string[]) => Promise<boolean>;
 }
 
+const WORDS_PER_PAGE = 50;
+
 export const WordsTab: React.FC<WordsTabProps> = ({
   words,
   categories,
@@ -44,10 +46,14 @@ export const WordsTab: React.FC<WordsTabProps> = ({
   const [targetCategory, setTargetCategory] = useState('');
   const [targetPos, setTargetPos] = useState('');
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(0);
 
   // Only words that are currently listed count (a filter change must not act on hidden rows).
   const selectedIds = words.filter((w) => selected.has(w.id)).map((w) => w.id);
   const allSelected = words.length > 0 && selectedIds.length === words.length;
+  const pageCount = Math.ceil(words.length / WORDS_PER_PAGE);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const pageWords = words.slice(currentPage * WORDS_PER_PAGE, (currentPage + 1) * WORDS_PER_PAGE);
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -80,14 +86,14 @@ export const WordsTab: React.FC<WordsTabProps> = ({
               placeholder="Поиск по DE или RU..."
               aria-label="Поиск по словам"
               value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
+              onChange={(e) => { setPage(0); onSearchChange(e.target.value); }}
             />
           </div>
           <select
             className="text-input select-compact select-compact--lg"
             aria-label="Категория"
             value={selectedCategory}
-            onChange={(e) => onCategoryChange(e.target.value)}
+            onChange={(e) => { setPage(0); onCategoryChange(e.target.value); }}
           >
             <option value="all">Все категории</option>
             {categories.map((c) => (
@@ -99,6 +105,15 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <Plus size={16} /> Добавить слово
         </button>
       </div>
+
+      {pageCount > 1 && (
+        <nav className="table-pagination" aria-label="Страницы словаря">
+          <span>Показаны {currentPage * WORDS_PER_PAGE + 1}–{Math.min((currentPage + 1) * WORDS_PER_PAGE, words.length)} из {words.length}</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0}>Назад</button>
+          <span>Страница {currentPage + 1} из {pageCount}</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage + 1)} disabled={currentPage + 1 >= pageCount}>Дальше</button>
+        </nav>
+      )}
 
       {selectedIds.length > 0 && (
         <div className="bulk-bar" role="region" aria-label="Массовые действия">
@@ -170,7 +185,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
             {words.length === 0 ? (
               <tr><td colSpan={6} className="empty-cell">Слова не найдены</td></tr>
             ) : (
-              words.map((w) => (
+              pageWords.map((w) => (
                 <tr key={w.id}>
                   <td className="th-check">
                     <input type="checkbox" aria-label={`Выбрать: ${w.de}`} checked={selected.has(w.id)} onChange={() => toggle(w.id)} />

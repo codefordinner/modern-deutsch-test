@@ -80,9 +80,6 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const [selectedHistoryDate, setSelectedHistoryDate] = useState<string | null>(null);
-  const total = Object.values(scores).reduce((sum, score) => sum + score.total, 0);
-  const correct = Object.values(scores).reduce((sum, score) => sum + score.correct, 0);
-  const accuracy = total ? Math.round((correct / total) * 100) : 0;
   const goalProgress = dailyGoal > 0 ? Math.min(100, Math.round((answeredToday / dailyGoal) * 100)) : 0;
   const historySummary = useMemo(() => history.reduce((summary, day) => ({
     answers: summary.answers + day.answers,
@@ -192,8 +189,8 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
          Настроить график напоминаний <ArrowRight size={16} aria-hidden="true" />
        </button>
       <div className="progress-overview">
-        <article className="progress-stat"><span>Всего ответов</span><strong>{total}</strong></article>
-        <article className="progress-stat"><span>Правильных</span><strong>{total ? `${accuracy}%` : '—'}</strong></article>
+        <article className="progress-stat"><span>Ответов за выбранный период</span><strong>{historyLoading || historyError ? '—' : historySummary.answers}</strong></article>
+        <article className="progress-stat"><span>Точность за выбранный период</span><strong>{historyLoading || historyError ? '—' : `${historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%`}</strong></article>
       </div>
       <section className="progress-history" aria-labelledby="progress-history-title">
         <div className="progress-history-heading">

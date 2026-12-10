@@ -16,16 +16,22 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState('all');
   const deferredSearch = useDeferredValue(search);
+  const [page, setPage] = useState(0);
+  const normalizedSearch = deferredSearch.trim().toLowerCase();
 
   const filtered = useMemo(() => words.filter((w) => {
     const matchCat = filterCat === 'all' || wordInCategory(w, filterCat);
     const matchSearch =
-      !deferredSearch ||
-      w.de.toLowerCase().includes(deferredSearch.toLowerCase()) ||
-      w.ru.toLowerCase().includes(deferredSearch.toLowerCase()) ||
-      (w.hint || '').toLowerCase().includes(deferredSearch.toLowerCase());
+      !normalizedSearch ||
+      w.de.toLowerCase().includes(normalizedSearch) ||
+      w.ru.toLowerCase().includes(normalizedSearch) ||
+      (w.hint || '').toLowerCase().includes(normalizedSearch);
     return matchCat && matchSearch;
-  }), [words, filterCat, deferredSearch]);
+  }), [words, filterCat, normalizedSearch]);
+  const pageSize = 50;
+  const pageCount = Math.ceil(filtered.length / pageSize);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const pageWords = filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   return (
     <Modal title={`Словарь (${words.length} слов)`} size="lg" onClose={onClose}>
@@ -38,14 +44,14 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
             placeholder="Поиск по словарю..."
             aria-label="Поиск по словарю"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setPage(0); setSearch(e.target.value); }}
           />
         </div>
         <select
           className="text-input select-compact"
           aria-label="Категория"
           value={filterCat}
-          onChange={(e) => setFilterCat(e.target.value)}
+          onChange={(e) => { setPage(0); setFilterCat(e.target.value); }}
         >
           <option value="all">Все категории</option>
           {categories.map((c) => (
@@ -54,6 +60,14 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
         </select>
       </div>
 
+      {pageCount > 1 && (
+        <nav className="table-pagination" aria-label="Страницы словаря">
+          <span>Показаны {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filtered.length)} из {filtered.length}</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0}>Назад</button>
+          <span>Страница {currentPage + 1} из {pageCount}</span>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage + 1)} disabled={currentPage + 1 >= pageCount}>Дальше</button>
+        </nav>
+      )}
       <div className="modal-body modal-body--flush">
         <div className="table-scroll">
           <table className="data-table">
@@ -61,7 +75,7 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
               <tr><th>Немецкий</th><th>Перевод</th><th>Формы</th><th>Аудио</th></tr>
             </thead>
             <tbody>
-              {filtered.map((w) => (
+              {pageWords.length === 0 ? <tr><td colSpan={4} className="empty-cell">Слова не найдены</td></tr> : pageWords.map((w) => (
                 <tr key={w.id}>
                   <td className="cell-strong"><ArticleText text={w.de} /></td>
                   <td>

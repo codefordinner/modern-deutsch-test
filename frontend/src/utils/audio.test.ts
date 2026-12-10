@@ -16,10 +16,13 @@ class FakeAudio {
   static instances: FakeAudio[] = [];
   src = '';
   volume = 1;
+  muted = false;
   error: MediaError | null = null;
   play = vi.fn().mockResolvedValue(undefined);
   pause = vi.fn();
   addEventListener = vi.fn();
+  onended: (() => void) | null = null;
+  onerror: (() => void) | null = null;
 
   constructor() {
     FakeAudio.instances.push(this);
@@ -54,8 +57,9 @@ describe('German audio helpers', () => {
     await speakGerman('gehen');
 
     expect(FakeAudio.instances[0].src).toBe('blob:test');
-    expect(FakeAudio.instances[0].play).toHaveBeenCalledOnce();
+    expect(FakeAudio.instances[0].play).toHaveBeenCalledTimes(2);
     expect(FakeAudio.instances[0].volume).toBe(0.6);
+    expect(FakeAudio.instances[0].muted).toBe(false);
   });
 
   it('reports playback failures to the toast layer', async () => {

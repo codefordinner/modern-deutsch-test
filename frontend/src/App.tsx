@@ -56,6 +56,18 @@ function AppContent() {
     && typeof window !== 'undefined'
     && isSettingsRoute(window.location.hash);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const clearSessionClientData = useCallback(async () => {
+    await clearDictionaryCache();
+    clearAccountTrainerSettings(learner?.id);
+    resetAccountStudyPrefs();
+    try {
+      localStorage.removeItem('picture_draft');
+      localStorage.removeItem('admin_last_word_category_id');
+    } catch {
+      // Session data will not persist when browser storage is unavailable.
+    }
+    clearPictureProgress();
+  }, [learner?.id]);
   const closeOnboarding = () => {
     markLearnerOnboardingSeen();
     setIsOnboardingOpen(false);
@@ -169,10 +181,7 @@ function AppContent() {
 
   useEffect(() => {
     const handleUnauthorized = () => {
-      void clearDictionaryCache();
-      clearAccountTrainerSettings(learner?.id);
-      resetAccountStudyPrefs();
-      clearPictureProgress();
+      void clearSessionClientData();
       setLearner(null);
       setAuthRequired(true);
       setAuthUnavailable(false);
@@ -180,27 +189,18 @@ function AppContent() {
     };
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
-  }, [learner?.id]);
+  }, [clearSessionClientData]);
 
   const handleLearnerLogout = useCallback(async () => {
     setLogoutError('');
     try {
       await logoutLearner();
-      await clearDictionaryCache();
-      clearAccountTrainerSettings(learner?.id);
-      resetAccountStudyPrefs();
-      try {
-        localStorage.removeItem('picture_draft');
-        localStorage.removeItem('admin_last_word_category_id');
-      } catch {
-        // Session data will not persist when browser storage is unavailable.
-      }
-      clearPictureProgress();
+      await clearSessionClientData();
       setLearner(null);
     } catch (error) {
       setLogoutError(getErrorMessage(error, 'Не удалось завершить сеанс. Попробуйте ещё раз.'));
     }
-  }, [learner]);
+  }, [clearSessionClientData]);
 
   const { scores, recordAnswer, resetScore } = useScores();
   const scoredTab: ScoredTab | null = getTabDefinition(activeTab).scored ? activeTab as ScoredTab : null;

@@ -66,7 +66,9 @@ export const NumbersRangeModal: React.FC<NumbersRangeModalProps> = ({ settings, 
                 className="mode-pill mode-pill--sm"
                 onClick={() => { setMin(String(p.min)); setMax(String(p.max)); }}
               >
-                {p.label}
+                {p.max === 1_000_000
+                  ? `До ${p.max.toLocaleString('ru-RU')}`
+                  : `${p.min.toLocaleString('ru-RU')} – ${p.max.toLocaleString('ru-RU')}`}
               </button>
             ))}
           </div>

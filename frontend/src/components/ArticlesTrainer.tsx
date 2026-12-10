@@ -18,6 +18,8 @@ import { formatCategories, wordCategoryIds, wordInAnyCategory } from '../utils/w
 import type { Word } from '../types';
 import { markSyncSettingsChanged } from '../utils/srsSync';
 
+const DEFAULT_CATEGORIES = ['all'];
+
 /**
  * Stored selection of categories: `['all']`, a list of ids, or `[]` (explicitly cleared).
  * Older versions saved a single id / 'all' as a plain string — still understood.
@@ -39,7 +41,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
   const { useSRS, setUseSRS, srsMap, recordAnswer, resetSRS, pickCard } = useSRSProgress('articles');
   const [uiSettings] = useUISettings();
 
-  const [savedCats, setSavedCats] = usePersistentState<string[]>('articles_category', ['all'], sanitizeCategories);
+  const [savedCats, setSavedCats] = usePersistentState<string[]>('articles_category', DEFAULT_CATEGORIES, sanitizeCategories);
   const setSavedCategories = useCallback((value: string[]) => { setSavedCats(value); markSyncSettingsChanged(); }, [setSavedCats]);
   // A saved category may have been deleted since: ignore the vanished ones, and if nothing is left
   // fall back to "all". An explicitly cleared list stays empty.
