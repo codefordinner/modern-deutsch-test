@@ -6,6 +6,8 @@ import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { insertAtSelection } from '../../utils/textInsertion';
+import { useCorrectAnswerAdvance } from '../../hooks/useCorrectAnswerAdvance';
+import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import type { Word, SRSRecord, Feedback } from '../../types';
 
 interface StammformenQuizProps {
@@ -21,6 +23,7 @@ interface StammformenQuizProps {
   onPartizip2Change: (val: string) => void;
   onHilfsverbChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  onNext: () => void;
 }
 
 export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
@@ -36,12 +39,15 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
   onPartizip2Change,
   onHilfsverbChange,
   onSubmit,
+  onNext,
 }) => {
   const [settings] = useUISettings();
   const [activeField, setActiveField] = React.useState<'praeteritum' | 'partizip2'>('praeteritum');
   const praeteritumRef = React.useRef<HTMLInputElement>(null);
   const partizip2Ref = React.useRef<HTMLInputElement>(null);
   const currentBox = srsItem ? srsItem.box : 1;
+  useEnterToContinue(feedback !== null && !feedback.isCorrect, onNext);
+  useCorrectAnswerAdvance(feedback?.isCorrect === true, onNext);
 
   const handleInsert = (char: string) => {
     const input = activeField === 'partizip2' ? partizip2Ref.current : praeteritumRef.current;
@@ -69,7 +75,8 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
         </button>
       </div>
 
-      <form onSubmit={onSubmit} className="question-form question-form--wide">
+      {feedback && !feedback.isCorrect && <FeedbackSlot feedback={feedback} />}
+      {!feedback && <form onSubmit={onSubmit} className="question-form question-form--wide">
         <div className="quiz-grid-3 quiz-fields">
           <input
             ref={praeteritumRef}
@@ -115,25 +122,17 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
           </select>
         </div>
 
-        {feedback ? (
-          <button
-            key="next"
-            type="submit"
-            className="btn-primary btn-block"
-            onMouseDown={(e) => e.preventDefault()}
-            autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
-          >
-            Дальше (Enter)
-          </button>
-        ) : (
-          <button key="check" type="submit" className="btn-primary btn-block">
-            Проверить
-          </button>
-        )}
+        <button key="check" type="submit" className="btn-primary btn-block">
+          Проверить
+        </button>
       </form>
+      }
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
-      <FeedbackSlot feedback={feedback} />
+      {feedback?.isCorrect && <FeedbackSlot feedback={feedback} />}
+      {feedback && !feedback.isCorrect && (
+        <button type="button" className="btn-primary btn-block" onClick={onNext}>Дальше (Enter)</button>
+      )}
       {!feedback && <UmlautBar onInsert={handleInsert} />}
     </div>
   );

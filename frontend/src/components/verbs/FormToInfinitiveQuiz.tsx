@@ -6,6 +6,7 @@ import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
 import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { useEnterToContinue } from '../../hooks/useEnterToContinue';
+import { useCorrectAnswerAdvance } from '../../hooks/useCorrectAnswerAdvance';
 import type { SRSRecord, Feedback } from '../../types';
 
 interface FormToInfinitiveQuizProps {
@@ -38,7 +39,8 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
 }) => {
   const [settings] = useUISettings();
   const inputRef = useRef<HTMLInputElement>(null);
-  useEnterToContinue(feedback !== null, onNext);
+  useEnterToContinue(feedback !== null && !feedback.isCorrect, onNext);
+  useCorrectAnswerAdvance(feedback?.isCorrect === true, onNext);
   const currentBox = srsItem ? srsItem.box : 1;
 
   return (
@@ -57,7 +59,8 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
 
       <div className="question-subtext">Напишите глагол в инфинитиве (начальной форме)</div>
 
-      <form onSubmit={onSubmit} className="question-form">
+      {feedback && !feedback.isCorrect && <FeedbackSlot feedback={feedback} />}
+      {!feedback && <form onSubmit={onSubmit} className="question-form">
         <div className="input-group">
           <input
             ref={inputRef}
@@ -75,25 +78,15 @@ export const FormToInfinitiveQuiz: React.FC<FormToInfinitiveQuizProps> = ({
             autoFocus={settings.autoFocus}
             aria-label="Глагол в инфинитиве"
           />
-          {feedback ? (
-            <button
-              key="next"
-              type="button"
-              className="btn-primary"
-              onClick={onNext}
-              onMouseDown={(e) => e.preventDefault()}
-              autoFocus={settings.autoFocus && settings.collapseKeyboardAfterAnswer}
-            >
-              Дальше (Enter)
-            </button>
-          ) : (
-            <button key="check" type="submit" className="btn-primary">Проверить</button>
-          )}
+          <button key="check" type="submit" className="btn-primary">Проверить</button>
         </div>
-      </form>
+      </form>}
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
-      <FeedbackSlot feedback={feedback} />
+      {feedback?.isCorrect && <FeedbackSlot feedback={feedback} />}
+      {feedback && !feedback.isCorrect && (
+        <button type="button" className="btn-primary" onClick={onNext}>Дальше (Enter)</button>
+      )}
       {!feedback && <UmlautBar onInsert={(char) => onInsertChar(char, inputRef.current)} />}
     </div>
   );
