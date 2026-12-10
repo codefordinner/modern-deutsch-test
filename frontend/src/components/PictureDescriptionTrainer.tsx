@@ -323,7 +323,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     <section className="picture-trainer" aria-label="Описание картинки">
       <div className="picture-trainer-heading">
         <div><h2>Описание картинки</h2><p>Представьте, что вы сдаёте устную часть экзамена.</p></div>
-        <button className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }} aria-label={historyUnread ? `Открыть историю проверок, новых результатов: ${historyUnread}` : 'Открыть историю проверок'}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>
+          {startedAt === null && <button className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }} aria-label={historyUnread ? `Открыть историю проверок, новых результатов: ${historyUnread}` : 'Открыть историю проверок'}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>}
       </div>
       <div className="picture-progress" aria-label="Ваш прогресс в описании картинок">
         {progress ? <>
