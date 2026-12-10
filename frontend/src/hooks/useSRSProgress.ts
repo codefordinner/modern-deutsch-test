@@ -28,9 +28,14 @@ function writeJSON(key: string, value: unknown): void {
 }
 
 const persistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function cancelPersist(key: string): void {
+  const timer = persistTimers.get(key);
+  if (timer !== undefined) clearTimeout(timer);
+  persistTimers.delete(key);
+}
+
 function schedulePersist(key: string, value: unknown): void {
-  const previous = persistTimers.get(key);
-  if (previous !== undefined) clearTimeout(previous);
+  cancelPersist(key);
   persistTimers.set(key, setTimeout(() => {
     persistTimers.delete(key);
     writeJSON(key, value);
@@ -77,6 +82,7 @@ export function useSRSProgress(storagePrefix: string) {
   // Progress merged in from the server (another device answered) → refresh our copy.
   useEffect(() => {
     const onSynced = () => {
+      cancelPersist(stateKey);
       const next = sanitizeSRSMap(readJSON<unknown>(stateKey, {}));
       srsMapRef.current = next;
       setSrsMap(next);
@@ -118,6 +124,7 @@ export function useSRSProgress(storagePrefix: string) {
   );
 
   const resetSRS = useCallback(() => {
+    cancelPersist(stateKey);
     srsMapRef.current = {};
     setSrsMap({});
     try {

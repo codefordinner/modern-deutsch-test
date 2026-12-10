@@ -86,7 +86,13 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
     setReminderValidationErrors({});
     try {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      const saved = await saveReminderPreferences({ ...reminders, timezone });
+      const saved = await saveReminderPreferences({
+        ...reminders,
+        schedule: reminders.mode === 'off'
+          ? [{ time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }]
+          : reminders.schedule,
+        timezone,
+      });
       setReminders(saved);
       setReminderStatus('Настройки напоминаний сохранены.');
     } catch (error) {
@@ -291,7 +297,7 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
           <summary>Обучение</summary>
           <label className="setting-toggle">
             <input type="checkbox" checked={settings.useAdminSrsPromotionThreshold} onChange={(event) => updateSettings({ useAdminSrsPromotionThreshold: event.target.checked })} />
-            <span><span className="setting-toggle-title"><Layers size={15} /> Учитывать порог повышения ящика</span><span className="setting-toggle-desc">Использовать число правильных ответов, заданное администратором.</span></span>
+            <span><span className="setting-toggle-title"><Layers size={15} /> Учитывать порог повышения ящика</span><span className="setting-toggle-desc">Использовать число правильных ответов, заданное администратором. Настройка действует только на этом устройстве.</span></span>
           </label>
         </details>
 

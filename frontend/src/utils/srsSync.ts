@@ -32,6 +32,11 @@ const LEARNER_PROFILE_ID_KEY = 'app_learner_profile_id';
 const SYNC_CURSOR_KEY = 'app_srs_sync_cursor';
 const SYNC_REVISION_KEY = 'app_srs_sync_revision';
 const PUSH_DELAY_MS = 2500;
+const PUSH_MAX_WAIT_MS = 20_000;
+
+export function getNextSyncDelay(scheduledAt: number, now: number): number {
+  return Math.min(PUSH_DELAY_MS, Math.max(0, PUSH_MAX_WAIT_MS - (now - scheduledAt)));
+}
 
 const stateKeyOf = (trainer: SrsTrainer) => `${trainer}_srs_state`;
 
@@ -190,6 +195,7 @@ let running = false;
 let rerun = false;
 const syncWaiters: Array<() => void> = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
+let syncScheduledAt: number | undefined;
 let learnerUserId: string | null = null;
 let forceReplaceForUserId: string | null = null;
 let learnerOnboardingSeen = false;
@@ -241,6 +247,7 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
     clearTimeout(timer);
     timer = undefined;
   }
+  syncScheduledAt = undefined;
   if (running) {
     rerun = true;
     await new Promise<void>((resolve) => syncWaiters.push(resolve));
@@ -333,11 +340,13 @@ function clearLocalSyncedData(): void {
 /** Pushes local changes soon (debounced). A no-op without a Telegram account. */
 export function scheduleSync(): void {
   if (!learnerUserId) return;
+  const now = Date.now();
+  syncScheduledAt ??= now;
   if (timer !== undefined) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = undefined;
     void syncNow();
-  }, PUSH_DELAY_MS);
+  }, getNextSyncDelay(syncScheduledAt, now));
 }
 
 /** Sends a push that is still waiting for its debounce right away (the tab is being hidden or closed). */
