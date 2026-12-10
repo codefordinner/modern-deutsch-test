@@ -40,6 +40,16 @@ describe('addDictationPunctuation', () => {
     expect(addDictationPunctuation('ich sehe einen HundPunkt dann')).toBe('Ich sehe einen Hund. Dann');
   });
 
+  it('preserves Punkt and Komma when they are nouns', () => {
+    expect(addDictationPunctuation('der Punkt ist wichtig')).toBe('Der Punkt ist wichtig');
+    expect(addDictationPunctuation('ich lese das Wort Komma')).toBe('Ich lese das Wort Komma');
+  });
+
+  it('does not recognize common speech transcription errors as punctuation', () => {
+    expect(addDictationPunctuation('pumpt kommt punkt')).toBe('Pumpt kommt.');
+    expect(addDictationPunctuation('kommer punct')).toBe('Kommer punct');
+  });
+
   it('returns empty for empty input', () => {
     expect(addDictationPunctuation('')).toBe('');
   });

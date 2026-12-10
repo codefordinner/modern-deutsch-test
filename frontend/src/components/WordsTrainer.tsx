@@ -19,7 +19,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
     enablePlural, setEnablePlural, enableFeminine, setEnableFeminine,
     useSRS, setUseSRS, srsMap, resetSRS, poolKeys,
     currentWord, activeDirection, currentFormType, currentSrsItem,
-    userInput, setUserInput, handleInputChange, feedback, emptySubmitHint, hint, requestHint, nextWord, handleSubmit,
+    userInput, setUserInput, handleInputChange, feedback, emptySubmitHint, hint, requestHint, nextWord, handleSubmit, selectionReady,
   } = useWordsQuizEngine(onAnswer);
 
   const [isDictOpen, setIsDictOpen] = useState(false);
@@ -107,7 +107,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
           onSubmit={handleSubmit} onNext={nextWord} onInsertChar={insertChar}
         />
       ) : (
-        <SRSIdleCard />
+        <SRSIdleCard exhausted={selectionReady} />
       )}
 
       {isDictOpen && <WordsDictionaryModal words={words} categories={categories} onClose={() => setIsDictOpen(false)} />}

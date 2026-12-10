@@ -5,10 +5,10 @@ import { setStudyPrefs, useStudyPrefs } from '../../utils/studyPrefs';
  * Shown by a trainer when it has no card to ask: either it is still loading, or
  * "only cards to review" is on and everything is already reviewed for today.
  */
-export const SRSIdleCard: React.FC = () => {
+export const SRSIdleCard: React.FC<{ exhausted?: boolean }> = ({ exhausted = false }) => {
   const [prefs] = useStudyPrefs();
 
-  if (!prefs.dueOnly) return <div className="card state-card state-card--compact">Загрузка...</div>;
+  if (!prefs.dueOnly || !exhausted) return <div className="card state-card state-card--compact">Загрузка...</div>;
 
   return (
     <div className="card state-card">

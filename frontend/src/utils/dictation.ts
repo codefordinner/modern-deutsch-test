@@ -35,9 +35,7 @@ export const getSpeechRecognition = (): (new () => SpeechRecognitionLike) | null
 /** Spoken German punctuation words and the character they represent. */
 const PUNCTUATION_WORDS = new Map<string, string>([
   ['komma', ','],
-  ['kommer', ','],
   ['punkt', '.'],
-  ['punct', '.'],
   ['doppelpunkt', ':'],
   ['fragezeichen', '?'],
   ['fragzeichen', '?'],
@@ -48,12 +46,13 @@ const PUNCTUATION_WORDS = new Map<string, string>([
   ['strichpunkt', ';'],
   ['bindestrich', '-'],
   ['gedankenstrich', '–'],
-  ['pumpt', '.'],
-  ['punkt.', '.'],
-  ['komma,', ','],
 ]);
 
 const SENTENCE_END = new Set(['.', '!', '?']);
+const PRECEDING_WORDS = new Set([
+  'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem', 'einer',
+  'im', 'in', 'am', 'an', 'auf', 'aus', 'bei', 'mit', 'nach', 'von', 'vor', 'zu', 'zum', 'zur',
+]);
 
 /**
  * Rewrites a raw speech transcript: spoken punctuation words become real
@@ -79,7 +78,12 @@ export function addDictationPunctuation(text: string, capitalizeFirst = true): s
     const suffixMarks = token.match(/[,.;:!?]+$/u)?.[0] ?? '';
     let cleaned = token.replace(/^[,.;:!?]+|[,.;:!?]+$/gu, '');
     if (prefixMarks) out = `${out.replace(/\s+$/, '')}${prefixMarks} `;
-    const exactPunctuation = PUNCTUATION_WORDS.get(cleaned.toLowerCase().replace(/'/g, ''));
+    const previousWord = out.trim().split(/\s+/).at(-1)?.toLowerCase().replace(/[,.;:!?]+$/u, '') ?? '';
+    const ambiguousNoun = ['punkt', 'komma'].includes(cleaned.toLowerCase())
+      && (PRECEDING_WORDS.has(previousWord) || (out.trim() !== '' && cleaned[0] === cleaned[0].toUpperCase()));
+    const exactPunctuation = (!ambiguousNoun || !PRECEDING_WORDS.has(previousWord))
+      ? PUNCTUATION_WORDS.get(cleaned.replace(/'/g, ''))
+      : undefined;
     if (exactPunctuation) {
       out = `${out.replace(/\s+$/, '')}${exactPunctuation} `;
       if (SENTENCE_END.has(exactPunctuation)) capitalizeNext = true;
@@ -107,7 +111,9 @@ export function addDictationPunctuation(text: string, capitalizeFirst = true): s
     cleaned = cleaned.replace(/[^\p{L}\p{N}'-]/gu, '');
     if (!cleaned) continue;
 
-    const punctuation = PUNCTUATION_WORDS.get(cleaned.toLowerCase().replace(/'/g, ''));
+    const punctuation = (!ambiguousNoun || !PRECEDING_WORDS.has(previousWord))
+      ? PUNCTUATION_WORDS.get(cleaned.replace(/'/g, ''))
+      : undefined;
     if (punctuation) {
       out = `${out.replace(/\s+$/, '')}${punctuation} `;
       if (SENTENCE_END.has(punctuation)) capitalizeNext = true;

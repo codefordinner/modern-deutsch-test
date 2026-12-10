@@ -3,7 +3,6 @@ import { Check, Clock3, RotateCcw, Send, SkipForward } from 'lucide-react';
 import { checkPictureAnswer, formatPictureAnswer, getLatestPictureAIJob, getPictureHistory, getPictureHistoryDetail, getPictures, markPictureHistoryViewed, waitForPictureAIJob, type Picture, type PictureCheckResult, type PictureHistoryDetail, type PictureHistoryItem } from '../api/pictures';
 import { ApiError } from '../api/request';
 import { reportError } from '../utils/toast';
-import { useAudioVisualizer } from '../hooks/useAudioVisualizer';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { getSpeechRecognition } from '../utils/dictation';
 import { addPictureAttempt, loadPictureProgress, savePictureProgress, type PictureProgress } from '../utils/pictureProgress';
@@ -51,11 +50,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const jobController = useRef<AbortController | null>(null);
   const picture = pictures.length ? pictures[index % pictures.length] : null;
   const pictureId = picture?.id;
-  const { start: startAudioVisualizer, stop: stopAudioVisualizer, waveBarRefs } = useAudioVisualizer();
   const { state: speechState, errorMessage: speechError, start: startSpeech, stop: stopSpeech } = useSpeechDictation({
     getCurrentText: () => answerRef.current,
     onText: (text) => { setAnswer(text); answerRef.current = text; },
-    onStopAudio: stopAudioVisualizer,
+    onStopAudio: () => undefined,
   });
 
   useEffect(() => {
@@ -252,8 +250,8 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     setInputMode(mode);
     resetDescription();
     if (mode !== 'voice') return;
-    void startSpeech().then((started) => { if (started) void startAudioVisualizer(); });
-  }, [startSpeech, startAudioVisualizer]);
+    void startSpeech();
+  }, [startSpeech]);
   useEffect(() => {
     if (!resumeMode || loading) return;
     const mode = resumeMode;
@@ -332,7 +330,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
        {!speechSupported && !isRevealed && <p className="picture-dictation-hint" role="status">Голосовой ввод недоступен в этом браузере или Telegram WebView. Можно описать картинку текстом.</p>}
        {hasTimedOut && !result && <div className="picture-timeout-message" role="alert">Время вышло. Проверьте описание и отправьте ответ.</div>}
         {showTimeWarning && <div className="picture-time-warning" role="status">До конца осталось 30 секунд.</div>}
-        {(checking || jobStatus === 'failed' || jobError) && <div className={`picture-job-status ${jobStatus === 'failed' ? 'is-error' : ''}`} role={jobStatus === 'failed' ? 'alert' : 'status'} aria-live="polite">
+         {(checking || jobStatus === 'failed' || jobError) && <div className={`picture-job-status ${jobStatus === 'failed' ? 'is-error' : ''}`} role={jobStatus === 'failed' ? 'alert' : 'status'} aria-live="polite">
           <span className="picture-job-status-icon" aria-hidden="true">{jobStatus === 'failed' ? '!' : '◷'}</span>
           <div><strong>{jobStatus === 'queued' ? 'Запрос в очереди' : jobStatus === 'running' ? 'ИИ проверяет описание' : jobStatus === 'failed' ? 'Проверка не завершилась' : 'Описание отправлено на проверку'}</strong>
             <p>{jobError || 'Обычно это занимает около минуты, при высокой нагрузке может потребоваться несколько минут. Можно перейти к другим делам — результат сохранится в истории.'}</p>
@@ -341,7 +339,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
           </div>
         </div>}
        {(startedAt !== null || (isFinished && !result)) && <label className="picture-answer-label" htmlFor="picture-answer">Ваше описание</label>}
-            {(startedAt !== null || (isFinished && !result)) && <><textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" /><div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>{formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}{inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}{speechError && <div className="picture-speech-error" role="status">{speechError}</div>}{inputMode === 'voice' && speechState === 'listening' && <div className="picture-listening-indicator" role="status" aria-live="polite"><span className="picture-listening-dot" aria-hidden="true" /><span>Слушаю вас</span><span className="picture-speech-wave" aria-hidden="true">{Array.from({ length: 7 }, (_, bar) => <i key={bar} ref={(el) => { if (el) waveBarRefs.current[bar] = el; }} />)}</span></div>}</>}
+             {(startedAt !== null || (isFinished && !result)) && <><textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" /><div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>{formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}{inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}{speechError && <div className="picture-speech-error" role="status">{speechError}</div>}{inputMode === 'voice' && speechState === 'listening' && <div className="picture-listening-indicator" role="status" aria-live="polite"><span className="picture-listening-dot" aria-hidden="true" /><span>Слушаю вас</span></div>}</>}
        <div className="picture-actions">
           {!isRevealed ? null : startedAt !== null ? <button className="btn-primary" onClick={() => finish()}><Check size={17} /> Завершить</button> : <>
               <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? (jobStatus === 'queued' ? 'В очереди…' : 'Проверяется…') : 'Отправить ответ'}</button>
@@ -350,7 +348,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         </>}
          {startedAt !== null && <button className="btn-secondary" onClick={skip}><SkipForward size={17} /> Пропустить</button>}
          {startedAt !== null && inputMode === 'voice' && speechState === 'listening' && <button className="btn-secondary" onClick={stopSpeech}>Остановить диктовку</button>}
-         {startedAt !== null && inputMode === 'voice' && speechState === 'idle' && <button className="btn-secondary" onClick={() => { void startSpeech().then((started) => { if (started) void startAudioVisualizer(); }); }}>Продолжить диктовку</button>}
+          {startedAt !== null && inputMode === 'voice' && speechState === 'idle' && <button className="btn-secondary" onClick={() => { void startSpeech(); }}>Продолжить диктовку</button>}
       </div>
       {result && <div className="picture-check-result" aria-live="polite">
         <div className="picture-score">Оценка: <strong>{result.score} / {result.maxScore}</strong></div>

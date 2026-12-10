@@ -16,7 +16,7 @@ import { insertAtSelection } from '../utils/textInsertion';
 
 export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ onAnswer }) => {
   const {
-    verbs, isLoading, loadError, reload, isPoolEmpty,
+    verbs, isLoading, loadError, reload, isPoolEmpty, selectionReady,
     mode, setMode, praesensSubMode, handleSetPraesensSubMode,
     useSRS, setUseSRS, srsMap, resetSRS,
     currentVerb, currentPronoun, currentPraesensType, currentFormText, expectedPraesens, mcOptions, currentSrsItem,
@@ -134,7 +134,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
       ) : currentVerb && mode === 'required_case' ? (
         <RequiredCaseQuiz verb={currentVerb} srsItem={currentSrsItem} useSRS={useSRS} value={requiredCaseInput} feedback={feedback} onSelect={handleCaseSelect} onNext={nextQuestion} />
       ) : (
-        <SRSIdleCard />
+        <SRSIdleCard exhausted={selectionReady} />
       )}
 
       {isTableOpen && <VerbsTableModal verbs={verbs} onClose={() => setIsTableOpen(false)} />}

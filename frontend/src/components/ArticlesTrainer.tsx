@@ -54,6 +54,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
   const [picked, setPicked] = useState<Article | null>(null);
   const [isSrsOpen, setIsSrsOpen] = useState(false);
   const [isCatsOpen, setIsCatsOpen] = useState(false);
+  const [selectedPool, setSelectedPool] = useState<Word[] | null>(null);
 
   const nouns = useMemo(() => words.filter(isArticleNoun), [words]);
   const pool = useMemo(
@@ -70,6 +71,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
 
   const nextWord = useCallback(() => {
     setCurrent(pickCard(pool, (w) => articleSrsKey(w.id)) ?? null);
+    setSelectedPool(pool);
     setPicked(null);
   }, [pool, pickCard]);
 
@@ -155,7 +157,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
         </div>
       );
     }
-    if (!current || !parts) return <SRSIdleCard />;
+    if (!current || !parts) return <SRSIdleCard exhausted={selectedPool === pool} />;
 
     return (
       <div className="question-card">

@@ -105,6 +105,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
   /** How many times "Подсказка" was pressed on the current card. */
   const [hintLevel, setHintLevel] = useState(0);
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
+  const [selectedPool, setSelectedPool] = useState<ReturnType<typeof buildWordCards> | null>(null);
 
   const failedQuery = [wordsQuery, categoriesQuery].find((q) => !q.hasData && q.error !== undefined);
   const loadError = failedQuery ? getErrorMessage(failedQuery.error, 'Не удалось загрузить слова') : null;
@@ -128,6 +129,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     setHintLevel(0);
     setEmptySubmitCount(0);
     const chosenCard = pickCard(cards, (c) => c.key);
+    setSelectedPool(cards);
     if (!chosenCard) { setCurrentWord(null); return; }
 
     setCurrentWord(chosenCard.word);
@@ -244,6 +246,6 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     currentWord, activeDirection, currentFormType, currentSrsItem,
     userInput, setUserInput, handleInputChange, feedback,
     hint, requestHint, emptySubmitHint: emptySubmitCount > 0,
-    nextWord, handleSubmit,
+     nextWord, handleSubmit, selectionReady: selectedPool === cards,
   };
 }

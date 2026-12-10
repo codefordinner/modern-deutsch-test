@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle, Sparkles, Upload } from 'lucide-react';
 import { fillWordsViaAI, getWordFillJob } from '../../api/settings';
 import { importWords } from '../../api/adminWords';
@@ -29,6 +29,27 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
   const [phase, setPhase] = useState<'idle' | 'fill' | 'import'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const mountedRef = useRef(true);
+  const pollTimerRef = useRef<number | null>(null);
+  const cancelPollRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (pollTimerRef.current !== null) window.clearTimeout(pollTimerRef.current);
+      cancelPollRef.current?.();
+    };
+  }, []);
+
+  const waitForPoll = () => new Promise<void>((resolve) => {
+    cancelPollRef.current = resolve;
+    pollTimerRef.current = window.setTimeout(() => {
+      pollTimerRef.current = null;
+      cancelPollRef.current = null;
+      resolve();
+    }, 1500);
+  });
 
   const resetResult = () => {
     setError(null);
@@ -42,11 +63,16 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
     resetResult();
     try {
       const job = await fillWordsViaAI(text, categories.map((c) => c.name), defaultCategory || undefined);
+      if (!mountedRef.current) return;
       let outcomeJob = job;
+      const deadline = Date.now() + 5 * 60_000;
       while (outcomeJob.status === 'queued' || outcomeJob.status === 'running') {
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 1500));
+        if (Date.now() >= deadline) throw new Error('ИИ обрабатывает запрос дольше обычного. Можно повторить попытку позже.');
+        await waitForPoll();
+        if (!mountedRef.current) return;
         outcomeJob = await getWordFillJob(job.id);
       }
+      if (!mountedRef.current) return;
       if (outcomeJob.status !== 'completed' || !outcomeJob.result) {
         const messages: Record<string, string> = {
           MISSING_API_KEY: 'ИИ пока не настроен: сохраните ключ Gemini и выберите модель',
@@ -72,10 +98,12 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
       setCount(outcome.count);
       showToast(`ИИ заполнил ${outcome.count} слов. Проверьте результат и импортируйте.`, 'success');
     } catch (e) {
-      setError(getErrorMessage(e, 'Не удалось заполнить слова через ИИ'));
+      if (mountedRef.current) setError(getErrorMessage(e, 'Не удалось заполнить слова через ИИ'));
     } finally {
-      setBusy(false);
-      setPhase('idle');
+      if (mountedRef.current) {
+        setBusy(false);
+        setPhase('idle');
+      }
     }
   };
 

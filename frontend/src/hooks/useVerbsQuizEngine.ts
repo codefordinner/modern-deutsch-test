@@ -50,6 +50,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const [requiredCaseInput, setRequiredCaseInput] = useState('nominativ');
   const [mcOptions, setMcOptions] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [selectedPool, setSelectedPool] = useState<VerbCard[] | null>(null);
   const { useSRS, setUseSRS, srsMap, recordAnswer, resetSRS, pickCard } = useSRSProgress('verbs');
 
   const reload = useCallback(() => {
@@ -78,6 +79,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     setFeedback(null);
 
     const chosen = pickCard(pool, (card) => card.key);
+    setSelectedPool(pool);
     setCurrentCard(chosen ?? null);
     if (chosen?.kind === 'multiple_choice') setMcOptions(buildPartizip2Options(chosen.verb, partizip2Pool));
   }, [pool, pickCard, partizip2Pool]);
@@ -216,7 +218,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
 
   return {
     // data
-    verbs, isLoading, loadError, reload, isPoolEmpty,
+    verbs, isLoading, loadError, reload, isPoolEmpty, selectionReady: selectedPool === pool,
     // mode
     mode, setMode, praesensSubMode, handleSetPraesensSubMode,
     // SRS
