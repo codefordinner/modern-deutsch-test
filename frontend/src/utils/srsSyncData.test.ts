@@ -37,23 +37,12 @@ describe('SRS sync data', () => {
     });
     expect(data.settings.trainerPrefs).toMatchObject({
       words: { directionMode: 'de_to_ru', enablePlural: false, enableBase: true },
-      numbers: { directionMode: 'mixed', range: { presetIds: ['100-1000'] } },
+      numbers: { directionMode: 'mixed', range: { min: 10, max: 1000 } },
       verbs: { mode: 'praesens', praesensSubMode: 'form_to_infinitive' },
       time: { displayMode: 'both', stepMode: '5min' },
       srs: { words: false, verbs: true, articles: true, dueOnly: false },
     });
     expect(mergeSyncData(data, emptySyncData()).settings.trainerPrefs).toEqual(data.settings.trainerPrefs);
-
-    const multiRange = sanitizeSyncData({
-      settings: {
-        trainerPrefs: {
-          numbers: { range: { presetIds: ['0-12', '100-1000', 'invalid', '0-12'] } },
-        },
-      },
-    });
-    expect(multiRange.settings.trainerPrefs.numbers.range).toEqual({
-      presetIds: ['0-12', '100-1000'],
-    });
   });
 
   it('merges trainer preferences independently using their own timestamp', () => {
@@ -67,7 +56,7 @@ describe('SRS sync data', () => {
     });
     expect(mergeSyncData(legacyProfile, localSettings).settings.trainerPrefs.numbers).toEqual({
       directionMode: 'mixed',
-      range: { presetIds: ['100-1000'] },
+      range: { min: 5, max: 200 },
     });
   });
 

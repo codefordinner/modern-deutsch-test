@@ -5,8 +5,8 @@ import { NumbersRangeModal } from './numbers/NumbersRangeModal';
 import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { oneOf, usePersistentState } from '../hooks/usePersistentState';
-import { germanNumberVariants, randomNumberFromRanges } from '../utils/numbers-generator';
-import { DEFAULT_NUMBER_RANGE, getNumberRangeLabel, getNumberRangePresets, sanitizeNumberRange } from '../utils/numberRanges';
+import { germanNumberVariants, randomNumberInRange } from '../utils/numbers-generator';
+import { DEFAULT_NUMBER_RANGE, getNumberRangePreset, sanitizeNumberRange } from '../utils/numberRanges';
 import { pickClosestAnswer } from '../utils/answerDiff';
 import { answersMatch, cleanText, currentMatchOptions, parseTypedInteger } from '../utils/answerMatch';
 import type { NumberRangeSettings, Feedback } from '../types';
@@ -30,14 +30,14 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   );
   const [settings, setSettings] = usePersistentState<NumberRangeSettings>(
     'numbers_range',
-    { presetIds: [DEFAULT_NUMBER_RANGE.id] },
+    { min: DEFAULT_NUMBER_RANGE.min, max: DEFAULT_NUMBER_RANGE.max },
     sanitizeNumberRange
   );
   const [activeDirection, setActiveDirection] = useState<'de_to_num' | 'num_to_de'>(() =>
     directionMode === 'mixed' ? (Math.random() > 0.5 ? 'num_to_de' : 'de_to_num') : directionMode
   );
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [currentNum, setCurrentNum] = useState<number>(() => randomNumberFromRanges(getNumberRangePresets(settings)));
+  const [currentNum, setCurrentNum] = useState<number>(() => randomNumberInRange(settings.min, settings.max));
   const currentNumRef = useRef(currentNum);
   const isInitialQuestionEffect = useRef(true);
   const [userInput, setUserInput] = useState('');
@@ -50,7 +50,8 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   };
 
   const nextQuestion = useCallback(() => {
-    const num = randomNumberFromRanges(getNumberRangePresets(settings), currentNumRef.current);
+    const { min, max } = settings;
+    const num = randomNumberInRange(min, max, currentNumRef.current);
     currentNumRef.current = num;
     setCurrentNum(num);
     setUserInput('');
@@ -122,8 +123,8 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         />
         <ToolbarButton
           icon={<Sliders size={15} />}
-          label={`Диапазоны: ${getNumberRangeLabel(settings)}`}
-          compactLabel={getNumberRangeLabel(settings)}
+          label={`Режим: ${getNumberRangePreset(settings).label}`}
+          compactLabel={getNumberRangePreset(settings).label}
           onClick={() => setIsModalOpen(true)}
         />
       </div>

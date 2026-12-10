@@ -18,7 +18,7 @@ describe('account trainer settings store', () => {
     });
     settings.wordsCategories = ['cat-1'];
     settings.trainerPrefs.words.directionMode = 'de_to_ru';
-    settings.trainerPrefs.numbers.range = { presetIds: ['100-1000'] };
+    settings.trainerPrefs.numbers.range = { min: 20, max: 500 };
     settings.trainerPrefs.srs.words = false;
     setAccountTrainerSettings(settings, 'learner-1');
 
@@ -26,7 +26,7 @@ describe('account trainer settings store', () => {
       directionMode: 'de_to_ru',
       selectedCats: ['cat-1'],
     });
-    expect(getAccountSettingValue('numbers_range')).toEqual({ presetIds: ['100-1000'] });
+    expect(getAccountSettingValue('numbers_range')).toEqual({ min: 20, max: 500 });
     expect(getAccountSettingValue('words_use_srs')).toBe(false);
   });
 

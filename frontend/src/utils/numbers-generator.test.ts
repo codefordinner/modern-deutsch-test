@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { germanNumberVariants, numberToGerman, randomNumberFromRanges, randomNumberInRange } from './numbers-generator';
+import { describe, expect, it } from 'vitest';
+import { germanNumberVariants, numberToGerman, randomNumberInRange } from './numbers-generator';
 
 describe('German number edge cases', () => {
   it.each([
@@ -36,23 +36,5 @@ describe('randomNumberInRange', () => {
 
   it('allows the only number in a single-value range', () => {
     expect(randomNumberInRange(5, 5, 5)).toBe(5);
-  });
-});
-
-describe('randomNumberFromRanges', () => {
-  it('draws numbers from the combined ranges and does not repeat the previous value', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    expect(randomNumberFromRanges([{ min: 0, max: 2 }, { min: 10, max: 12 }], 0)).toBe(1);
-    vi.restoreAllMocks();
-  });
-
-  it('includes the end of the last selected range', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.999999);
-    expect(randomNumberFromRanges([{ min: 0, max: 2 }, { min: 10, max: 12 }])).toBe(12);
-    vi.restoreAllMocks();
-  });
-
-  it('rejects an empty range list', () => {
-    expect(() => randomNumberFromRanges([])).toThrow(RangeError);
   });
 });

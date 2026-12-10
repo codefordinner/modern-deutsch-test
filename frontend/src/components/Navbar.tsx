@@ -20,8 +20,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [{ dailyGoal }] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const visibleTabs = APP_TABS.filter((tab) => tab.surface === 'primary' || (isAdmin && tab.id === 'admin'));
-  const isTrainerTab = getTabDefinition(activeTab).surface === 'trainer';
-  const activePrimary = isTrainerTab
+  const activePrimary = getTabDefinition(activeTab).surface === 'trainer'
     ? 'trainers'
     : activeTab;
 
@@ -70,18 +69,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           <div className="header-actions">
-            {!isTrainerTab && (
-              <button
-                type="button"
-                className="nav-settings-btn"
-                onClick={onOpenSettings}
-                aria-label="Настройки приложения"
-                title="Настройки приложения"
-              >
-                <Settings size={18} aria-hidden="true" />
-                <span>Настройки</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className="nav-settings-btn"
+              onClick={onOpenSettings}
+              aria-label="Настройки приложения"
+              title="Настройки приложения"
+            >
+              <Settings size={18} aria-hidden="true" />
+              <span>Настройки</span>
+            </button>
             {dailyGoal > 0 && (
               <span
                 className={`daily-chip ${answeredToday >= dailyGoal ? 'is-done' : ''}`}
