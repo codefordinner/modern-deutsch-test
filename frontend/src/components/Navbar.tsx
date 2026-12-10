@@ -24,7 +24,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       <header className="app-header">
-        <a className="sr-only" href="#main">Перейти к содержимому</a>
+        <a
+          className="sr-only"
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById('main')?.focus();
+          }}
+        >
+          Перейти к содержимому
+        </a>
         <div className="header-inner">
           <a className="brand-area" href={tabHref('trainers')} aria-label="BlitzDeutsch — на главную">
             <img className="brand-logo" src="/icons/blitzdeutsch-logo.svg" alt="" aria-hidden="true" />

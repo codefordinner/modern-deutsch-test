@@ -192,7 +192,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     const ok = selectedCase === expected;
     setRequiredCaseInput(selectedCase);
     const expectedWithQuestions = `${labels[expected]} — вопросы: ${questions[expected]}`;
-    setFeedback({ isCorrect: ok, message: `${card.verb.de} → ${expectedWithQuestions}`, checks: [{ user: labels[selectedCase], expected: expectedWithQuestions, isCorrect: ok, label: 'case' }] });
+    setFeedback({ isCorrect: ok, message: `${card.verb.de} → ${expectedWithQuestions}`, checks: [{ user: labels[selectedCase], expected: expectedWithQuestions, isCorrect: ok, label: 'case', kind: 'case' }] });
     recordResult(ok);
   };
 

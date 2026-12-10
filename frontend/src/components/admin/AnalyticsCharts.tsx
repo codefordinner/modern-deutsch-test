@@ -27,16 +27,19 @@ export const ColumnChart: React.FC<ColumnChartProps> = ({ items, unit, ariaLabel
 
   return (
     <div>
-      <div className="achart" role="img" aria-label={`${ariaLabel}. Всего: ${total} ${unit}.`} onMouseLeave={() => setActive(null)}>
+      <div className="achart" onMouseLeave={() => setActive(null)}>
         {items.map((item, i) => (
-          <div
+          <button
+            type="button"
             key={i}
             className={`achart-col ${item.value === 0 ? 'is-zero' : ''} ${active === i ? 'is-active' : ''}`}
+            aria-label={`${item.title}: ${item.value} ${unit}`}
             onMouseEnter={() => setActive(i)}
+            onFocus={() => setActive(i)}
             onClick={() => setActive(i)}
           >
             <span className="achart-bar" style={{ height: `${(item.value / max) * 100}%` }} />
-          </div>
+          </button>
         ))}
       </div>
       <div className="achart-axis" aria-hidden="true">

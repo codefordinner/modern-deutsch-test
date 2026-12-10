@@ -34,9 +34,9 @@ export function TrainerCatalog() {
         <h2 id="trainer-catalog-title">Что будем тренировать?</h2>
         <p>Выберите режим и продолжайте заниматься в своём темпе.</p>
       </div>
-      {groups.map((group) => (
-        <section className="trainer-group" key={group.title} aria-labelledby={`trainer-group-${group.title}`}>
-          <h3 id={`trainer-group-${group.title}`}>{group.title}</h3>
+      {groups.map((group, index) => (
+        <section className="trainer-group" key={group.title} aria-labelledby={`trainer-group-${index}`}>
+          <h3 id={`trainer-group-${index}`}>{group.title}</h3>
           <div className="trainer-card-grid">
             {group.tabs.map((id) => {
               const tab = APP_TABS.find((item) => item.id === id);

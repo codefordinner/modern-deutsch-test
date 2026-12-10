@@ -92,7 +92,7 @@ export const FeedbackBox: React.FC<FeedbackBoxProps> = ({ feedback, action }) =>
                     <strong>{check.expected}</strong>
                   </span>
                 </div>
-              ) : check.label === 'case' ? (
+              ) : check.kind === 'case' ? (
                 <CaseAnswer key={i} check={check} />
               ) : (
                 <AnswerComparison key={i} check={check} />

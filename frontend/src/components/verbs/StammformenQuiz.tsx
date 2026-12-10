@@ -99,6 +99,7 @@ export const StammformenQuiz: React.FC<StammformenQuizProps> = ({
             className="text-input"
             value={hilfsverbInput}
             onChange={(e) => onHilfsverbChange(e.target.value)}
+            aria-label="Вспомогательный глагол"
           >
             <option value="haben">haben</option>
             <option value="sein">sein</option>

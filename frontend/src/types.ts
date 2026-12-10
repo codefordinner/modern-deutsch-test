@@ -88,6 +88,8 @@ export interface ScoreState {
 export interface AnswerCheck {
   /** Optional heading, e.g. "Präteritum" when several fields are checked at once. */
   label?: string;
+  /** Renders a structured answer such as a selected grammatical case. */
+  kind?: 'case';
   /** Exactly what the user typed / picked. */
   user: string;
   /** The correct answer, as it should be displayed. */
