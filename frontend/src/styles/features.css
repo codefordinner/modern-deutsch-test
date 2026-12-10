@@ -7,6 +7,12 @@
   --article-das: #10b981;
 }
 
+html.light {
+  --article-der: #2563eb;
+  --article-die: #dc2626;
+  --article-das: #047857;
+}
+
 .article-word { font-weight: inherit; }
 .article-word--der { color: var(--article-der); }
 .article-word--die { color: var(--article-die); }

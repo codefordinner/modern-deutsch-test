@@ -108,6 +108,15 @@ export function numberToGerman(n: number): string {
 
 export const numberToGermanWords = numberToGerman;
 
+export function randomNumberInRange(min: number, max: number, previous?: number): number {
+  const range = max - min + 1;
+  let value = min + Math.floor(Math.random() * range);
+  if (range > 1 && value === previous) {
+    value = min + ((value - min + 1 + Math.floor(Math.random() * (range - 1))) % range);
+  }
+  return value;
+}
+
 /**
  * Every accepted spelling of `n`: the canonical one from `numberToGerman` plus
  * the common ones where the leading "ein" of "einhundert" / "eintausend" is

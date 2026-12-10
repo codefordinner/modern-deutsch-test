@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sliders } from 'lucide-react';
 import { NumbersQuizCard } from './numbers/NumbersQuizCard';
 import { NumbersRangeModal } from './numbers/NumbersRangeModal';
 import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { oneOf, usePersistentState } from '../hooks/usePersistentState';
-import { germanNumberVariants } from '../utils/numbers-generator';
+import { germanNumberVariants, randomNumberInRange } from '../utils/numbers-generator';
 import { pickClosestAnswer } from '../utils/answerDiff';
 import { answersMatch, cleanText, currentMatchOptions, parseTypedInteger } from '../utils/answerMatch';
 import type { NumberRangeSettings, Feedback } from '../types';
@@ -38,10 +38,14 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
     'num_to_de',
     sanitizeDirection
   );
-  const [activeDirection, setActiveDirection] = useState<'de_to_num' | 'num_to_de'>('num_to_de');
   const [settings, setSettings] = usePersistentState<NumberRangeSettings>('numbers_range', DEFAULT_RANGE, sanitizeRange);
+  const [activeDirection, setActiveDirection] = useState<'de_to_num' | 'num_to_de'>(() =>
+    directionMode === 'mixed' ? (Math.random() > 0.5 ? 'num_to_de' : 'de_to_num') : directionMode
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [currentNum, setCurrentNum] = useState<number>(0);
+  const [currentNum, setCurrentNum] = useState<number>(() => randomNumberInRange(settings.min, settings.max));
+  const currentNumRef = useRef(currentNum);
+  const isInitialQuestionEffect = useRef(true);
   const [userInput, setUserInput] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
@@ -53,7 +57,8 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
 
   const nextQuestion = useCallback(() => {
     const { min, max } = settings;
-    const num = Math.floor(Math.random() * (max - min + 1)) + min;
+    const num = randomNumberInRange(min, max, currentNumRef.current);
+    currentNumRef.current = num;
     setCurrentNum(num);
     setUserInput('');
     setFeedback(null);
@@ -69,7 +74,12 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) nextQuestion();
+      if (!active) return;
+      if (isInitialQuestionEffect.current) {
+        isInitialQuestionEffect.current = false;
+        return;
+      }
+      nextQuestion();
     });
     return () => { active = false; };
   }, [nextQuestion]);

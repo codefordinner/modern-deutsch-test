@@ -43,7 +43,9 @@ export const NumbersQuizCard: React.FC<NumbersQuizCardProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{isGermanToDigits ? expectedGerman : currentNumber.toLocaleString('de-DE')}</h2>
+        <h2 className="question-text" lang={isGermanToDigits ? 'de' : 'de-DE'}>
+          {isGermanToDigits ? expectedGerman : currentNumber.toLocaleString('de-DE')}
+        </h2>
         {(isGermanToDigits || feedback !== null) && <button
           type="button"
           className="icon-btn quiz-audio-btn"

@@ -422,8 +422,6 @@ body {
   max-width: 100%;
   word-break: break-word;
   overflow-wrap: anywhere;
-  hyphens: auto;
-  -webkit-hyphens: auto;
 }
 
 .question-subtext {

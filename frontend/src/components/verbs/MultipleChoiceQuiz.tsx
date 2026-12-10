@@ -38,7 +38,7 @@ export const MultipleChoiceQuiz: React.FC<MultipleChoiceQuizProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{verb.de}</h2>
+        <h2 className="question-text" lang="de">{verb.de}</h2>
         <button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить">
           <Volume2 size={18} />
         </button>
@@ -53,7 +53,7 @@ export const MultipleChoiceQuiz: React.FC<MultipleChoiceQuizProps> = ({
             disabled={feedback !== null}
             onClick={() => onSelectOption(opt)}
           >
-            {opt}
+            <span lang="de">{opt}</span>
           </button>
         ))}
       </div>

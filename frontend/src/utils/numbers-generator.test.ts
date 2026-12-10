@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { germanNumberVariants, numberToGerman } from './numbers-generator';
+import { germanNumberVariants, numberToGerman, randomNumberInRange } from './numbers-generator';
 
 describe('German number edge cases', () => {
   it.each([
@@ -26,5 +26,15 @@ describe('German number edge cases', () => {
     expect(germanNumberVariants(100000)).toContain('hunderttausend');
     expect(germanNumberVariants(101000)).not.toContain('einhunderttausend');
     expect(germanNumberVariants(1000001)).toEqual(['eine Million eins']);
+  });
+});
+
+describe('randomNumberInRange', () => {
+  it('does not repeat the previous number when the range has alternatives', () => {
+    expect(randomNumberInRange(4, 6, 5)).not.toBe(5);
+  });
+
+  it('allows the only number in a single-value range', () => {
+    expect(randomNumberInRange(5, 5, 5)).toBe(5);
   });
 });

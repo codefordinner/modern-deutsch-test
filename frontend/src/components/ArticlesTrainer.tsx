@@ -173,7 +173,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
         </div>
 
         <div className="question-title-row">
-          <h2 className="question-text">{parts.noun}</h2>
+          <h2 className="question-text" lang="de">{parts.noun}</h2>
           <button
             type="button"
             className="icon-btn"
@@ -214,7 +214,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
             <FeedbackBox
               feedback={{
                 isCorrect: picked === parts.article,
-                message: `${parts.article} ${parts.noun} — ${current.ru}${current.plural ? ` (${current.plural})` : ''}`,
+                 message: `${parts.article} ${parts.noun} — ${current.ru}${current.plural ? ` (${current.plural})` : ''}`,
               }}
             />
             <button type="button" className="btn-primary" onClick={nextWord} autoFocus={uiSettings.autoFocus}>

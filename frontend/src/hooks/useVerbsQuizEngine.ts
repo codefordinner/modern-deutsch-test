@@ -47,7 +47,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const [praeteritumInput, setPraeteritumInput] = useState('');
   const [partizip2Input, setPartizip2Input] = useState('');
   const [hilfsverbInput, setHilfsverbInput] = useState('haben');
-  const [requiredCaseInput, setRequiredCaseInput] = useState('nominativ');
+  const [requiredCaseInput, setRequiredCaseInput] = useState('');
   const [mcOptions, setMcOptions] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [selectedPool, setSelectedPool] = useState<VerbCard[] | null>(null);
@@ -75,7 +75,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     setPraeteritumInput('');
     setPartizip2Input('');
     setHilfsverbInput('haben');
-    setRequiredCaseInput('nominativ');
+    setRequiredCaseInput('');
     setFeedback(null);
 
     const chosen = pickCard(pool, (card) => card.key);

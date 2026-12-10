@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Tag,
@@ -71,6 +71,13 @@ const readAdminRoute = (): { tab: AdminTab; category: string } => {
 };
 
 export const AdminPanel: React.FC = () => {
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const confirm = useConfirm();
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
@@ -366,18 +373,22 @@ export const AdminPanel: React.FC = () => {
     const deadline = Date.now() + 30 * 60_000;
     try {
       while (Date.now() < deadline) {
+        if (!isMountedRef.current) return;
         const job = await getAIBulkJob(id);
+        if (!isMountedRef.current) return;
         if (job.status === "completed" || job.status === "failed") {
           onFinished(job);
           return;
         }
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
       }
+      if (!isMountedRef.current) return;
       showToast(
         "Задача ИИ ещё выполняется. Её состояние доступно в логах ИИ.",
         "info",
       );
     } catch (error) {
+      if (!isMountedRef.current) return;
       reportError(error, "Не удалось обновить состояние задачи ИИ");
     }
   };

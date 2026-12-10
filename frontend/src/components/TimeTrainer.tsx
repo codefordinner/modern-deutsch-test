@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { HelpCircle, Clock, Sparkles } from 'lucide-react';
 import { TimeFlashCard } from './time/TimeFlashCard';
 import { TimeRulesModal } from './time/TimeRulesModal';
@@ -19,7 +19,8 @@ export const TimeTrainer: React.FC = () => {
     sanitizeDisplayMode
   );
   const [stepMode, setStepMode] = usePersistentState<StepMode>('time_step_mode', 'any', sanitizeStepMode);
-  const [time, setTime] = useState({ hours: 14, minutes: 28 });
+  const [time, setTime] = useState(() => generateRandomTime(stepMode));
+  const isInitialQuestionEffect = useRef(true);
   const [isRevealed, setIsRevealed] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
 
@@ -32,7 +33,12 @@ export const TimeTrainer: React.FC = () => {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) nextQuestion();
+      if (!active) return;
+      if (isInitialQuestionEffect.current) {
+        isInitialQuestionEffect.current = false;
+        return;
+      }
+      nextQuestion();
     });
     return () => { active = false; };
   }, [nextQuestion]);
