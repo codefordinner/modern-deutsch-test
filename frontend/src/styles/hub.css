@@ -4,6 +4,59 @@
   padding: 18px 0 48px;
 }
 
+.trainer-page-heading {
+  width: min(100%, 920px);
+  margin: 0 auto 18px;
+  padding-top: 12px;
+}
+
+.trainer-back-link,
+.trainer-goal-unset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.trainer-back-link:hover,
+.trainer-goal-unset:hover {
+  text-decoration: underline;
+}
+
+.trainer-page-heading h2 {
+  margin: 8px 0 10px;
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem);
+}
+
+.trainer-goal-mini {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.trainer-goal-mini-track {
+  flex: 0 0 min(180px, 35vw);
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+}
+
+.trainer-goal-mini-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-primary);
+}
+
+.trainer-goal-mini-track span.is-done {
+  background: var(--success);
+}
+
 .hub-heading {
   margin-bottom: 30px;
 }

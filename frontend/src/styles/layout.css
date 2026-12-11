@@ -276,8 +276,8 @@
   }
 }
 
-/* Very narrow phones: the daily goal chip is also shown in the "Статистика" window. */
-@media (max-width: 400px) {
+/* On phones, the goal is shown in the active trainer and on the progress page. */
+@media (max-width: 640px) {
   .app-header .daily-chip {
     display: none;
   }
