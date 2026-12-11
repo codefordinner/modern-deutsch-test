@@ -158,6 +158,16 @@
   list-style-position: inside;
 }
 
+.settings-disclosure > summary > span:first-child {
+  margin-right: 0.5rem;
+}
+
+.settings-local-badge {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
 .settings-disclosure[open] > summary {
   margin-bottom: 0.2rem;
 }

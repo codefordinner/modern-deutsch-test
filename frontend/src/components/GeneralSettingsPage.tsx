@@ -234,7 +234,10 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
         )}
 
         <details className="settings-card settings-disclosure">
-          <summary>Внешний вид и звук</summary>
+          <summary>
+            <span>Внешний вид и звук</span>
+            <span className="settings-local-badge">Только на этом устройстве</span>
+          </summary>
           <label className="setting-toggle">
             <input type="checkbox" checked={settings.highlightArticles} onChange={(event) => updateSettings({ highlightArticles: event.target.checked })} />
             <span><span className="setting-toggle-title"><Palette size={15} /> Подсвечивать артикли</span><span className="setting-toggle-desc">der — синий, die — красный, das — зелёный.</span></span>
@@ -250,7 +253,10 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
         </details>
 
         <details className="settings-card settings-disclosure">
-          <summary>Ввод и удобство</summary>
+          <summary>
+            <span>Ввод и удобство</span>
+            <span className="settings-local-badge">Только на этом устройстве</span>
+          </summary>
           <label className="setting-toggle">
             <input type="checkbox" checked={settings.showUmlautBar} onChange={(event) => updateSettings({ showUmlautBar: event.target.checked })} />
             <span><span className="setting-toggle-title"><Type size={15} /> Панель умлаутов (ä ö ü ß)</span><span className="setting-toggle-desc">Удобно, если на клавиатуре телефона нет немецких букв.</span></span>

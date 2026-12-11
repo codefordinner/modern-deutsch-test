@@ -333,7 +333,7 @@ export function ProfilePage({ scores, resetScore, isAdmin, onOpenSettings, onOpe
         </button>
         <button className="profile-action" type="button" onClick={onToggleTheme}>
           <span className="profile-action-icon"><SunMoon size={19} aria-hidden="true" /></span>
-          <span><strong>Оформление</strong><small>Сейчас включена {isDark ? 'тёмная' : 'светлая'} тема</small></span>
+          <span><strong>Оформление</strong><small>Только на этом устройстве · Сейчас включена {isDark ? 'тёмная' : 'светлая'} тема</small></span>
           <ArrowRight size={17} aria-hidden="true" />
         </button>
         {!hideLogout && <button className="profile-action profile-action--danger" type="button" onClick={onLogout}>
