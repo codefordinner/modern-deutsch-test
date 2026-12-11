@@ -113,7 +113,7 @@ export function ProgressPage({ scores, onOpenReminders }: ProgressPageProps) {
         <div className="progress-goal-icon"><Target size={22} aria-hidden="true" /></div>
         <div className="progress-goal-content">
           <div className="progress-goal-heading">
-            <div><h3 id="daily-goal-title">Цель на сегодня</h3><p>{dailyGoal > 0 ? 'Ответы во всех тренажёрах' : 'Цель пока не настроена'}</p></div>
+            <div><h3 id="daily-goal-title">Цель на сегодня</h3><p>{dailyGoal > 0 ? 'Ответы за сегодня во всех тренажёрах' : 'Цель пока не настроена'}</p></div>
             <strong>{dailyGoal > 0 ? `${answeredToday} / ${dailyGoal}` : `${answeredToday} ответов`}</strong>
           </div>
           {dailyGoal > 0 && (
@@ -277,7 +277,7 @@ export function ProgressPage({ scores, onOpenReminders }: ProgressPageProps) {
         }
       </section>
       <section className="trainer-group" aria-labelledby="progress-by-trainer">
-        <h3 id="progress-by-trainer">По тренажёрам</h3>
+        <h3 id="progress-by-trainer">По тренажёрам за всё время</h3>
         <div className="progress-list">
           {Object.entries(scores).map(([id, score]) => {
             const tabId = id as keyof Scores;
