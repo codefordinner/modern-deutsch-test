@@ -149,7 +149,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
       />
 
       {isModalOpen && (
-        <NumbersRangeModal settings={settings} onClose={() => setIsModalOpen(false)} onSave={setSettings} />
+        <NumbersRangeModal settings={settings} onClose={() => setIsModalOpen(false)} onChange={setSettings} />
       )}
     </div>
   );
