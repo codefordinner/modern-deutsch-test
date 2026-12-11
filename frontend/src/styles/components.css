@@ -1050,6 +1050,22 @@
   color: var(--text-secondary);
 }
 
+.srs-explanation-details {
+  margin: -6px 0 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.srs-explanation-details summary {
+  width: fit-content;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.srs-explanation-details p {
+  margin: 8px 0 0;
+}
+
 .srs-toggle {
   margin-bottom: 16px;
 }

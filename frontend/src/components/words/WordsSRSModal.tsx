@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal } from '../Modal';
 import { SRSBoxStats } from '../srs/SRSBoxStats';
 import { SRSDueControls, SRSPoolProgress, SRSResetButton, SRSToggle } from '../srs/SRSControls';
+import { SRSExplanation } from '../srs/SRSExplanation';
 import type { Word, SRSRecord } from '../../types';
 
 interface WordsSRSModalProps {
@@ -29,17 +30,17 @@ export const WordsSRSModal: React.FC<WordsSRSModalProps> = ({
   return (
     <Modal title="Интервальное повторение (SRS Лейтнера)" size="md" onClose={onClose}>
       <div className="modal-body">
-        <p className="srs-intro">
+        <SRSExplanation details={`\
           Каждое направление (рус→нем / нем→рус) и каждая форма слова (база, множественное число, женский род)
           отслеживаются отдельно и распределяются по 5 ящикам. Сначала по вероятностям (указаны ниже) выбирается ящик, затем случайная карточка из него. Правильный ответ поднимает
           карточку не более чем на один ящик в день, ошибка возвращает в Ящик 1.
-        </p>
+        `} />
 
         <SRSToggle
           checked={useSRS}
           onChange={onToggleUseSRS}
           onLabel="Включено: сложные слова повторяются чаще"
-          offLabel="Отключено: чистый случайный выбор (рандом без ящиков)"
+          offLabel="Отключено: выбор без расписания повторений"
         />
 
         <SRSPoolProgress keys={poolKeys} srsState={srsState} scope={scope} />

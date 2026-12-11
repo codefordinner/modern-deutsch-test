@@ -77,9 +77,9 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
       <div className="question-header">
         <span className="question-prompt-label">{promptLabel}</span>
         {useSRS ? (
-          <span className={`leitner-badge box-${boxNum}`}>Ящик {boxNum}</span>
+          <span className={`leitner-badge box-${boxNum}`} title="Чем выше ящик, тем реже карточка">Ящик {boxNum}</span>
         ) : (
-          <span className="leitner-badge leitner-badge--random">🎲 Рандом</span>
+          <span className="leitner-badge leitner-badge--random">Без SRS</span>
         )}
       </div>
 

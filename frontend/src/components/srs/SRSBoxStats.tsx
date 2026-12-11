@@ -35,7 +35,9 @@ export const SRSBoxStats: React.FC<SRSBoxStatsProps> = ({ keys, srsState }) => {
     <div className="srs-boxes">
       {BOXES.map((box) => (
         <div key={box} className="srs-box-row">
-          <span className="srs-box-label">{BOX_LABELS[box]} · ~{boxProbabilityPercent(box, weights)}%</span>
+          <span className="srs-box-label" title="Чем выше ящик, тем реже карточка">
+            {BOX_LABELS[box]} · ~{boxProbabilityPercent(box, weights)}%
+          </span>
           <span className={`leitner-badge box-${box}`}>{counts[box]} карточек</span>
         </div>
       ))}

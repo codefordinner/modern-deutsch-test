@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Modal } from '../Modal';
 import { SRSBoxStats } from '../srs/SRSBoxStats';
 import { SRSDueControls, SRSResetButton, SRSToggle } from '../srs/SRSControls';
+import { SRSExplanation } from '../srs/SRSExplanation';
 import { buildVerbCards } from '../../utils/verbCards';
 import type { Word, SRSRecord } from '../../types';
 
@@ -30,12 +31,12 @@ export const VerbsSRSModal: React.FC<VerbsSRSModalProps> = ({
   return (
     <Modal title="SRS Лейтнера для глаголов" size="md" onClose={onClose}>
       <div className="modal-body">
-        <p className="srs-intro">
+        <SRSExplanation details={`\
           Каждая форма глагола отслеживается отдельно и распределяется по 5 ящикам: Спряжение Präsens и обратное угадывание инфинитива по форме Präsens (отдельно для каждого лица: ich, du, er/sie/es, ihr; для wir и sie/Sie обратной карточки нет, если форма совпадает с инфинитивом), угадывание инфинитива по Präteritum, угадывание инфинитива по Partizip II, 3 формы (Stammformen) и тест.
           Например, если вы хорошо выучили форму "ihr", это никак не влияет на ящик формы "du" — у каждой формы свой независимый прогресс. То же самое верно и для направлений: прогресс по "Спряжению" не влияет на прогресс по "Форма → Инфинитив" того же глагола.
           Сначала по вероятностям (указаны ниже) выбирается ящик, затем случайная карточка из него. При правильном ответе карточка поднимается не более чем на один ящик в день, при ошибке возвращается в Ящик 1.
           Учитываются только формы, которые реально заполнены в базе — если у глагола не указан, например, Partizip II, он просто не попадает в соответствующий режим.
-        </p>
+        `} />
 
         {keys.length === 0 && (
           <div className="panel panel--warning">
@@ -47,7 +48,7 @@ export const VerbsSRSModal: React.FC<VerbsSRSModalProps> = ({
           checked={useSRS}
           onChange={onToggleUseSRS}
           onLabel="Включено: глаголы повторяются по ящикам"
-          offLabel="Отключено: чистый случайный выбор (рандом)"
+          offLabel="Отключено: выбор без расписания повторений"
         />
 
         <SRSDueControls keys={keys} srsState={srsState} useSRS={useSRS} />

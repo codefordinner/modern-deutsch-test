@@ -165,9 +165,9 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
         <div className="question-header">
           <span className="question-prompt-label">Какой артикль?</span>
           {useSRS ? (
-            <span className={`leitner-badge box-${boxNumber}`}>Ящик {boxNumber}</span>
+            <span className={`leitner-badge box-${boxNumber}`} title="Чем выше ящик, тем реже карточка">Ящик {boxNumber}</span>
           ) : (
-            <span className="leitner-badge leitner-badge--random">🎲 Рандом</span>
+            <span className="leitner-badge leitner-badge--random">Без SRS</span>
           )}
         </div>
 
