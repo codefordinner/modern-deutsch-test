@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, Focus, Keyboard, Languages, Layers, Palette, Plus, RefreshCw, Tag, Type, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Bell, Focus, Keyboard, Languages, Palette, Plus, RefreshCw, Tag, Type, Volume2, X } from 'lucide-react';
 import { useUISettings } from '../hooks/useUISettings';
 import { useSyncStatus } from '../hooks/useSrsSync';
 import { getErrorMessage } from '../api/request';
@@ -232,14 +232,6 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
             </button>
           </form>
         )}
-
-        <details className="settings-card settings-disclosure">
-          <summary>Обучение</summary>
-          <label className="setting-toggle">
-            <input type="checkbox" checked={settings.useAdminSrsPromotionThreshold} onChange={(event) => updateSettings({ useAdminSrsPromotionThreshold: event.target.checked })} />
-            <span><span className="setting-toggle-title"><Layers size={15} /> Учитывать порог повышения ящика</span><span className="setting-toggle-desc">Использовать число правильных ответов, заданное администратором. Настройка действует только на этом устройстве.</span></span>
-          </label>
-        </details>
 
         <details className="settings-card settings-disclosure">
           <summary>Внешний вид и звук</summary>

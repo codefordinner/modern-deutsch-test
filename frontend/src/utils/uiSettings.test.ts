@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_UI_SETTINGS, subscribeUISettings } from './uiSettings';
+import { DEFAULT_UI_SETTINGS, getUISettings, subscribeUISettings } from './uiSettings';
 
 describe('subscribeUISettings', () => {
   afterEach(() => {
@@ -37,5 +37,23 @@ describe('subscribeUISettings', () => {
     listeners.get('storage')?.({ key: 'theme' } as StorageEvent);
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('getUISettings', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('ignores the removed SRS promotion preference in saved settings', () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn(() => JSON.stringify({
+        ...DEFAULT_UI_SETTINGS,
+        useAdminSrsPromotionThreshold: true,
+      })),
+    });
+
+    expect(getUISettings()).toEqual(DEFAULT_UI_SETTINGS);
   });
 });
