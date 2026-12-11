@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, Focus, Keyboard, Languages, Layers, Palette, Plus, RefreshCw, Tag, Target, Type, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Bell, Focus, Keyboard, Languages, Layers, Palette, Plus, RefreshCw, Tag, Type, Volume2, X } from 'lucide-react';
 import { useUISettings } from '../hooks/useUISettings';
-import { MAX_DAILY_GOAL, useStudyPrefs } from '../utils/studyPrefs';
 import { useSyncStatus } from '../hooks/useSrsSync';
-import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../utils/srsSync';
 import { getErrorMessage } from '../api/request';
 import { getReminderPreferences, saveReminderPreferences, type ReminderPreferences } from '../api/reminders';
 import { validateReminderSchedule } from '../utils/reminderValidation';
@@ -18,12 +16,7 @@ const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 
 export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClose, isLearnerSignedIn, focusReminders }) => {
   const [settings, updateSettings] = useUISettings();
-  const [prefs, setPrefs] = useStudyPrefs();
   const syncStatus = useSyncStatus();
-  const [goalDraft, setGoalDraft] = useState(String(prefs.dailyGoal));
-  const [goalSaving, setGoalSaving] = useState(false);
-  const [goalStatus, setGoalStatus] = useState('');
-  const [goalError, setGoalError] = useState('');
   const [reminders, setReminders] = useState<ReminderPreferences>({
     mode: 'off',
     schedule: [{ time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }],
@@ -100,34 +93,10 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
     }
   };
 
-  const saveDailyGoal = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setGoalStatus('');
-    setGoalError('');
-    const goal = Number(goalDraft);
-    if (!Number.isInteger(goal) || goal < 0 || goal > MAX_DAILY_GOAL) {
-      setGoalError(`Укажите целое число от 0 до ${MAX_DAILY_GOAL}.`);
-      return;
-    }
-    if (!isLearnerSignedIn) {
-      setGoalError('Войдите через Telegram, чтобы сохранить цель в аккаунте.');
-      return;
-    }
-
-    setPrefs({ dailyGoal: Number(goalDraft) });
-    markSyncSettingsChanged();
-    setGoalSaving(true);
-    await syncNow();
-    const status = getSyncStatus();
-    if (status.state === 'error') setGoalError(`${status.message}. Проверьте соединение и вход в аккаунт, затем сохраните цель ещё раз.`);
-    else setGoalStatus('Цель сохранена.');
-    setGoalSaving(false);
-  };
-
   return (
     <section className="hub-page settings-page" aria-labelledby="general-settings-title">
       <button type="button" className="settings-back" onClick={onClose}>
-        <ArrowLeft size={18} aria-hidden="true" /> Профиль
+        <ArrowLeft size={18} aria-hidden="true" /> Назад
       </button>
       <div className="hub-heading">
         <span className="hub-eyebrow">BlitzDeutsch</span>
@@ -136,35 +105,6 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
       </div>
 
       <div className="settings-page-content">
-        <form className="settings-card" aria-labelledby="goal-setting-title" method="post" onSubmit={(event) => void saveDailyGoal(event)}>
-          <label className="setting-toggle-title" htmlFor="daily-goal-input" id="goal-setting-title">
-            <Target size={16} /> Цель на день
-          </label>
-          <input
-            id="daily-goal-input"
-            name="dailyGoal"
-            type="number"
-            inputMode="numeric"
-            className="text-input w-full"
-            min={0}
-            max={MAX_DAILY_GOAL}
-            step={1}
-            required
-            value={goalDraft}
-            onChange={(event) => {
-              setGoalDraft(event.target.value);
-              setGoalStatus('');
-              setGoalError('');
-            }}
-          />
-          <span className="setting-toggle-desc">Ответы во всех тренажёрах. 0 — без цели.</span>
-          {goalError && <p className="status-msg status-msg--error" role="alert">{goalError}</p>}
-          {goalStatus && <p className="status-msg status-msg--success" role="status">{goalStatus}</p>}
-          <button type="submit" className="btn-secondary" disabled={goalSaving}>
-            {goalSaving ? 'Сохраняем…' : 'Сохранить цель'}
-          </button>
-        </form>
-
         {isLearnerSignedIn && (
           <form
             className="settings-card reminder-settings"

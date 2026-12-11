@@ -323,7 +323,7 @@ export function ProfilePage({ scores, resetScore, isAdmin, onOpenSettings, onOpe
       <div className="profile-actions">
         <button className="profile-action" type="button" onClick={onOpenSettings}>
           <span className="profile-action-icon"><Settings size={19} aria-hidden="true" /></span>
-          <span><strong>Настройки приложения</strong><small>Цель, звук, клавиатура и вид тренажёров</small></span>
+          <span><strong>Настройки приложения</strong><small>Звук, клавиатура и внешний вид тренажёров</small></span>
           <ArrowRight size={17} aria-hidden="true" />
         </button>
         <button className="profile-action" type="button" onClick={onOpenReminders}>
