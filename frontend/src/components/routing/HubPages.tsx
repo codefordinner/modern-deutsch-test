@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Bell, LogOut, Settings, SunMoon, Target } from 'lucide-react';
-import { APP_TABS } from '../../config/tabs';
-import type { AppTab, ScoredTab } from '../../config/tabs';
+import { ArrowRight, Bell, LogOut, RotateCcw, Settings, SunMoon, Target } from 'lucide-react';
+import { APP_TABS, SCORED_TABS } from '../../config/tabs';
+import type { AppTab } from '../../config/tabs';
 import type { Scores } from '../../hooks/useScores';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
 import { tabHref } from '../../hooks/useHashRoute';
@@ -62,12 +62,10 @@ export function TrainerCatalog() {
 
 interface ProgressPageProps {
   scores: Scores;
-  onResetScore: (tab: keyof Scores) => void;
   onOpenReminders: () => void;
 }
 
-export function ProgressPage({ scores, onResetScore, onOpenReminders }: ProgressPageProps) {
-  const confirm = useConfirm();
+export function ProgressPage({ scores, onOpenReminders }: ProgressPageProps) {
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -282,32 +280,15 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
         <h3 id="progress-by-trainer">По тренажёрам</h3>
         <div className="progress-list">
           {Object.entries(scores).map(([id, score]) => {
-            const tabId = id as ScoredTab;
+            const tabId = id as keyof Scores;
             const percent = score.total ? Math.round((score.correct / score.total) * 100) : 0;
-              return (
-                <div className="progress-row" key={id}>
-                  <a href={tabHref(tabId)}>
-                    <span>{APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId}</span>
-                    <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </a>
-                  <button
-                    type="button"
-                    className="btn-secondary btn-xs"
-                    onClick={async () => {
-                      if (await confirm('Сбросить статистику этого тренажёра? Все ответы и точность будут обнулены.', {
-                        title: 'Сбросить прогресс',
-                        confirmLabel: 'Сбросить',
-                        danger: true,
-                      })) {
-                        onResetScore(tabId);
-                      }
-                    }}
-                  >
-                    Сбросить
-                  </button>
-                </div>
-              );
+            return (
+              <a className="progress-row" href={tabHref(tabId)} key={id}>
+                <span>{APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId}</span>
+                <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
+                <ArrowRight size={16} aria-hidden="true" />
+              </a>
+            );
           })}
         </div>
       </section>
@@ -316,6 +297,8 @@ export function ProgressPage({ scores, onResetScore, onOpenReminders }: Progress
 }
 
 interface ProfilePageProps {
+  scores: Scores;
+  resetScore: (tab: keyof Scores) => void;
   isAdmin: boolean;
   onOpenSettings: () => void;
   onOpenReminders: () => void;
@@ -325,7 +308,8 @@ interface ProfilePageProps {
   hideLogout: boolean;
 }
 
-export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
+export function ProfilePage({ scores, resetScore, isAdmin, onOpenSettings, onOpenReminders, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
+  const confirm = useConfirm();
   return (
     <section className="hub-page" aria-labelledby="profile-title">
       <div className="profile-heading-row">
@@ -358,6 +342,35 @@ export function ProfilePage({ isAdmin, onOpenSettings, onOpenReminders, onToggle
           <ArrowRight size={17} aria-hidden="true" />
         </button>}
       </div>
+      <section className="profile-data" aria-labelledby="profile-data-title">
+        <h3 id="profile-data-title">Данные</h3>
+        <p>Статистика тренажёров за всё время синхронизируется с аккаунтом.</p>
+        <div className="profile-data-list">
+          {SCORED_TABS.map((tabId) => {
+            const trainerName = APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId;
+            const score = scores[tabId];
+            return (
+              <div className="profile-data-row" key={tabId}>
+                <span>{trainerName}</span>
+                <span>{score.correct}/{score.total}</span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={async () => {
+                    if (await confirm(`Сбросить статистику тренажёра «${trainerName}»? Все ответы и точность этого тренажёра будут обнулены.`, {
+                      title: 'Сбросить статистику',
+                      confirmLabel: 'Сбросить',
+                      danger: true,
+                    })) resetScore(tabId);
+                  }}
+                >
+                  <RotateCcw size={15} aria-hidden="true" /> Сбросить
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </section>
   );
 }

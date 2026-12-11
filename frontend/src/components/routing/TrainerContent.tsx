@@ -32,8 +32,8 @@ interface TrainerContentProps {
 /** Keeps the app shell independent from the growing list of trainer screens. */
 export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetScore, onOpenReminders, profileProps }: TrainerContentProps) {
   if (activeTab === 'trainers') return <TrainerCatalog />;
-  if (activeTab === 'progress') return <ProgressPage scores={scores} onResetScore={resetScore} onOpenReminders={onOpenReminders} />;
-  if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
+  if (activeTab === 'progress') return <ProgressPage scores={scores} onOpenReminders={onOpenReminders} />;
+  if (activeTab === 'profile') return <ProfilePage {...profileProps} scores={scores} resetScore={resetScore} />;
   if (activeTab === 'numbers') return <NumbersTrainer onAnswer={onAnswer} />;
   if (activeTab === 'words') return <WordsTrainer onAnswer={onAnswer} />;
   if (activeTab === 'articles') return <ArticlesTrainer onAnswer={onAnswer} />;
