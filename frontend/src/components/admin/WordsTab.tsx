@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Edit2, Trash2, Search, Sparkles, CheckCircle } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Sparkles, CheckCircle, Download } from 'lucide-react';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import { wordCategories } from '../../utils/wordCategories';
 import type { Word, Category, PartOfSpeech } from '../../types';
@@ -7,12 +7,15 @@ import { useConfirm } from '../../hooks/useConfirm';
 
 interface WordsTabProps {
   words: Word[];
+  isLoading: boolean;
+  hasData: boolean;
   categories: Category[];
   search: string;
   selectedCategory: string;
   onSearchChange: (v: string) => void;
   onCategoryChange: (v: string) => void;
   onAddWord: () => void;
+  onExportWords: () => void;
   onEditWord: (word: Word) => void;
   onDeleteWord: (id: string) => void;
   /** Bulk actions resolve to `true` when they succeeded (the selection is then cleared). */
@@ -27,12 +30,15 @@ const WORDS_PER_PAGE = 50;
 
 export const WordsTab: React.FC<WordsTabProps> = ({
   words,
+  isLoading,
+  hasData,
   categories,
   search,
   selectedCategory,
   onSearchChange,
   onCategoryChange,
   onAddWord,
+  onExportWords,
   onEditWord,
   onDeleteWord,
   onBulkCategory,
@@ -107,23 +113,34 @@ export const WordsTab: React.FC<WordsTabProps> = ({
             ))}
           </select>
         </div>
-        <button className="btn-primary" onClick={onAddWord}>
-          <Plus size={16} /> Добавить слово
-        </button>
+        <div className="word-toolbar-actions">
+          <button type="button" className="btn-secondary" onClick={onExportWords}>
+            <Download size={16} /> Экспорт JSON
+          </button>
+          <button type="button" className="btn-primary" onClick={onAddWord}>
+            <Plus size={16} /> Добавить слово
+          </button>
+        </div>
       </div>
 
       {pageCount > 1 && (
-        <nav className="table-pagination" aria-label="Страницы словаря">
-          <span>Показаны {currentPage * WORDS_PER_PAGE + 1}–{Math.min((currentPage + 1) * WORDS_PER_PAGE, words.length)} из {words.length}</span>
-          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0}>Назад</button>
-          <span>Страница {currentPage + 1} из {pageCount}</span>
-          <button type="button" className="btn-secondary btn-xs" onClick={() => setPage(currentPage + 1)} disabled={currentPage + 1 >= pageCount}>Дальше</button>
-        </nav>
+        <WordsPagination
+          page={currentPage}
+          pageCount={pageCount}
+          wordsCount={words.length}
+          onPageChange={setPage}
+        />
       )}
-      {words.length > 0 && !allFilteredSelected && (
-        <div className="table-pagination">
-          <span>Выбрать все слова, подходящие под фильтр</span>
-          <button type="button" className="btn-secondary btn-xs" onClick={() => setSelected(new Set(words.map((word) => word.id)))}>
+      {allPageSelected && !allFilteredSelected && (
+        <div className="select-all-banner" role="status" aria-live="polite">
+          <span>
+            Выбраны {selectedIds.length} слов на странице. Выбрать все {words.length} слов по фильтру?
+          </span>
+          <button
+            type="button"
+            className="btn-secondary btn-xs"
+            onClick={() => setSelected(new Set(words.map((word) => word.id)))}
+          >
             Выбрать все {words.length}
           </button>
         </div>
@@ -196,8 +213,18 @@ export const WordsTab: React.FC<WordsTabProps> = ({
             </tr>
           </thead>
           <tbody>
-            {words.length === 0 ? (
-              <tr><td colSpan={6} className="empty-cell">Слова не найдены</td></tr>
+            {isLoading ? (
+              <tr><td colSpan={6} className="empty-cell" role="status">Загрузка словаря…</td></tr>
+            ) : words.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="empty-cell">
+                  {!hasData
+                    ? 'Не удалось загрузить словарь'
+                    : search.trim() || selectedCategory !== 'all'
+                      ? 'По заданным условиям слова не найдены'
+                      : 'В словаре пока нет слов'}
+                </td>
+              </tr>
             ) : (
               pageWords.map((w) => (
                 <tr key={w.id}>
@@ -233,6 +260,34 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           </tbody>
         </table>
       </div>
+      {pageCount > 1 && (
+        <WordsPagination
+          page={currentPage}
+          pageCount={pageCount}
+          wordsCount={words.length}
+          onPageChange={setPage}
+        />
+      )}
     </div>
   );
 };
+
+const WordsPagination: React.FC<{
+  page: number;
+  pageCount: number;
+  wordsCount: number;
+  onPageChange: (page: number) => void;
+}> = ({ page, pageCount, wordsCount, onPageChange }) => (
+  <nav className="table-pagination" aria-label="Страницы словаря">
+    <span>
+      Показаны {page * WORDS_PER_PAGE + 1}–{Math.min((page + 1) * WORDS_PER_PAGE, wordsCount)} из {wordsCount}
+    </span>
+    <button type="button" className="btn-secondary btn-xs" onClick={() => onPageChange(page - 1)} disabled={page === 0}>
+      Назад
+    </button>
+    <span>Страница {page + 1} из {pageCount}</span>
+    <button type="button" className="btn-secondary btn-xs" onClick={() => onPageChange(page + 1)} disabled={page + 1 >= pageCount}>
+      Дальше
+    </button>
+  </nav>
+);

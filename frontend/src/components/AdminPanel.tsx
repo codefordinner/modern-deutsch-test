@@ -16,7 +16,6 @@ import { PicturesTab } from "./admin/PicturesTab";
 import { AISettingsTab } from "./admin/AISettingsTab";
 import { WordsTab } from "./admin/WordsTab";
 import { CategoriesTab } from "./admin/CategoriesTab";
-import { ImportExportTab } from "./admin/ImportExportTab";
 import { ImportReviewCard } from "./admin/ImportReviewCard";
 import { WordFillCard } from "./admin/WordFillCard";
 import { DuplicatesTab } from "./admin/DuplicatesTab";
@@ -42,6 +41,7 @@ import {
   detectRequiredCasesViaAI,
   redistributeCategoriesViaAI,
   getAIBulkJob,
+  exportWords,
 } from "../api/adminWords";
 import { invalidateQueries } from "../api/queryCache";
 import {
@@ -142,7 +142,12 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
 
   // Shared with the trainers (see hooks/useDictionary.ts): editing here refreshes what they show too.
   const { categories, error: categoriesError } = useCategories();
-  const { words: allWords, error: wordsError } = useWords();
+  const {
+    words: allWords,
+    error: wordsError,
+    isLoading: wordsLoading,
+    hasData: wordsHaveData,
+  } = useWords();
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -176,6 +181,28 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const refreshAll = () => {
     refreshCategories();
     refreshDictionary();
+  };
+
+  const handleExportWords = async () => {
+    try {
+      const data = await exportWords();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `deutsch-words-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      window.setTimeout(() => {
+        link.remove();
+        URL.revokeObjectURL(url);
+      }, 1000);
+    } catch (error) {
+      reportError(error, "Не удалось экспортировать словарь");
+    }
   };
 
   const handleDeleteWord = async (id: string) => {
@@ -469,6 +496,8 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       {tab === "words" && (
         <WordsTab
           words={words}
+          isLoading={wordsLoading}
+          hasData={wordsHaveData}
           categories={categories}
           search={search}
           selectedCategory={category}
@@ -478,6 +507,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
             setEditingWord(null);
             setIsWordOpen(true);
           }}
+          onExportWords={handleExportWords}
           onEditWord={(w) => {
             setEditingWord(w);
             setIsWordOpen(true);
@@ -508,9 +538,8 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
         <div className="import-stack">
           <WordFillCard categories={categories} onRefresh={refreshAll} />
           <details className="import-manual">
-            <summary>Ручной импорт / экспорт (JSON и текст)</summary>
+            <summary>Ручной импорт слов</summary>
             <div className="import-stack">
-              <ImportExportTab categories={categories} onRefresh={refreshAll} />
               <ImportReviewCard
                 categories={categories}
                 onRefresh={refreshAll}

@@ -1138,6 +1138,27 @@
   margin-bottom: 16px;
 }
 
+.word-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.select-all-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 0.65rem;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  text-align: center;
+}
+
 .table-pagination {
   display: flex;
   justify-content: flex-end;
