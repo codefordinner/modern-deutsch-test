@@ -27,6 +27,7 @@ interface WordsTabProps {
 }
 
 const WORDS_PER_PAGE = 50;
+const AI_ESTIMATED_BATCH_SIZE = 40;
 
 export const WordsTab: React.FC<WordsTabProps> = ({
   words,
@@ -61,6 +62,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
   const pageWords = words.slice(currentPage * WORDS_PER_PAGE, (currentPage + 1) * WORDS_PER_PAGE);
   const allPageSelected = pageWords.length > 0 && pageWords.every((word) => selected.has(word.id));
+  const estimatedAiRequests = Math.ceil(selectedIds.length / AI_ESTIMATED_BATCH_SIZE);
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -182,17 +184,31 @@ export const WordsTab: React.FC<WordsTabProps> = ({
             </button>
           </div>
 
+          <details className="bulk-ai-actions">
+            <summary><Sparkles size={14} /> ИИ</summary>
+            <div className="bulk-ai-menu" role="group" aria-label="Действия с помощью ИИ">
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onAIAction('categories', selectedIds))}>
+                <Sparkles size={14} /> Категории через ИИ <span>≈ {estimatedAiRequests} запр.</span>
+              </button>
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onAIAction('cases', selectedIds))}>
+                <Sparkles size={14} /> Падежи через ИИ <span>≈ {estimatedAiRequests} запр.</span>
+              </button>
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onCheckWords(selectedIds))}>
+                <CheckCircle size={14} /> Проверить слова полностью <span>≈ {estimatedAiRequests} запр.</span>
+              </button>
+              <small>
+                Оценка по 40 словам на запрос. Размер пакета настраивается в профиле ИИ; повторные запросы могут увеличить число.
+              </small>
+            </div>
+          </details>
           <button
             type="button"
-            className="btn-secondary btn-danger-text"
+            className="btn-secondary btn-danger-text bulk-delete-action"
             disabled={busy}
             onClick={() => void confirm(`Удалить выбранные слова (${selectedIds.length})? Это нельзя отменить.`, { title: 'Удалить слова', confirmLabel: 'Удалить', danger: true }).then((ok) => { if (ok) void run(() => onBulkDelete(selectedIds)); })}
           >
             <Trash2 size={14} /> Удалить
           </button>
-          <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onAIAction('categories', selectedIds))}><Sparkles size={14} /> Категории через ИИ</button>
-          <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onAIAction('cases', selectedIds))}><Sparkles size={14} /> Падежи через ИИ</button>
-          <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onCheckWords(selectedIds))}><CheckCircle size={14} /> Проверить слова полностью</button>
           <button type="button" className="btn-secondary" onClick={() => setSelected(new Set())}>Снять выбор</button>
         </div>
       )}
