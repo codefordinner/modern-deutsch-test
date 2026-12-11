@@ -61,11 +61,10 @@ export function TrainerCatalog() {
 }
 
 interface ProgressPageProps {
-  scores: Scores;
   onOpenReminders: () => void;
 }
 
-export function ProgressPage({ scores, onOpenReminders }: ProgressPageProps) {
+export function ProgressPage({ onOpenReminders }: ProgressPageProps) {
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -275,22 +274,6 @@ export function ProgressPage({ scores, onOpenReminders }: ProgressPageProps) {
               })()}
             </figure>
         }
-      </section>
-      <section className="trainer-group" aria-labelledby="progress-by-trainer">
-        <h3 id="progress-by-trainer">По тренажёрам за всё время</h3>
-        <div className="progress-list">
-          {Object.entries(scores).map(([id, score]) => {
-            const tabId = id as keyof Scores;
-            const percent = score.total ? Math.round((score.correct / score.total) * 100) : 0;
-            return (
-              <a className="progress-row" href={tabHref(tabId)} key={id}>
-                <span>{APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId}</span>
-                <strong>{score.total ? `${percent}% · ${score.correct}/${score.total}` : 'Пока нет ответов'}</strong>
-                <ArrowRight size={16} aria-hidden="true" />
-              </a>
-            );
-          })}
-        </div>
       </section>
     </section>
   );

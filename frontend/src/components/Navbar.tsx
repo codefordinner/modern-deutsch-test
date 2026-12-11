@@ -66,7 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           <div className="header-actions">
-            {dailyGoal > 0 && (
+            {dailyGoal > 0 && getTabDefinition(activeTab).surface !== 'trainer' && (
               <span
                 className={`daily-chip ${answeredToday >= dailyGoal ? 'is-done' : ''}`}
                 title={`Цель на сегодня: ${answeredToday} из ${dailyGoal} ответов`}
