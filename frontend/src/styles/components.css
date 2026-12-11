@@ -1118,6 +1118,17 @@
   margin-bottom: 20px;
 }
 
+.admin-navigation {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
+.admin-navigation > .mode-switch + .mode-switch {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
 .section-toolbar {
   display: flex;
   justify-content: space-between;

@@ -194,6 +194,10 @@
     margin-bottom: 12px;
   }
 
+  body .app-container .admin-navigation {
+    min-width: 0;
+  }
+
   body .app-container .mode-switch {
     flex: 1 1 0;
   }

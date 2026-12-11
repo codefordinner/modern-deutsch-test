@@ -57,6 +57,54 @@ import { ADMIN_TABS, type SharedAdminTab } from "@sprachfunke/shared";
 import { useConfirm } from "../hooks/useConfirm";
 
 type AdminTab = SharedAdminTab;
+type AdminGroup = "dictionary" | "content" | "ai" | "system";
+
+const ADMIN_GROUPS: ReadonlyArray<{
+  value: AdminGroup;
+  label: string;
+  tabs: ReadonlyArray<{ value: AdminTab; label: string; icon: React.ReactNode }>;
+}> = [
+  {
+    value: "dictionary",
+    label: "Словарь",
+    tabs: [
+      { value: "words", label: "Слова", icon: <BookOpen size={14} /> },
+      { value: "categories", label: "Категории", icon: <Tag size={14} /> },
+      { value: "duplicates", label: "Дубликаты", icon: <Copy size={14} /> },
+      {
+        value: "import",
+        label: "Импорт / Экспорт",
+        icon: <ArrowLeftRight size={14} />,
+      },
+    ],
+  },
+  {
+    value: "content",
+    label: "Контент",
+    tabs: [
+      { value: "pictures", label: "Картинки", icon: <Images size={14} /> },
+      { value: "audio", label: "Озвучка", icon: <AudioLines size={14} /> },
+    ],
+  },
+  {
+    value: "ai",
+    label: "ИИ",
+    tabs: [
+      { value: "ai-settings", label: "Настройки", icon: <Bot size={14} /> },
+      { value: "ai-logs", label: "Логи ИИ", icon: <FileText size={14} /> },
+    ],
+  },
+  {
+    value: "system",
+    label: "Система",
+    tabs: [
+      { value: "srs", label: "Ящики SRS", icon: <Layers size={14} /> },
+      { value: "analytics", label: "Аналитика", icon: <BarChart3 size={14} /> },
+      { value: "users", label: "Пользователи", icon: <Users size={14} /> },
+    ],
+  },
+];
+
 const readAdminRoute = (): { tab: AdminTab; category: string } => {
   if (typeof window === "undefined") return { tab: "words", category: "all" };
   const match = /^#\/?admin(?:\?([^#]*))?$/.exec(window.location.hash);
@@ -81,6 +129,9 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const confirm = useConfirm();
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
+  const activeGroup =
+    ADMIN_GROUPS.find((group) => group.tabs.some((item) => item.value === tab)) ??
+    ADMIN_GROUPS[0];
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [category, setCategory] = useState(initialRoute.category);
@@ -396,60 +447,23 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   return (
     <div>
       <div className="admin-toolbar">
-        <ModeSwitch<AdminTab>
-          ariaLabel="Раздел админки"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "words", label: "Слова", icon: <BookOpen size={14} /> },
-            {
-              value: "categories",
-              label: "Категории",
-              icon: <Tag size={14} />,
-            },
-            {
-              value: "import",
-              label: "Импорт / Экспорт",
-              icon: <ArrowLeftRight size={14} />,
-            },
-            {
-              value: "duplicates",
-              label: "Дубликаты",
-              icon: <Copy size={14} />,
-            },
-            { value: "srs", label: "Ящики SRS", icon: <Layers size={14} /> },
-            {
-              value: "audio",
-              label: "Озвучка",
-              icon: <AudioLines size={14} />,
-            },
-            {
-              value: "pictures",
-              label: "Картинки",
-              icon: <Images size={14} />,
-            },
-            {
-              value: "ai-settings",
-              label: "Настройки ИИ",
-              icon: <Bot size={14} />,
-            },
-            {
-              value: "ai-logs",
-              label: "Логи ИИ",
-              icon: <FileText size={14} />,
-            },
-            {
-              value: "analytics",
-              label: "Аналитика",
-              icon: <BarChart3 size={14} />,
-            },
-            {
-              value: "users",
-              label: "Пользователи",
-              icon: <Users size={14} />,
-            },
-          ]}
-        />
+        <div className="admin-navigation">
+          <ModeSwitch<AdminGroup>
+            ariaLabel="Группа разделов админки"
+            value={activeGroup.value}
+            onChange={(group) => {
+              const nextGroup = ADMIN_GROUPS.find((item) => item.value === group);
+              if (nextGroup) setTab(nextGroup.tabs[0].value);
+            }}
+            options={ADMIN_GROUPS.map(({ value, label }) => ({ value, label }))}
+          />
+          <ModeSwitch<AdminTab>
+            ariaLabel={`Раздел админки: ${activeGroup.label}`}
+            value={tab}
+            onChange={setTab}
+            options={activeGroup.tabs}
+          />
+        </div>
       </div>
 
       {tab === "words" && (
