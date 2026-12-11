@@ -6,6 +6,8 @@ import { buildVerbCards } from '../../utils/verbCards';
 import type { PraesensSubMode, VerbQuizMode } from '../../hooks/useVerbsQuizEngine';
 import type { Word, SRSRecord } from '../../types';
 
+type VerbModeOption = VerbQuizMode | `praesens_${PraesensSubMode}`;
+
 interface VerbsSettingsModalProps {
   verbs: Word[];
   mode: VerbQuizMode;
@@ -32,41 +34,37 @@ export const VerbsSettingsModal: React.FC<VerbsSettingsModalProps> = ({
   onResetSRS,
 }) => {
   const keys = useMemo(() => buildVerbCards(verbs).map((card) => card.key), [verbs]);
+  const selectedMode: VerbModeOption = mode === 'praesens' ? `praesens_${praesensSubMode}` : mode;
+  const handleModeChange = (nextMode: VerbModeOption) => {
+    if (nextMode.startsWith('praesens_')) {
+      onModeChange('praesens');
+      onSubModeChange(nextMode.slice('praesens_'.length) as PraesensSubMode);
+      return;
+    }
+    onModeChange(nextMode as VerbQuizMode);
+  };
 
   return (
     <Modal title="Настройки тренировки глаголов" size="md" onClose={onClose}>
       <div className="modal-body modal-body--stack">
         <div className="settings-stack">
           <div className="settings-group-title">Режим тренировки</div>
-          <ModeSwitch<VerbQuizMode>
+          <ModeSwitch<VerbModeOption>
             ariaLabel="Режим тренировки"
-            value={mode}
-            onChange={onModeChange}
+            value={selectedMode}
+            onChange={handleModeChange}
             options={[
               { value: 'stammformen', label: '3 Формы (Stammformen)', short: '3 Формы' },
-              { value: 'praesens', label: 'Спряжение / Форма → Инфинитив', short: 'Спряжение / Форма → Инф.' },
+              { value: 'praesens_praesens', label: 'Спряжение' },
+              { value: 'praesens_form_to_infinitive', label: 'Форма → инфинитив' },
+              { value: 'praesens_both', label: 'Смешанно' },
               { value: 'multiple_choice', label: 'Тест (4 варианта)', short: 'Тест (4 варианта)' },
               { value: 'required_case', label: 'Управление (падеж)', short: 'Падеж' },
             ]}
           />
-          {mode === 'praesens' && (
-            <div className="settings-stack">
-              <div className="settings-group-title">Направление в режиме Präsens</div>
-              <ModeSwitch<PraesensSubMode>
-                ariaLabel="Направление в режиме Präsens"
-                value={praesensSubMode}
-                onChange={onSubModeChange}
-                options={[
-                  { value: 'both', label: 'Вперемешку' },
-                  { value: 'praesens', label: 'Только Спряжение', short: 'Только спряжение' },
-                  { value: 'form_to_infinitive', label: 'Только Форма → Инфинитив', short: 'Только форма → инфинитив' },
-                ]}
-              />
-              {praesensSubMode !== 'praesens' && (
-                <div className="muted-note">
-                  «Форма → Инфинитив» показывает форму Präsens, Präteritum или Partizip II — в зависимости от заполненных данных.
-                </div>
-              )}
+          {selectedMode === 'praesens_form_to_infinitive' && (
+            <div className="muted-note">
+              Показывается форма Präsens, Präteritum или Partizip II — в зависимости от заполненных данных.
             </div>
           )}
         </div>

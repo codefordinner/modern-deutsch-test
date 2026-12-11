@@ -86,6 +86,13 @@ html.light {
 
 @media (hover: none) { .article-btn-key { display: none; } }
 
+.article-keyboard-hint {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
 /* ---- Required case quiz ---- */
 .case-grid {
   display: grid;

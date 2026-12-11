@@ -207,6 +207,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
             );
           })}
         </div>
+        <p className="article-keyboard-hint">Клавиши 1 · 2 · 3</p>
 
         {picked && (
           <div className="mc-result">
