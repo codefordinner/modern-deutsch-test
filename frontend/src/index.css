@@ -380,6 +380,20 @@ body {
   border-color: var(--accent-primary);
 }
 
+.mode-pill-badge {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  margin-inline-start: 2px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1;
+}
+
 /* Question Area */
 .question-card {
   display: flex;

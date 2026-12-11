@@ -6,6 +6,7 @@ export interface ModeOption<T extends string> {
   /** Shorter text for the compact (phone) dropdown. */
   short?: string;
   icon?: React.ReactNode;
+  badge?: number;
 }
 
 interface ModeSwitchProps<T extends string> {
@@ -30,9 +31,11 @@ export function ModeSwitch<T extends string>({ options, value, onChange, ariaLab
             type="button"
             className={`mode-pill ${value === o.value ? 'active' : ''}`}
             aria-pressed={value === o.value}
+            aria-label={o.badge ? `${o.label}, активных задач: ${o.badge}` : undefined}
             onClick={() => onChange(o.value)}
           >
             {o.icon} {o.label}
+            {!!o.badge && <span className="mode-pill-badge" aria-hidden="true">{o.badge}</span>}
           </button>
         ))}
       </div>
@@ -43,7 +46,9 @@ export function ModeSwitch<T extends string>({ options, value, onChange, ariaLab
         onChange={(e) => onChange(e.target.value as T)}
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.short ?? o.label}</option>
+          <option key={o.value} value={o.value}>
+            {o.short ?? o.label}{o.badge ? ` (${o.badge})` : ''}
+          </option>
         ))}
       </select>
     </div>

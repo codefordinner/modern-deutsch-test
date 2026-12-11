@@ -41,8 +41,10 @@ import {
   detectRequiredCasesViaAI,
   redistributeCategoriesViaAI,
   getAIBulkJob,
+  getAIBulkJobs,
   exportWords,
 } from "../api/adminWords";
+import { fetchAIQueue } from "../api/settings";
 import { invalidateQueries } from "../api/queryCache";
 import {
   CATEGORIES_KEY,
@@ -129,6 +131,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const confirm = useConfirm();
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
+  const [activeAITasks, setActiveAITasks] = useState(0);
   const activeGroup =
     ADMIN_GROUPS.find((group) => group.tabs.some((item) => item.value === tab)) ??
     ADMIN_GROUPS[0];
@@ -148,6 +151,36 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
     isLoading: wordsLoading,
     hasData: wordsHaveData,
   } = useWords();
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    const refreshActiveAITasks = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const [bulkResult, queue] = await Promise.all([getAIBulkJobs(), fetchAIQueue()]);
+        if (!active) return;
+        const activeBulkJobs = bulkResult.jobs.filter(
+          (job) => job.status === "queued" || job.status === "running",
+        ).length;
+        const activeQueueItems = queue.items.filter(
+          (item) => item.status === "queued" || item.status === "running",
+        ).length;
+        setActiveAITasks(activeBulkJobs + activeQueueItems);
+      } catch {
+        // Keep the latest known count if a temporary refresh fails.
+      } finally {
+        inFlight = false;
+      }
+    };
+    void refreshActiveAITasks();
+    const interval = window.setInterval(() => void refreshActiveAITasks(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -488,7 +521,11 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
             ariaLabel={`Раздел админки: ${activeGroup.label}`}
             value={tab}
             onChange={setTab}
-            options={activeGroup.tabs}
+            options={activeGroup.tabs.map((item) =>
+              item.value === "ai-logs"
+                ? { ...item, badge: activeAITasks }
+                : item,
+            )}
           />
         </div>
       </div>
