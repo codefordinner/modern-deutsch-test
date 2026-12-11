@@ -129,7 +129,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         />
         <ToolbarButton
           icon={<Sliders size={15} />}
-          label={`Диапазон: ${settings.min} – ${settings.max}`}
+          label="Настройки"
           compactLabel={`${settings.min}–${settings.max}`}
           onClick={() => setIsModalOpen(true)}
         />

@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
-import { BookOpen, Layers, RefreshCw } from 'lucide-react';
+import { BookOpen, Sliders, RefreshCw } from 'lucide-react';
 import { VerbsTableModal } from './verbs/VerbsTableModal';
-import { VerbsSRSModal } from './verbs/VerbsSRSModal';
+import { VerbsSettingsModal } from './verbs/VerbsSettingsModal';
 import { PraesensQuiz } from './verbs/PraesensQuiz';
 import { StammformenQuiz } from './verbs/StammformenQuiz';
 import { MultipleChoiceQuiz } from './verbs/MultipleChoiceQuiz';
 import { FormToInfinitiveQuiz } from './verbs/FormToInfinitiveQuiz';
 import { RequiredCaseQuiz } from './verbs/RequiredCaseQuiz';
 import { SRSIdleCard } from './srs/SRSIdleCard';
-import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { useVerbsQuizEngine } from '../hooks/useVerbsQuizEngine';
-import type { PraesensSubMode, VerbQuizMode } from '../hooks/useVerbsQuizEngine';
+import type { VerbQuizMode } from '../hooks/useVerbsQuizEngine';
 import { insertAtSelection } from '../utils/textInsertion';
 
 export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ onAnswer }) => {
@@ -27,7 +26,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
   } = useVerbsQuizEngine(onAnswer);
 
   const [isTableOpen, setIsTableOpen] = useState(false);
-  const [isSrsOpen, setIsSrsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const insertChar = (char: string, input: HTMLInputElement | null) => {
     const { value, caret } = insertAtSelection(userInput, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
     setUserInput(value);
@@ -44,45 +43,11 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
   return (
     <div>
       <div className="trainer-toolbar">
-        <ModeSwitch<VerbQuizMode>
-          ariaLabel="Режим тренировки"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'stammformen', label: '3 Формы (Stammformen)', short: '3 Формы' },
-            { value: 'praesens', label: 'Спряжение / Форма → Инфинитив', short: 'Спряжение / Форма → Инф.' },
-            { value: 'multiple_choice', label: 'Тест (4 варианта)', short: 'Тест (4 варианта)' },
-            { value: 'required_case', label: 'Управление (падеж)', short: 'Падеж' },
-          ]}
-        />
         <div className="toolbar-actions">
-          <ToolbarButton icon={<Layers size={15} />} label="SRS" onClick={() => setIsSrsOpen(true)} />
+          <ToolbarButton icon={<Sliders size={15} />} label="Настройки" onClick={() => setIsSettingsOpen(true)} />
           <ToolbarButton icon={<BookOpen size={15} />} label="Таблица глаголов" onClick={() => setIsTableOpen(true)} />
         </div>
       </div>
-
-      {mode === 'praesens' && (
-        <div className="submode-bar">
-          <div className="submode-row">
-            <span className="submode-label">Направление:</span>
-            <ModeSwitch<PraesensSubMode>
-              ariaLabel="Направление"
-              value={praesensSubMode}
-              onChange={handleSetPraesensSubMode}
-              options={[
-                { value: 'both', label: 'Вперемешку' },
-                { value: 'praesens', label: 'Только Спряжение', short: 'Только спряжение' },
-                { value: 'form_to_infinitive', label: 'Только Форма → Инфинитив', short: 'Только форма → инфинитив' },
-              ]}
-            />
-          </div>
-          {praesensSubMode !== 'praesens' && (
-            <div className="submode-hint">
-              «Форма → Инфинитив» показывает форму Präsens (по лицам), Präteritum или Partizip II — в зависимости от того, что заполнено у глагола.
-            </div>
-          )}
-        </div>
-      )}
 
       {isLoading ? (
         <div className="card state-card state-card--compact">Загрузка глаголов...</div>
@@ -138,12 +103,16 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
       )}
 
       {isTableOpen && <VerbsTableModal verbs={verbs} onClose={() => setIsTableOpen(false)} />}
-      {isSrsOpen && (
-        <VerbsSRSModal
+      {isSettingsOpen && (
+        <VerbsSettingsModal
           verbs={verbs}
+          mode={mode}
+          praesensSubMode={praesensSubMode}
           srsState={srsMap}
           useSRS={useSRS}
-          onClose={() => setIsSrsOpen(false)}
+          onClose={() => setIsSettingsOpen(false)}
+          onModeChange={setMode}
+          onSubModeChange={handleSetPraesensSubMode}
           onResetSRS={resetSRS}
           onToggleUseSRS={setUseSRS}
         />

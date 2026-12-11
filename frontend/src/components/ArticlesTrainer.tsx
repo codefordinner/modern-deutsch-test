@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Layers, RefreshCw, Tag, Volume2 } from 'lucide-react';
-import { ArticlesSRSModal } from './articles/ArticlesSRSModal';
-import { ArticlesCategoriesModal } from './articles/ArticlesCategoriesModal';
+import { Sliders, RefreshCw, Volume2 } from 'lucide-react';
 import { FeedbackBox } from './FeedbackBox';
 import { SRSIdleCard } from './srs/SRSIdleCard';
+import { SRSSettingsSection } from './srs/SRSSettingsSection';
+import { Modal } from './Modal';
 import { ToolbarButton } from './ToolbarButton';
 import { getErrorMessage } from '../api/request';
 import { useCategories, useWords } from '../hooks/useDictionary';
@@ -55,7 +55,6 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
   const [current, setCurrent] = useState<Word | null>(null);
   const [picked, setPicked] = useState<Article | null>(null);
   const [isSrsOpen, setIsSrsOpen] = useState(false);
-  const [isCatsOpen, setIsCatsOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState<Word[] | null>(null);
 
   const nouns = useMemo(() => words.filter(isArticleNoun), [words]);
@@ -99,14 +98,14 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
   // Keys 1 / 2 / 3 answer; "Дальше" holds focus, so Enter / Space move on without a handler here.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isSrsOpen || isCatsOpen || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isSrsOpen || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
       const index = ['1', '2', '3'].indexOf(event.key);
       if (index >= 0) answer(ARTICLES[index]);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [answer, isSrsOpen, isCatsOpen]);
+  }, [answer, isSrsOpen]);
 
   const loadError = !hasData && error !== undefined ? getErrorMessage(error, 'Не удалось загрузить слова') : null;
   const boxNumber = (current ? srsMap[articleSrsKey(current.id)]?.box : undefined) ?? 1;
@@ -142,7 +141,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
           <p className="state-text state-text--narrow">Выберите нужные категории или включите все сразу.</p>
           <div className="state-actions">
             <button className="btn-primary" onClick={() => setSavedCategories(['all'])}>Выбрать все категории</button>
-            <button className="btn-secondary" onClick={() => setIsCatsOpen(true)}>Выбрать категории</button>
+            <button className="btn-secondary" onClick={() => setIsSrsOpen(true)}>Выбрать категории</button>
           </div>
         </div>
       );
@@ -154,7 +153,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
           <h3 className="state-title">В выбранных категориях нет подходящих слов</h3>
           <div className="state-actions">
             <button className="btn-primary" onClick={() => setSavedCategories(['all'])}>Все категории</button>
-            <button className="btn-secondary" onClick={() => setIsCatsOpen(true)}>Выбрать категории</button>
+            <button className="btn-secondary" onClick={() => setIsSrsOpen(true)}>Выбрать категории</button>
           </div>
         </div>
       );
@@ -226,46 +225,65 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
     );
   };
 
-  const categoriesLabel = `Категории: ${isAllCategories ? 'все' : selectedCats.length}`;
-
   return (
     <div>
       <div className="trainer-toolbar">
         <div className="toolbar-actions">
-          <ToolbarButton
-            icon={<Tag size={15} />}
-            label={categoriesLabel}
-            compactLabel={isAllCategories ? 'Все' : String(selectedCats.length)}
-            onClick={() => setIsCatsOpen(true)}
-          />
-        </div>
-        <div className="toolbar-actions">
-          <ToolbarButton icon={<Layers size={15} />} label="SRS" onClick={() => setIsSrsOpen(true)} />
+          <ToolbarButton icon={<Sliders size={15} />} label="Настройки" onClick={() => setIsSrsOpen(true)} />
         </div>
       </div>
 
       {renderBody()}
 
-      {isCatsOpen && (
-        <ArticlesCategoriesModal
-          categories={categories}
-          selected={selectedCats}
-          counts={nounCounts}
-          onChange={setSavedCategories}
-          onClose={() => setIsCatsOpen(false)}
-        />
-      )}
       {isSrsOpen && (
-        <ArticlesSRSModal
-          nouns={nouns}
-          srsState={srsMap}
-          useSRS={useSRS}
-          poolKeys={poolKeys}
-          scope={scope}
-          onClose={() => setIsSrsOpen(false)}
-          onResetSRS={resetSRS}
-          onToggleUseSRS={setUseSRS}
-        />
+        <Modal title="Настройки тренировки артиклей" size="md" onClose={() => setIsSrsOpen(false)}>
+          <div className="modal-body modal-body--stack">
+            <div role="group" aria-labelledby="articles-categories-title">
+              <div className="section-head">
+                <span id="articles-categories-title" className="settings-group-title">Категории ({categories.length})</span>
+                <div className="section-head-actions">
+                  <button type="button" className="btn-secondary btn-xs" onClick={() => setSavedCategories(['all'])}>Все</button>
+                  <button type="button" className="btn-secondary btn-xs" onClick={() => setSavedCategories([])}>Очистить</button>
+                </div>
+              </div>
+              <div className="category-picker">
+                {categories.map((category) => {
+                  const checked = isAllCategories || selectedCats.includes(category.id);
+                  return (
+                    <label key={category.id} className={`category-option ${checked ? 'is-checked' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          const next = isAllCategories
+                            ? categories.map((item) => item.id).filter((id) => id !== category.id)
+                            : selectedCats.includes(category.id)
+                              ? selectedCats.filter((id) => id !== category.id)
+                              : [...selectedCats, category.id];
+                          setSavedCategories(next.length === categories.length ? ['all'] : next);
+                        }}
+                      />
+                      <span className="category-option-label">{category.icon} {category.name} ({nounCounts[category.id] ?? 0})</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="muted-note category-primary-note">В скобках — существительные с артиклем. Слово из нескольких выбранных категорий задаётся один раз.</div>
+            </div>
+            <SRSSettingsSection
+              description="У каждого существительного одна карточка: «какой у него артикль?». Ошибка возвращает карточку в первый ящик, правильный ответ поднимает её не более чем на один ящик в день."
+              keys={poolKeys}
+              srsState={srsMap}
+              useSRS={useSRS}
+              scope={scope}
+              emptyMessage="Пока нет подходящих существительных с артиклем."
+              resetConfirmText="Сбросить прогресс SRS по артиклям?"
+              onToggleUseSRS={setUseSRS}
+              onResetSRS={resetSRS}
+            />
+          </div>
+          <div className="modal-footer"><button type="button" className="btn-primary" onClick={() => setIsSrsOpen(false)}>Готово</button></div>
+        </Modal>
       )}
     </div>
   );

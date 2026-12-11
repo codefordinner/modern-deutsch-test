@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { Sliders, BookOpen, Layers, RefreshCw } from 'lucide-react';
+import { Sliders, BookOpen, RefreshCw } from 'lucide-react';
 import { WordsQuizCard } from './words/WordsQuizCard';
 import { WordsDictionaryModal } from './words/WordsDictionaryModal';
-import { WordsSRSModal } from './words/WordsSRSModal';
 import { WordsSettingsModal } from './words/WordsSettingsModal';
 import { SRSIdleCard } from './srs/SRSIdleCard';
 import { ModeSwitch } from './ModeSwitch';
@@ -23,7 +22,6 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
   } = useWordsQuizEngine(onAnswer);
 
   const [isDictOpen, setIsDictOpen] = useState(false);
-  const [isSrsOpen, setIsSrsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const insertChar = (char: string, input: HTMLInputElement | null) => {
     const { value, caret } = insertAtSelection(userInput, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
@@ -47,7 +45,6 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
           ]}
         />
         <div className="toolbar-actions">
-          <ToolbarButton icon={<Layers size={15} />} label="SRS" onClick={() => setIsSrsOpen(true)} />
           <ToolbarButton icon={<BookOpen size={15} />} label="Словарь" onClick={() => setIsDictOpen(true)} />
           <ToolbarButton icon={<Sliders size={15} />} label="Настройки" onClick={() => setIsSettingsOpen(true)} />
         </div>
@@ -111,22 +108,11 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
       )}
 
       {isDictOpen && <WordsDictionaryModal words={words} categories={categories} onClose={() => setIsDictOpen(false)} />}
-      {isSrsOpen && (
-        <WordsSRSModal
-          words={words}
-          srsState={srsMap}
-          useSRS={useSRS}
-          poolKeys={poolKeys}
-          scope={scope}
-          onClose={() => setIsSrsOpen(false)}
-          onResetSRS={resetSRS}
-          onToggleUseSRS={setUseSRS}
-        />
-      )}
       {isSettingsOpen && (
         <WordsSettingsModal
           categories={categories} selectedCategories={selectedCats} requireArticle={requireArticle}
           enableBase={enableBase} enablePlural={enablePlural} enableFeminine={enableFeminine} useSRS={useSRS}
+          srsState={srsMap} poolKeys={poolKeys} scope={scope} onResetSRS={resetSRS}
           onClose={() => setIsSettingsOpen(false)} onCategoriesChange={setSelectedCats} onRequireArticleChange={setRequireArticle}
           onEnableBaseChange={setEnableBase} onEnablePluralChange={setEnablePlural} onEnableFeminineChange={setEnableFeminine}
           onUseSRSChange={setUseSRS}

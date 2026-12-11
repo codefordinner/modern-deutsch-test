@@ -1,8 +1,8 @@
 import React from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import { Modal } from '../Modal';
-import { useUISettings } from '../../hooks/useUISettings';
-import type { Category } from '../../types';
+import type { Category, SRSRecord } from '../../types';
+import { SRSSettingsSection } from '../srs/SRSSettingsSection';
 
 interface WordsSettingsModalProps {
   categories: Category[];
@@ -11,7 +11,11 @@ interface WordsSettingsModalProps {
   enableBase: boolean;
   enablePlural: boolean;
   enableFeminine: boolean;
+  srsState: Record<string, SRSRecord>;
+  poolKeys: readonly string[];
+  scope: string;
   useSRS: boolean;
+  onResetSRS: () => void;
   onClose: () => void;
   onCategoriesChange: (cats: string[]) => void;
   onRequireArticleChange: (req: boolean) => void;
@@ -28,7 +32,11 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
   enableBase,
   enablePlural,
   enableFeminine,
+  srsState,
+  poolKeys,
+  scope,
   useSRS,
+  onResetSRS,
   onClose,
   onCategoriesChange,
   onRequireArticleChange,
@@ -37,7 +45,6 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
   onEnableFeminineChange,
   onUseSRSChange,
 }) => {
-  const [uiSettings, updateUiSettings] = useUISettings();
   const isAllSelected = selectedCategories.includes('all');
 
   const toggleCategory = (id: string) => {
@@ -120,40 +127,16 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
           <span>Строго требовать артикль (der / die / das)</span>
         </label>
 
-        {/* Article colours */}
-        <label className="setting-toggle setting-toggle--center">
-          <input
-            type="checkbox"
-            checked={uiSettings.highlightArticles}
-            onChange={(e) => updateUiSettings({ highlightArticles: e.target.checked })}
-          />
-          <span>Подсвечивать артикль цветом рода (der — синий, die — красный, das — зелёный)</span>
-        </label>
-
-        {/* Category hint under the question */}
-        <label className="setting-toggle setting-toggle--center">
-          <input
-            type="checkbox"
-            checked={uiSettings.showCategoryHint}
-            onChange={(e) => updateUiSettings({ showCategoryHint: e.target.checked })}
-          />
-          <span>Показывать категорию слова под вопросом (подсказка)</span>
-        </label>
-
-        {/* SRS Mode Toggle */}
-        <div className="settings-divider">
-          <label className="setting-toggle">
-            <input type="checkbox" checked={useSRS} onChange={(e) => onUseSRSChange(e.target.checked)} />
-            <div>
-              <span className="setting-toggle-title">Интервальное повторение (SRS Лейтнера)</span>
-              <span className="setting-toggle-desc">
-                {useSRS
-                  ? 'Включено: сложные слова повторяются чаще (система 5 ящиков).'
-                  : 'Отключено: чистый случайный выбор слов (чистый рандом без ящиков).'}
-              </span>
-            </div>
-          </label>
-        </div>
+        <SRSSettingsSection
+          description="Направление и каждая форма слова отслеживаются отдельно в пяти ящиках. Правильный ответ повышает ящик, ошибка возвращает карточку в первый."
+          keys={poolKeys}
+          srsState={srsState}
+          useSRS={useSRS}
+          scope={scope}
+          resetConfirmText="Сбросить весь прогресс Лейтнера?"
+          onToggleUseSRS={onUseSRSChange}
+          onResetSRS={onResetSRS}
+        />
       </div>
 
       <div className="modal-footer">
