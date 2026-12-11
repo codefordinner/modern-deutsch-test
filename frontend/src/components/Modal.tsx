@@ -158,6 +158,9 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </div>
         {children}
+        <div className="modal-bottom-close">
+          <button type="button" className="btn-secondary" onClick={onClose}>Закрыть</button>
+        </div>
       </div>
     </div>,
     document.body

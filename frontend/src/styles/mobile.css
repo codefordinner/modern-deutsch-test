@@ -120,6 +120,14 @@ button, a, select, label, input, .mode-pill {
   .modal-content { border-radius: 16px 16px 12px 12px; }
   .modal-footer { flex-wrap: wrap; }
   .modal-footer > button { flex: 1 1 auto; }
+  .modal-bottom-close {
+    display: flex;
+    justify-content: center;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+  }
+  .modal-bottom-close > button { width: 100%; }
   .stat-cards { grid-template-columns: 1fr 1fr; }
   .hbar-count { width: 32px; }
   .digital-display { font-size: 30px; padding: 10px 20px; }

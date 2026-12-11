@@ -39,6 +39,65 @@
   margin-top: 10px;
 }
 
+.analytics-priority-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
+
+.analytics-priority-cards .stat-card {
+  border-color: var(--border-focus);
+}
+
+.analytics-details {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+}
+
+.analytics-details > summary,
+.analytics-glossary > summary {
+  padding: 14px 16px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.analytics-details[open] > summary {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.analytics-details-content {
+  display: grid;
+  gap: 18px;
+  padding: 16px;
+}
+
+.analytics-secondary-cards {
+  margin-bottom: 0;
+}
+
+.analytics-glossary {
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+}
+
+.analytics-glossary dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 16px 16px;
+}
+
+.analytics-glossary dl > div {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.35fr) 1fr;
+  gap: 8px 14px;
+}
+
+.analytics-glossary dt { font-weight: 650; }
+.analytics-glossary dd { margin: 0; color: var(--text-secondary); }
+
 /* ---- Column chart ---- */
 .achart {
   display: flex;
@@ -158,4 +217,6 @@
   .analytics-control {
     width: 100%;
   }
+  .analytics-priority-cards { grid-template-columns: 1fr; }
+  .analytics-glossary dl > div { grid-template-columns: 1fr; gap: 2px; }
 }

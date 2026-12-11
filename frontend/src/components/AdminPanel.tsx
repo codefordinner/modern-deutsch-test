@@ -282,6 +282,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       refreshAll();
     } catch (e) {
       reportError(e, "Не удалось сохранить слово");
+      throw e;
     }
   };
 

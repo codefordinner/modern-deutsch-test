@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, LoaderCircle, Search, Shield, ShieldOff, Trash2, UserRoundX, RotateCcw } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Eye, LoaderCircle, MoreHorizontal, Search, Shield, ShieldOff, Trash2, UserRoundX, RotateCcw } from 'lucide-react';
 import { deleteAdminUser, getAdminUserProgress, getAdminUsers, resetUserProgress, setUserAdmin, setUserBanned } from '../../api/adminUsers';
 import type { AdminUser, LearnerProgressSnapshot } from '../../api/adminUsers';
 import { Modal } from '../Modal';
-import { useConfirm } from '../../hooks/useConfirm';
 import { reportError, showToast } from '../../utils/toast';
 
 const dateTime = (value: string | null) => value
@@ -12,7 +11,6 @@ const dateTime = (value: string | null) => value
 const titleByTrainer: Record<string, string> = { words: 'Слова', verbs: 'Глаголы', articles: 'Артикли' };
 
 export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentUserId }) => {
-  const confirm = useConfirm();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -20,6 +18,9 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [progress, setProgress] = useState<LearnerProgressSnapshot | null>(null);
   const [progressLoading, setProgressLoading] = useState(false);
+  const [destructiveAction, setDestructiveAction] = useState<{ user: AdminUser; kind: 'reset' | 'delete' } | null>(null);
+  const [confirmationId, setConfirmationId] = useState('');
+  const confirmationInputId = useId();
   const progressRequestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -67,7 +68,11 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
   const actions = (user: AdminUser) => {
     const busy = busyId === user.id;
     const isCurrentUser = Boolean(currentUserId && currentUserId === user.id);
-    return <div className="user-admin-actions">
+    return <details className="user-actions-menu">
+      <summary aria-label={`Действия для Telegram ID ${user.telegramId}`} title="Действия">
+        <MoreHorizontal size={19} aria-hidden="true" />
+      </summary>
+      <div className="user-admin-actions">
       <button type="button" className="btn-secondary" disabled={busy} onClick={() => void openProgress(user)}><Eye size={15} /> Прогресс</button>
       {!isCurrentUser && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void perform(user, () => setUserAdmin(user.id, !user.isAdmin), user.isAdmin ? 'Права администратора сняты' : 'Права администратора выданы')}>
         {user.isAdmin ? <ShieldOff size={15} /> : <Shield size={15} />}{user.isAdmin ? 'Снять админку' : 'Выдать админку'}
@@ -75,18 +80,29 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
       <button type="button" className="btn-secondary" disabled={busy || user.isAdmin} onClick={() => void perform(user, () => setUserBanned(user.id, !user.isBanned), user.isBanned ? 'Пользователь разблокирован' : 'Пользователь заблокирован')}>
         <UserRoundX size={15} />{user.isBanned ? 'Разблокировать' : 'Заблокировать'}
       </button>
-      <button type="button" className="btn-secondary" disabled={busy || !user.hasProgress} onClick={async () => {
-        if (await confirm(`Сбросить прогресс пользователя Telegram ID ${user.telegramId}? Это удалит карточки SRS, настройки и счёт.`, { title: 'Сбросить прогресс', confirmLabel: 'Сбросить', danger: true })) {
-          await perform(user, () => resetUserProgress(user.id), 'Прогресс пользователя сброшен');
-        }
+      <button type="button" className="btn-secondary" disabled={busy || !user.hasProgress} onClick={() => {
+        setConfirmationId('');
+        setDestructiveAction({ user, kind: 'reset' });
       }}><RotateCcw size={15} /> Сбросить прогресс</button>
-      {!isCurrentUser && <button type="button" className="btn-secondary btn-danger-text" disabled={busy} onClick={async () => {
-        if (await confirm(`Удалить аккаунт Telegram ID ${user.telegramId}? Его сессии и прогресс будут удалены.`, { title: 'Удалить пользователя', confirmLabel: 'Удалить', danger: true })) {
-          await perform(user, () => deleteAdminUser(user.id), 'Пользователь удалён');
-        }
+      {!isCurrentUser && <button type="button" className="btn-secondary btn-danger-text" disabled={busy} onClick={() => {
+        setConfirmationId('');
+        setDestructiveAction({ user, kind: 'delete' });
       }}><Trash2 size={15} /> Удалить</button>}
       {busy && <LoaderCircle className="spin" size={16} aria-label="Выполняется действие" />}
-    </div>;
+      </div>
+    </details>;
+  };
+
+  const confirmDestructiveAction = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!destructiveAction || confirmationId.trim() !== destructiveAction.user.telegramId) return;
+    const { user, kind } = destructiveAction;
+    setDestructiveAction(null);
+    await perform(
+      user,
+      () => kind === 'delete' ? deleteAdminUser(user.id) : resetUserProgress(user.id),
+      kind === 'delete' ? 'Пользователь удалён' : 'Прогресс пользователя сброшен',
+    );
   };
 
   const data = progress?.data;
@@ -128,6 +144,43 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
           <p>Обучение пройдено: {data?.onboardingSeen ? 'да' : 'нет'}</p>
         </>}
       </div>
+    </Modal>}
+    {destructiveAction && <Modal
+      title={destructiveAction.kind === 'delete' ? 'Удалить пользователя?' : 'Сбросить прогресс?'}
+      onClose={() => setDestructiveAction(null)}
+      size="sm"
+      initialFocus="dialog"
+    >
+      <form className="modal-form" onSubmit={(event) => void confirmDestructiveAction(event)}>
+        <div className="modal-body modal-body--form">
+          <p>
+            {destructiveAction.kind === 'delete'
+              ? 'Аккаунт, сессии и сохранённый прогресс будут удалены без возможности восстановления.'
+              : 'Карточки SRS, настройки и счёт пользователя будут удалены.'}
+          </p>
+          <label className="field-label" htmlFor={confirmationInputId}>
+            Для подтверждения введите Telegram ID: <strong>{destructiveAction.user.telegramId}</strong>
+          </label>
+          <input
+            id={confirmationInputId}
+            className="text-input w-full"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={confirmationId}
+            onChange={(event) => setConfirmationId(event.target.value)}
+            required
+          />
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn-secondary" onClick={() => setDestructiveAction(null)}>Отмена</button>
+          <button type="submit" className="btn-primary btn-danger" disabled={confirmationId.trim() !== destructiveAction.user.telegramId}>
+            {destructiveAction.kind === 'delete' ? 'Удалить пользователя' : 'Сбросить прогресс'}
+          </button>
+        </div>
+      </form>
     </Modal>}
   </div>;
 };

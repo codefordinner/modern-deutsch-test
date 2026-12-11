@@ -177,95 +177,94 @@ export const AnalyticsTab: React.FC = () => {
         </div>
       )}
 
-      <div className="stat-cards">
-        <div className="card stat-card">
-          <div className="stat-card-label">Визитов за период</div>
-          <div className="stat-card-value">{totals.visits}</div>
-        </div>
+      <div className="stat-cards analytics-priority-cards">
         <div className="card stat-card">
           <div className="stat-card-label">Активных учеников за период</div>
           <div className="stat-card-value stat-card-value--accent">{totals.activeLearners}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-card-label">Сегодня: визиты / активные ученики</div>
-          <div className="stat-card-value stat-card-value--success">{totals.visitsToday} / {totals.activeToday}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-card-label">Всего Telegram-аккаунтов</div>
-          <div className="stat-card-value">{totals.registeredLearners}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-card-label">Новых учеников за период</div>
-          <div className="stat-card-value stat-card-value--accent">{totals.newLearners}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-card-label">Ответов в тренажёрах</div>
-          <div className="stat-card-value">{totals.answers}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-card-label">Точность ответов</div>
-          <div className="stat-card-value stat-card-value--success">{totals.accuracy === null ? '—' : `${totals.accuracy}%`}</div>
         </div>
         <div className="card stat-card">
           <div className="stat-card-label">Возвращались (2+ дня)</div>
           <div className="stat-card-value stat-card-value--accent">{totals.returningLearners} · {totals.returningRate}%</div>
         </div>
         <div className="card stat-card">
-          <div className="stat-card-label">Визитов в день (в среднем)</div>
-          <div className="stat-card-value">{totals.avgVisitsPerDay}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-card-label">Активных дней</div>
-          <div className="stat-card-value">{totals.activeDays} / {stats.days}</div>
+          <div className="stat-card-label">Точность ответов</div>
+          <div className="stat-card-value stat-card-value--success">{totals.accuracy === null ? '—' : `${totals.accuracy}%`}</div>
         </div>
       </div>
 
-      <div className="card panel-card">
-        <h4 className="panel-card-title"><CalendarDays size={16} /> По дням</h4>
-        <ColumnChart items={dailyItems} unit={unit} ariaLabel="График по дням" />
-      </div>
+      <details className="analytics-glossary">
+        <summary>Словарик терминов</summary>
+        <dl>
+          <div><dt>SRS / Лейтнер</dt><dd>Повторение карточек с интервалами; «ящик» — уровень карточки в этой системе.</dd></div>
+          <div><dt>Stammformen</dt><dd>Основные формы немецкого глагола, например инфинитив, Präteritum и Partizip II.</dd></div>
+          <div><dt>Präteritum</dt><dd>Простое прошедшее время в немецком языке.</dd></div>
+          <div><dt>Partizip II</dt><dd>Причастие прошедшего времени, используемое, например, в Perfekt.</dd></div>
+          <div><dt>Hilfsverb</dt><dd>Вспомогательный глагол haben или sein, который используется в Perfekt.</dd></div>
+          <div><dt>Точность</dt><dd>Доля правильных ответов среди всех ответов за выбранный период.</dd></div>
+        </dl>
+      </details>
 
-      <div className="card panel-card">
-        <h4 className="panel-card-title"><CalendarDays size={16} /> По неделям (с понедельника)</h4>
-        <ColumnChart items={weeklyItems} unit={unit} ariaLabel="График по неделям" />
-      </div>
+      <details className="analytics-details">
+        <summary>Подробная аналитика: визиты, графики и тренажёры</summary>
+        <div className="analytics-details-content">
+          <div className="stat-cards analytics-secondary-cards">
+            <div className="card stat-card"><div className="stat-card-label">Визитов за период</div><div className="stat-card-value">{totals.visits}</div></div>
+            <div className="card stat-card"><div className="stat-card-label">Сегодня: визиты / активные ученики</div><div className="stat-card-value stat-card-value--success">{totals.visitsToday} / {totals.activeToday}</div></div>
+            <div className="card stat-card"><div className="stat-card-label">Всего Telegram-аккаунтов</div><div className="stat-card-value">{totals.registeredLearners}</div></div>
+            <div className="card stat-card"><div className="stat-card-label">Новых учеников за период</div><div className="stat-card-value stat-card-value--accent">{totals.newLearners}</div></div>
+            <div className="card stat-card"><div className="stat-card-label">Ответов в тренажёрах</div><div className="stat-card-value">{totals.answers}</div></div>
+            <div className="card stat-card"><div className="stat-card-label">Визитов в день (в среднем)</div><div className="stat-card-value">{totals.avgVisitsPerDay}</div></div>
+            <div className="card stat-card"><div className="stat-card-label">Активных дней</div><div className="stat-card-value">{totals.activeDays} / {stats.days}</div></div>
+          </div>
 
-      <div className="analytics-grid">
-        <div className="card panel-card">
-          <h4 className="panel-card-title"><Clock size={16} /> По часам суток</h4>
-          <ColumnChart items={hourlyItems} unit={unit} ariaLabel="График по часам" labelEvery={3} />
-          <div className="muted-note">Часовой пояс: {stats.timeZone}</div>
-        </div>
-        <div className="card panel-card">
-          <h4 className="panel-card-title"><CalendarDays size={16} /> По дням недели</h4>
-          <ColumnChart items={weekdayItems} unit={unit} ariaLabel="График по дням недели" labelEvery={1} />
-        </div>
-      </div>
+          <div className="card panel-card">
+            <h4 className="panel-card-title"><CalendarDays size={16} /> По дням</h4>
+            <ColumnChart items={dailyItems} unit={unit} ariaLabel="График по дням" />
+          </div>
 
-      <div className="card panel-card">
-        <h4 className="panel-card-title"><Flame size={16} /> Когда заходят: день недели × час (визиты)</h4>
-        <Heatmap matrix={stats.heatmap} rowLabels={WEEKDAY_SHORT} unit="визитов" />
-      </div>
+          <div className="card panel-card">
+            <h4 className="panel-card-title"><CalendarDays size={16} /> По неделям (с понедельника)</h4>
+            <ColumnChart items={weeklyItems} unit={unit} ariaLabel="График по неделям" />
+          </div>
 
-      <div className="analytics-grid">
-        <div className="card panel-card">
-          <h4 className="panel-card-title"><Target size={16} /> Тренажёры: ответы и точность</h4>
-          <HBarList items={trainerItems} />
-          <div className="muted-note analytics-note">Длина полосы — число ответов, справа — доля верных.</div>
+          <div className="analytics-grid">
+            <div className="card panel-card">
+              <h4 className="panel-card-title"><Clock size={16} /> По часам суток</h4>
+              <ColumnChart items={hourlyItems} unit={unit} ariaLabel="График по часам" labelEvery={3} />
+              <div className="muted-note">Часовой пояс: {stats.timeZone}</div>
+            </div>
+            <div className="card panel-card">
+              <h4 className="panel-card-title"><CalendarDays size={16} /> По дням недели</h4>
+              <ColumnChart items={weekdayItems} unit={unit} ariaLabel="График по дням недели" labelEvery={1} />
+            </div>
+          </div>
+
+          <div className="card panel-card">
+            <h4 className="panel-card-title"><Flame size={16} /> Когда заходят: день недели и час (визиты)</h4>
+            <Heatmap matrix={stats.heatmap} rowLabels={WEEKDAY_SHORT} unit="визитов" />
+          </div>
+
+          <div className="analytics-grid">
+            <div className="card panel-card">
+              <h4 className="panel-card-title"><Target size={16} /> Тренажёры: ответы и точность</h4>
+              <HBarList items={trainerItems} />
+              <div className="muted-note analytics-note">Длина полосы — число ответов, справа — доля верных.</div>
+            </div>
+            <div className="card panel-card">
+              <h4 className="panel-card-title"><Eye size={16} /> Популярные разделы (переходы)</h4>
+              <HBarList items={countItems(stats.tabs, tabLabels)} />
+            </div>
+            <div className="card panel-card">
+              <h4 className="panel-card-title"><Monitor size={16} /> Устройства</h4>
+              <HBarList items={countItems(stats.devices, deviceLabels)} />
+            </div>
+            <div className="card panel-card">
+              <h4 className="panel-card-title"><Monitor size={16} /> Браузеры</h4>
+              <HBarList items={countItems(stats.browsers, {})} />
+            </div>
+          </div>
         </div>
-        <div className="card panel-card">
-          <h4 className="panel-card-title"><Eye size={16} /> Популярные разделы (переходы)</h4>
-          <HBarList items={countItems(stats.tabs, tabLabels)} />
-        </div>
-        <div className="card panel-card">
-          <h4 className="panel-card-title"><Monitor size={16} /> Устройства</h4>
-          <HBarList items={countItems(stats.devices, deviceLabels)} />
-        </div>
-        <div className="card panel-card">
-          <h4 className="panel-card-title"><Monitor size={16} /> Браузеры</h4>
-          <HBarList items={countItems(stats.browsers, {})} />
-        </div>
-      </div>
+      </details>
     </div>
   );
 };

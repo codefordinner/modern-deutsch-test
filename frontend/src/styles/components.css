@@ -736,6 +736,18 @@
   outline: none;
 }
 
+.modal-bottom-close {
+  display: none;
+}
+
+.word-save-error {
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--error-border);
+  border-radius: 10px;
+  background: var(--error-light);
+}
+
 .modal-title {
   margin: 0;
 }

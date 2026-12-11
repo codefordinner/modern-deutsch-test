@@ -13,7 +13,33 @@
 .user-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .user-status-admin { background: color-mix(in srgb, var(--accent-primary) 16%, transparent); color: var(--accent-primary); }
 .user-status-banned { background: var(--error-light); color: var(--error); }
-.user-admin-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 240px; }
+.user-actions-menu { display: flex; flex-direction: column; align-items: flex-end; }
+.user-actions-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.user-actions-menu > summary::-webkit-details-marker { display: none; }
+.user-actions-menu > summary:hover,
+.user-actions-menu[open] > summary { background: var(--bg-tertiary); color: var(--text-primary); }
+.user-admin-actions {
+  display: grid;
+  gap: 6px;
+  min-width: 210px;
+  max-width: min(260px, calc(100vw - 48px));
+  margin-block-start: 4px;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+}
 .user-admin-actions .btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 6px 8px; font-size: 12px; }
 .user-admin-actions .btn-danger-text { color: var(--error); }
 .users-admin-empty { padding: 32px 16px; text-align: center; color: var(--text-secondary); }
@@ -32,7 +58,7 @@
   .users-table th, .users-table td { padding: 5px 0; border: 0; }
   .users-table td::before { content: attr(data-label) ": "; color: var(--text-muted); font-size: 12px; font-weight: 600; }
   .users-table tbody th::before { content: attr(data-label) ": "; color: var(--text-muted); font-size: 12px; font-weight: 600; }
-  .user-admin-actions { min-width: 0; padding-top: 5px; }
+  .user-admin-actions { min-width: min(240px, calc(100vw - 48px)); }
 }
 
 @media (max-width: 600px) {

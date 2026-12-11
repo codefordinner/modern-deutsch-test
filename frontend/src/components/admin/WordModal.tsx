@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Modal } from '../Modal';
+import { getErrorMessage } from '../../api/request';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import { wordCategoryIds } from '../../utils/wordCategories';
 import type { PartOfSpeech, Word, Category } from '../../types';
@@ -34,6 +35,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const [praesensSie, setPraesensSie] = useState(() => word?.praesensSie || '');
   const [showConjugation, setShowConjugation] = useState(() => Boolean(word?.praesensIch || word?.praesensDu || word?.praesensErSieEs));
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   /** The word's categories in the order they were ticked; the first one is the primary one. */
   const [categoryIds, setCategoryIds] = useState<string[]>(() => {
     if (word) return wordCategoryIds(word);
@@ -73,6 +75,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       !partOfSpeech && Boolean(hilfsverb || praeteritum || partizip2 || praesensIch || praesensDu || praesensErSieEs || praesensWir || praesensIhr || praesensSie)
     );
     setSaving(true);
+    setSaveError(null);
     try {
       await onSave({
       de,
@@ -94,6 +97,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       categoryId: categoryIds[0],
       categoryIds,
       });
+    } catch (error) {
+      setSaveError(getErrorMessage(error, 'Не удалось сохранить слово. Проверьте соединение и попробуйте ещё раз.'));
     } finally {
       setSaving(false);
     }
@@ -103,6 +108,10 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
     <Modal title={word ? 'Редактировать слово' : 'Новое слово'} size="lg" onClose={onClose} closeOnBackdrop={false}>
       <form onSubmit={handleSubmit} className="modal-form">
         <div className="modal-body modal-body--form">
+          {saveError && <div className="form-error word-save-error" role="alert">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>{saveError}</span>
+          </div>}
           <div className="form-grid-2">
             <div>
               <label className="field-label" htmlFor="word-de">Немецкий (с артиклем) *</label>
