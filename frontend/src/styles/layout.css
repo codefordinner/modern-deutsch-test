@@ -279,10 +279,3 @@
     white-space: nowrap;
   }
 }
-
-/* On phones, the goal is shown in the active trainer and on the progress page. */
-@media (max-width: 640px) {
-  .app-header .daily-chip {
-    display: none;
-  }
-}
