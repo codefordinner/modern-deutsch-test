@@ -19,13 +19,21 @@ function TrainerPageHeader({ activeTab }: { activeTab: AppTab }) {
 
   if (!trainer || trainer.surface !== 'trainer') return null;
 
+  const Icon = trainer.icon;
+
   return (
     <header className="trainer-page-heading">
       <a className="trainer-back-link" href={tabHref('trainers')}>
-        <ArrowLeft size={17} aria-hidden="true" />
+        <ArrowLeft size={16} aria-hidden="true" />
         <span>Тренажёры</span>
       </a>
-      <h2>{trainer.pageTitle}</h2>
+      <span className="trainer-page-divider" aria-hidden="true" />
+      <div className="trainer-page-title">
+        <span className="trainer-page-icon" aria-hidden="true">
+          <Icon size={19} />
+        </span>
+        <h2>{trainer.pageTitle}</h2>
+      </div>
     </header>
   );
 }
