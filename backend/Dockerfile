@@ -1,4 +1,4 @@
-FROM node:22.12.0-alpine3.20 AS builder
+FROM public.ecr.aws/docker/library/node:22.12.0-alpine3.20 AS builder
 WORKDIR /app
 
 RUN apk add --no-cache openssl libc6-compat
@@ -15,7 +15,7 @@ COPY packages/shared ./packages/shared
 RUN npm --workspace packages/shared run build
 RUN npm --prefix backend run build
 
-FROM node:22.12.0-alpine3.20
+FROM public.ecr.aws/docker/library/node:22.12.0-alpine3.20
 WORKDIR /app
 
 ENV NODE_ENV=production
