@@ -19,6 +19,27 @@
   transition: background-color 0.2s, border-color 0.2s;
 }
 
+.trainer-page-heading--with-toolbar {
+  margin-bottom: 0;
+  padding-bottom: 8px;
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+}
+
+.trainer-page-content--with-toolbar {
+  margin-bottom: 14px;
+  padding: 0 14px 12px;
+  border: 1px solid var(--border-color);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: var(--bg-secondary);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.trainer-page-content--with-toolbar .trainer-toolbar {
+  margin: 0;
+}
+
 .trainer-back-link {
   display: inline-flex;
   align-items: center;
@@ -548,6 +569,17 @@
     margin-bottom: 10px;
     padding: 8px 10px;
     border-radius: 14px;
+  }
+
+  .trainer-page-heading--with-toolbar {
+    padding-bottom: 6px;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .trainer-page-content--with-toolbar {
+    margin-bottom: 10px;
+    padding: 0 10px 8px;
+    border-radius: 0 0 14px 14px;
   }
 
   .trainer-page-divider {

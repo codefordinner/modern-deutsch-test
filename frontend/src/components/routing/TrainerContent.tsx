@@ -20,9 +20,10 @@ function TrainerPageHeader({ activeTab }: { activeTab: AppTab }) {
   if (!trainer || trainer.surface !== 'trainer') return null;
 
   const Icon = trainer.icon;
+  const hasToolbar = activeTab !== 'pictures';
 
   return (
-    <header className="trainer-page-heading">
+    <header className={`trainer-page-heading${hasToolbar ? ' trainer-page-heading--with-toolbar' : ''}`}>
       <a className="trainer-back-link" href={tabHref('trainers')}>
         <ArrowLeft size={16} aria-hidden="true" />
         <span>Тренажёры</span>
@@ -62,15 +63,19 @@ export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetSc
   if (activeTab === 'progress') return <ProgressPage onOpenReminders={onOpenReminders} />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} scores={scores} resetScore={resetScore} />;
   if (activeTab === 'numbers' || activeTab === 'words' || activeTab === 'articles' || activeTab === 'verbs' || activeTab === 'time' || activeTab === 'pictures') {
+    const hasToolbar = activeTab !== 'pictures';
+
     return (
       <>
         <TrainerPageHeader activeTab={activeTab} />
-        {activeTab === 'numbers' && <NumbersTrainer onAnswer={onAnswer} />}
-        {activeTab === 'words' && <WordsTrainer onAnswer={onAnswer} />}
-        {activeTab === 'articles' && <ArticlesTrainer onAnswer={onAnswer} />}
-        {activeTab === 'verbs' && <VerbsTrainer onAnswer={onAnswer} />}
-        {activeTab === 'time' && <TimeTrainer />}
-        {activeTab === 'pictures' && <PictureDescriptionTrainer key={learnerId ?? 'anonymous'} learnerId={learnerId} />}
+        <div className={`trainer-page-content${hasToolbar ? ' trainer-page-content--with-toolbar' : ''}`}>
+          {activeTab === 'numbers' && <NumbersTrainer onAnswer={onAnswer} />}
+          {activeTab === 'words' && <WordsTrainer onAnswer={onAnswer} />}
+          {activeTab === 'articles' && <ArticlesTrainer onAnswer={onAnswer} />}
+          {activeTab === 'verbs' && <VerbsTrainer onAnswer={onAnswer} />}
+          {activeTab === 'time' && <TimeTrainer />}
+          {activeTab === 'pictures' && <PictureDescriptionTrainer key={learnerId ?? 'anonymous'} learnerId={learnerId} />}
+        </div>
       </>
     );
   }

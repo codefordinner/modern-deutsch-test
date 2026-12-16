@@ -159,6 +159,10 @@ button, a, select, label, input, .mode-pill {
   .feedback-slot {
     min-height: 0;
   }
+
+  body .app-container .trainer-page-content--with-toolbar .trainer-toolbar {
+    margin: 0;
+  }
 }
 
 /* Wide tables scroll inside their own frame */
