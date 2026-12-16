@@ -1,7 +1,7 @@
 import type { SyncSettings, SrsTrainer } from '../types';
 
 const ACCOUNT_KEYS = [
-  'words_settings', 'articles_category', 'numbers_direction', 'numbers_range',
+  'words_settings', 'articles_category', 'verbs_category', 'numbers_direction', 'numbers_range',
   'verbs_mode', 'verbs_praesens_submode', 'time_display_mode', 'time_step_mode',
   'words_use_srs', 'verbs_use_srs', 'articles_use_srs',
 ] as const;
@@ -57,6 +57,7 @@ export function getAccountSettingValue(key: string): unknown {
         selectedCats: settings.wordsCategories,
       };
     case 'articles_category': return settings.articlesCategories;
+    case 'verbs_category': return settings.verbsCategories;
     case 'numbers_direction': return prefs.numbers.directionMode;
     case 'numbers_range': return prefs.numbers.range;
     case 'verbs_mode': return prefs.verbs.mode;
@@ -128,6 +129,9 @@ export function updateAccountSetting(key: string, value: unknown): void {
     case 'articles_category':
       if (Array.isArray(value)) next = { ...next, articlesCategories: value.filter((item): item is string => typeof item === 'string') };
       break;
+    case 'verbs_category':
+      if (Array.isArray(value)) next = { ...next, verbsCategories: value.filter((item): item is string => typeof item === 'string') };
+      break;
     case 'numbers_direction': next = { ...next, trainerPrefs: { ...prefs, numbers: { ...prefs.numbers, directionMode: value as typeof prefs.numbers.directionMode } } }; break;
     case 'numbers_range': next = { ...next, trainerPrefs: { ...prefs, numbers: { ...prefs.numbers, range: value as typeof prefs.numbers.range } } }; break;
     case 'verbs_mode': next = { ...next, trainerPrefs: { ...prefs, verbs: { ...prefs.verbs, mode: value as typeof prefs.verbs.mode } } }; break;
@@ -146,6 +150,8 @@ export function updateAccountSetting(key: string, value: unknown): void {
   const trainerPrefsChanged = JSON.stringify(next.trainerPrefs) !== JSON.stringify(original.trainerPrefs);
   const profileChanged = next.wordsCategories.some((category, index) => category !== original.wordsCategories[index])
     || next.wordsCategories.length !== original.wordsCategories.length
+    || next.verbsCategories.some((category, index) => category !== original.verbsCategories[index])
+    || next.verbsCategories.length !== original.verbsCategories.length
     || next.articlesCategories.some((category, index) => category !== original.articlesCategories[index])
     || next.articlesCategories.length !== original.articlesCategories.length;
   if (!trainerPrefsChanged && !profileChanged) return;

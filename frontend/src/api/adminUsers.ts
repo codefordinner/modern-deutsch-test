@@ -17,7 +17,7 @@ export interface LearnerProgressSnapshot {
     srs?: Record<string, Record<string, unknown>>;
     scores?: Record<string, { correct?: number; total?: number; streak?: number; bestStreak?: number }>;
     daily?: { day?: string; count?: number };
-    settings?: { dailyGoal?: number; wordsCategories?: string[]; articlesCategories?: string[] };
+    settings?: { dailyGoal?: number; wordsCategories?: string[]; verbsCategories?: string[]; articlesCategories?: string[] };
     onboardingSeen?: boolean;
   } | null;
 }

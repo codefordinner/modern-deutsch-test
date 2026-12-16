@@ -45,6 +45,17 @@ describe('SRS sync data', () => {
     expect(mergeSyncData(data, emptySyncData()).settings.trainerPrefs).toEqual(data.settings.trainerPrefs);
   });
 
+  it('sanitizes and syncs the verbs category selection', () => {
+    expect(emptySyncData().settings.verbsCategories).toEqual(['all']);
+    expect(sanitizeSyncData({ settings: { verbsCategories: ['verbs-a', 42, 'verbs-b'] } }).settings.verbsCategories)
+      .toEqual(['verbs-a', 'verbs-b']);
+
+    const older = sanitizeSyncData({ settings: { verbsCategories: ['verbs-old'], updatedAt: 100 } });
+    const newer = sanitizeSyncData({ settings: { verbsCategories: ['verbs-new'], updatedAt: 200 } });
+    expect(mergeSyncData(older, newer).settings.verbsCategories).toEqual(['verbs-new']);
+    expect(mergeSyncData(newer, older).settings.verbsCategories).toEqual(['verbs-new']);
+  });
+
   it('merges trainer preferences independently using their own timestamp', () => {
     const legacyProfile = sanitizeSyncData({ settings: { updatedAt: 500 } });
     const localSettings = sanitizeSyncData({

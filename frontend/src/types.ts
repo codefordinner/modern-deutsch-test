@@ -52,6 +52,7 @@ export interface SrsSyncData {
 export interface SyncSettings {
   dailyGoal: number;
   wordsCategories: string[];
+  verbsCategories: string[];
   articlesCategories: string[];
   updatedAt: number;
   trainerPrefsUpdatedAt: number;

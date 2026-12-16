@@ -133,6 +133,7 @@ export interface SharedSyncData {
   settings: {
     dailyGoal: number;
     wordsCategories: string[];
+    verbsCategories: string[];
     articlesCategories: string[];
     updatedAt: number;
     trainerPrefsUpdatedAt: number;
@@ -172,6 +173,7 @@ export function emptySyncData(): SharedSyncData {
     settings: {
       dailyGoal: 20,
       wordsCategories: ["all"],
+      verbsCategories: ["all"],
       articlesCategories: ["all"],
       updatedAt: 0,
       trainerPrefsUpdatedAt: 0,
@@ -279,6 +281,7 @@ export function sanitizeSyncData(raw: unknown): SharedSyncData {
   result.settings = {
     dailyGoal: Math.min(1000, count(settings.dailyGoal)),
     wordsCategories: categoryList(settings.wordsCategories),
+    verbsCategories: categoryList(settings.verbsCategories),
     articlesCategories: categoryList(settings.articlesCategories),
     updatedAt: count(settings.updatedAt),
     trainerPrefs: sanitizeTrainerPrefs(settings.trainerPrefs),

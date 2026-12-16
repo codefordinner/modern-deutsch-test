@@ -5,7 +5,7 @@ import { getAccountSettingValue, hasAccountTrainerSettings, readDeviceSetting, r
 
 const ACCOUNT_SETTING_KEYS = new Set([
   'words_settings', 'numbers_direction', 'numbers_range', 'verbs_mode',
-  'verbs_praesens_submode', 'time_display_mode', 'time_step_mode', 'articles_category',
+  'verbs_praesens_submode', 'verbs_category', 'time_display_mode', 'time_step_mode', 'articles_category',
   'words_use_srs', 'verbs_use_srs', 'articles_use_srs',
 ]);
 const values = new Map<string, unknown>();

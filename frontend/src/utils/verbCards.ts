@@ -2,6 +2,7 @@ import type { Word } from '../types';
 import { srsKeys } from './srs';
 import { buildKnownPraesensCards, hasPartizip2, hasPraeteritum, hasStammformen } from './verbConjugation';
 import type { PraesensPronoun } from './verbConjugation';
+import { wordInAnyCategory } from './wordCategories';
 
 // The single place that decides which flash cards the verbs trainer has. The
 // quiz engine draws its questions from these cards and the SRS screen counts
@@ -18,6 +19,42 @@ export type VerbQuizMode = 'praesens' | 'stammformen' | 'multiple_choice' | 'req
 //                         (a Präsens form per pronoun, Präteritum or Partizip II);
 //  - 'both'               either direction, drawn at random per question.
 export type PraesensSubMode = 'praesens' | 'form_to_infinitive' | 'both';
+
+// One flat list of options for the trainer toolbar. The "Спряжение" mode keeps
+// its internal sub-mode split for the sync format, but the learner sees a single
+// mode switcher instead of having to open the settings modal.
+export type VerbPracticeMode =
+  | 'stammformen'
+  | 'praesens'
+  | 'form_to_infinitive'
+  | 'mixed'
+  | 'multiple_choice'
+  | 'required_case';
+
+export interface VerbModePrefs {
+  mode: VerbQuizMode;
+  praesensSubMode: PraesensSubMode;
+}
+
+export function verbPracticeModeFromPrefs(mode: VerbQuizMode, subMode: PraesensSubMode): VerbPracticeMode {
+  if (mode !== 'praesens') return mode;
+  if (subMode === 'praesens') return 'praesens';
+  if (subMode === 'form_to_infinitive') return 'form_to_infinitive';
+  return 'mixed';
+}
+
+export function verbPrefsFromPracticeMode(choice: VerbPracticeMode, currentSubMode: PraesensSubMode): VerbModePrefs {
+  if (choice === 'praesens') return { mode: 'praesens', praesensSubMode: 'praesens' };
+  if (choice === 'form_to_infinitive') return { mode: 'praesens', praesensSubMode: 'form_to_infinitive' };
+  if (choice === 'mixed') return { mode: 'praesens', praesensSubMode: 'both' };
+  return { mode: choice, praesensSubMode: currentSubMode };
+}
+
+/** Verbs belonging to at least one selected category; an empty selection means no cards. */
+export function filterVerbsByCategories(verbs: Word[], selectedCats: readonly string[]): Word[] {
+  if (selectedCats.length === 0) return [];
+  return verbs.filter((verb) => wordInAnyCategory(verb, selectedCats));
+}
 
 export type VerbCardKind =
   | 'praesens' //                    infinitive + pronoun → Präsens form

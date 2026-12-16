@@ -17,6 +17,7 @@ describe('account trainer settings store', () => {
       enableFeminine: false,
     });
     settings.wordsCategories = ['cat-1'];
+    settings.verbsCategories = ['verb-cat-1'];
     settings.trainerPrefs.words.directionMode = 'de_to_ru';
     settings.trainerPrefs.numbers.range = { min: 20, max: 500 };
     settings.trainerPrefs.srs.words = false;
@@ -26,6 +27,7 @@ describe('account trainer settings store', () => {
       directionMode: 'de_to_ru',
       selectedCats: ['cat-1'],
     });
+    expect(getAccountSettingValue('verbs_category')).toEqual(['verb-cat-1']);
     expect(getAccountSettingValue('numbers_range')).toEqual({ min: 20, max: 500 });
     expect(getAccountSettingValue('words_use_srs')).toBe(false);
   });
@@ -37,10 +39,12 @@ describe('account trainer settings store', () => {
     const originalSettings = structuredClone(settings);
     updateAccountSetting('time_display_mode', 'digital');
     updateAccountSetting('verbs_praesens_submode', 'form_to_infinitive');
+    updateAccountSetting('verbs_category', ['verbs-basic']);
 
     expect(settings).toEqual(originalSettings);
     expect(getAccountSettingValue('time_display_mode')).toBe('digital');
     expect(getAccountSettingValue('verbs_praesens_submode')).toBe('form_to_infinitive');
+    expect(getAccountSettingValue('verbs_category')).toEqual(['verbs-basic']);
   });
 
   it('updates only the profile timestamp for a daily goal change', () => {

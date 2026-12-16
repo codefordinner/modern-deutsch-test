@@ -1,21 +1,36 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { getErrorMessage } from '../api/request';
-import { useVerbs } from './useDictionary';
+import { useCategories, useVerbs } from './useDictionary';
 import { oneOf, usePersistentState } from './usePersistentState';
 import { useSRSProgress } from './useSRSProgress';
 import { answersMatch, cleanText, currentMatchOptions } from '../utils/answerMatch';
-import { buildVerbCards, isCardInSelection, selectVerbCards } from '../utils/verbCards';
-import type { PraesensSubMode, VerbCard, VerbQuizMode } from '../utils/verbCards';
+import {
+  buildVerbCards,
+  filterVerbsByCategories,
+  isCardInSelection,
+  selectVerbCards,
+  verbPracticeModeFromPrefs,
+  verbPrefsFromPracticeMode,
+} from '../utils/verbCards';
+import type { PraesensSubMode, VerbCard, VerbPracticeMode, VerbQuizMode } from '../utils/verbCards';
 import { buildPartizip2Options } from '../utils/verbQuiz';
+import { markSyncSettingsChanged } from '../utils/srsSync';
 import type { Feedback, SRSRecord } from '../types';
 
-export type { PraesensSubMode, VerbQuizMode } from '../utils/verbCards';
+export type { PraesensSubMode, VerbPracticeMode, VerbQuizMode } from '../utils/verbCards';
 
 const sanitizeMode = oneOf<VerbQuizMode>(['praesens', 'stammformen', 'multiple_choice', 'required_case'], 'stammformen');
 
 const SUBMODE_STORAGE_KEY = 'verbs_praesens_submode';
 const sanitizeSubMode = oneOf<PraesensSubMode>(['praesens', 'form_to_infinitive', 'both'], 'both');
+const DEFAULT_CATEGORIES = ['all'];
+
+/** Stored category selection: `['all']`, a list of ids, or `[]` (explicitly cleared). */
+function sanitizeCategories(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === 'string');
+  return DEFAULT_CATEGORIES;
+}
 
 /**
  * State and rules of the verbs trainer: loading, choosing the next question,
@@ -35,12 +50,30 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     'stammformen',
     sanitizeMode
   );
-  const { verbs, error, hasData, isLoading: isFetchingVerbs, refetch } = useVerbs();
-  const loadError = !hasData && error !== undefined ? getErrorMessage(error, 'Не удалось загрузить глаголы') : null;
-  const isLoading = !loadError && isFetchingVerbs;
+  const verbsQuery = useVerbs();
+  const categoriesQuery = useCategories();
+  const { refetch: refetchVerbs } = verbsQuery;
+  const { refetch: refetchCategories } = categoriesQuery;
+  const { verbs } = verbsQuery;
+  const { categories } = categoriesQuery;
+  const failedQuery = [verbsQuery, categoriesQuery].find((query) => !query.hasData && query.error !== undefined);
+  const loadError = failedQuery ? getErrorMessage(failedQuery.error, 'Не удалось загрузить глаголы') : null;
+  const isLoading = !loadError && (verbsQuery.isLoading || categoriesQuery.isLoading);
 
   const [currentCard, setCurrentCard] = useState<VerbCard | null>(null);
   const [praesensSubMode, setPraesensSubMode] = usePersistentState<PraesensSubMode>(SUBMODE_STORAGE_KEY, 'both', sanitizeSubMode);
+  const [savedCats, setSavedCats] = usePersistentState<string[]>('verbs_category', DEFAULT_CATEGORIES, sanitizeCategories);
+  const setSelectedCats = useCallback((value: string[]) => {
+    setSavedCats(value);
+    markSyncSettingsChanged();
+  }, [setSavedCats]);
+  // A saved category may have been deleted since: ignore vanished ids and fall
+  // back to "all". An explicitly cleared list stays empty.
+  const selectedCats = useMemo(() => {
+    if (savedCats.length === 0 || savedCats.includes('all') || categories.length === 0) return savedCats;
+    const valid = savedCats.filter((id) => categories.some((category) => category.id === id));
+    return valid.length > 0 ? valid : ['all'];
+  }, [savedCats, categories]);
 
   const [userInput, setUserInput] = useState('');
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
@@ -54,14 +87,20 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const { useSRS, setUseSRS, srsMap, recordAnswer, resetSRS, pickCard } = useSRSProgress('verbs');
 
   const reload = useCallback(() => {
-    void refetch();
-  }, [refetch]);
+    void refetchVerbs();
+    void refetchCategories();
+  }, [refetchVerbs, refetchCategories]);
 
-  const handleSetPraesensSubMode = (val: PraesensSubMode) => {
-    setPraesensSubMode(val);
-  };
+  const modeChoice = verbPracticeModeFromPrefs(mode, praesensSubMode);
+  const setModeChoice = useCallback((choice: VerbPracticeMode) => {
+    const next = verbPrefsFromPracticeMode(choice, praesensSubMode);
+    setMode(next.mode);
+    setPraesensSubMode(next.praesensSubMode);
+  }, [praesensSubMode, setMode, setPraesensSubMode]);
 
-  const allCards = useMemo(() => buildVerbCards(verbs), [verbs]);
+  const filteredVerbs = useMemo(() => filterVerbsByCategories(verbs, selectedCats), [verbs, selectedCats]);
+  const allCards = useMemo(() => buildVerbCards(filteredVerbs), [filteredVerbs]);
+  const poolKeys = useMemo(() => allCards.map((card) => card.key), [allCards]);
   const pool = useMemo(() => selectVerbCards(allCards, mode, praesensSubMode), [allCards, mode, praesensSubMode]);
   // Wrong options of the multiple-choice question are other verbs' real Partizip II forms.
   const partizip2Pool = useMemo(
@@ -95,8 +134,12 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     return () => { active = false; };
   }, [verbs.length, nextQuestion]);
 
-  // Right after a mode switch the old card is still in state for one render; never show it in the new mode.
-  const card = currentCard && isCardInSelection(currentCard.kind, mode, praesensSubMode) ? currentCard : null;
+  // Right after a mode or category switch the old card is still in state for
+  // one render; never show it outside the current pool.
+  const card = currentCard && pool.some((item) => item.key === currentCard.key)
+    && isCardInSelection(currentCard.kind, mode, praesensSubMode)
+    ? currentCard
+    : null;
   const currentVerb = card?.verb ?? null;
   const isReverse = card !== null && card.kind.startsWith('infinitive_from_');
 
@@ -198,7 +241,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     recordResult(ok);
   };
 
-  const isPoolEmpty = !isLoading && verbs.length > 0 && pool.length === 0;
+  const isPoolEmpty = !isLoading && !loadError && verbs.length > 0 && selectedCats.length > 0 && pool.length === 0;
   const handleUserInputChange: Dispatch<SetStateAction<string>> = (value) => {
     setUserInput(typeof value === 'function' ? value(userInput) : value);
     setEmptySubmitCount(0);
@@ -218,11 +261,12 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
 
   return {
     // data
-    verbs, isLoading, loadError, reload, isPoolEmpty, selectionReady: selectedPool === pool,
+    verbs, categories, selectedCats, setSelectedCats, selectedVerbCount: filteredVerbs.length,
+    isLoading, loadError, reload, isPoolEmpty, selectionReady: selectedPool === pool,
     // mode
-    mode, setMode, praesensSubMode, handleSetPraesensSubMode,
+    modeChoice, setModeChoice,
     // SRS
-    useSRS, setUseSRS, srsMap, resetSRS,
+    useSRS, setUseSRS, srsMap, poolKeys, resetSRS,
     // current question
     currentVerb,
     currentPronoun: card?.pronoun ?? '',

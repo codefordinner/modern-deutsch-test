@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Word } from '../types';
 import { articleSrsKey, isArticleNoun } from './articles';
-import { buildVerbCards, selectVerbCards } from './verbCards';
+import {
+  buildVerbCards,
+  filterVerbsByCategories,
+  selectVerbCards,
+  verbPracticeModeFromPrefs,
+  verbPrefsFromPracticeMode,
+} from './verbCards';
 import { buildWordCards } from './wordCards';
 
 const word = (values: Partial<Word> & Pick<Word, 'id' | 'de' | 'ru'>): Word => ({
@@ -71,5 +77,41 @@ describe('dictionary entries represented in trainer card pools', () => {
     const caseCards = selectVerbCards(cards, 'required_case', 'both');
     expect(caseCards.map(({ verb }) => verb.id)).toEqual(['helfen']);
     expect(caseCards[0]?.key).toBe('helfen:required_case');
+  });
+
+  it('filters verbs by selected categories and keeps a multi-category verb once', () => {
+    const verbs = [
+      word({ id: 'gehen', de: 'gehen', ru: 'идти', partOfSpeech: 'verb', partizip2: 'gegangen', praeteritum: 'ging', hilfsverb: 'sein', categoryIds: ['daily', 'movement'] }),
+      word({ id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb', partizip2: 'gelernt', praeteritum: 'lernte', hilfsverb: 'haben', categoryIds: ['study'] }),
+    ];
+
+    expect(filterVerbsByCategories(verbs, ['all']).map(({ id }) => id)).toEqual(['gehen', 'lernen']);
+    expect(filterVerbsByCategories(verbs, ['daily', 'movement']).map(({ id }) => id)).toEqual(['gehen']);
+    expect(filterVerbsByCategories(verbs, [])).toEqual([]);
+
+    const cards = buildVerbCards(filterVerbsByCategories(verbs, ['daily', 'movement']));
+    expect(new Set(cards.filter(({ kind }) => kind === 'stammformen').map(({ verb }) => verb.id))).toEqual(new Set(['gehen']));
+  });
+
+  it('requires two distinct Partizip II forms inside the selected categories for the multiple-choice quiz', () => {
+    const verbs = [
+      word({ id: 'gehen', de: 'gehen', ru: 'идти', partOfSpeech: 'verb', partizip2: 'gegangen', categoryIds: ['daily'] }),
+      word({ id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb', partizip2: 'gelernt', categoryIds: ['study'] }),
+    ];
+
+    expect(selectVerbCards(buildVerbCards(filterVerbsByCategories(verbs, ['daily'])), 'multiple_choice', 'both')).toEqual([]);
+    expect(selectVerbCards(buildVerbCards(filterVerbsByCategories(verbs, ['daily', 'study'])), 'multiple_choice', 'both')).toHaveLength(2);
+  });
+
+  it('maps the flat toolbar mode to the persisted mode and Präsens sub-mode', () => {
+    expect(verbPracticeModeFromPrefs('stammformen', 'both')).toBe('stammformen');
+    expect(verbPracticeModeFromPrefs('praesens', 'praesens')).toBe('praesens');
+    expect(verbPracticeModeFromPrefs('praesens', 'form_to_infinitive')).toBe('form_to_infinitive');
+    expect(verbPracticeModeFromPrefs('praesens', 'both')).toBe('mixed');
+
+    expect(verbPrefsFromPracticeMode('praesens', 'both')).toEqual({ mode: 'praesens', praesensSubMode: 'praesens' });
+    expect(verbPrefsFromPracticeMode('form_to_infinitive', 'both')).toEqual({ mode: 'praesens', praesensSubMode: 'form_to_infinitive' });
+    expect(verbPrefsFromPracticeMode('mixed', 'praesens')).toEqual({ mode: 'praesens', praesensSubMode: 'both' });
+    expect(verbPrefsFromPracticeMode('required_case', 'both')).toEqual({ mode: 'required_case', praesensSubMode: 'both' });
   });
 });
