@@ -36,13 +36,11 @@ BlitzDeutsch помогает заниматься короткими сесси
 
 ## Быстрый старт
 
-Требования: **Node.js 22** и **npm 10+**.
+Требования: **Node.js 26.15.1** (версия указана в `.nvmrc`) и **npm 10+**.
 
 ```bash
-# Установить зависимости
-npm install
-(cd frontend && npm install)
-(cd backend && npm install && npx prisma generate)
+# Установить зависимости всех npm workspaces
+npm ci
 
 # Запустить приложение в режиме разработки
 npm run dev
@@ -95,14 +93,14 @@ npm run build     # Prisma generate + TypeScript build
 ```text
 .
 ├── server.ts                 # единый dev/prod-сервер
-├── frontend/                 # React 18 + TypeScript + Vite
+├── frontend/                 # React 19 + TypeScript + Vite 8
 │   ├── public/                # PWA, favicon и иконки
 │   └── src/
 │       ├── components/        # тренажёры, админка и UI-компоненты
 │       ├── hooks/             # словарь, SRS, настройки и состояние UI
 │       ├── api/               # единый слой запросов к API
 │       └── utils/             # карточки, проверка ответов, SRS и импорт
-├── backend/                   # Express + Prisma + SQLite
+├── backend/                   # Express 5 + Prisma 5 + SQLite
 │   ├── prisma/                # схема и seed-данные
 │   └── src/                   # API, middleware и сервисы
 ├── ARCHITECTURE.md            # подробное описание решений

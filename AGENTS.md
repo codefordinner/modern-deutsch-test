@@ -4,7 +4,7 @@
 
 ## Проект в двух словах
 BlitzDeutsch: тренажёр немецкого для русскоязычных (числа, слова, артикли, глаголы, время) + админка словаря.
-Монорепо: `frontend/` (React 18 + TS + Vite), `backend/` (Express + Prisma + SQLite), корневой `server.ts` (dev/prod-сервер «всё в одном»).
+Монорепо: `frontend/` (React 19 + TypeScript 6 + Vite 8), `backend/` (Express 5 + Prisma 5 + SQLite), корневой `server.ts` (dev/prod-сервер «всё в одном»). Node.js — 26.15.1 (`.nvmrc`).
 
 ## Язык
 - Весь интерфейс, сообщения об ошибках для пользователя и тексты в админке — **на русском**.
@@ -12,7 +12,7 @@ BlitzDeutsch: тренажёр немецкого для русскоязычн�
 - Документация (`*.md`) — на русском.
 
 ## Команды
-- Установка: `npm install` в корне, `frontend/`, `backend/` (у каждого свой `package.json`); в `backend/` дополнительно `npx prisma generate`.
+- Установка: `npm ci` в корне устанавливает все npm workspaces; в `backend/` `npm run build` запускает `prisma generate`.
 - Dev: `npm run dev` в корне (Express + Vite middleware, порт 3000). `.env` приложение само не читает — см. `.env.example`.
 - Проверка типов фронтенда: `npm run lint` в корне (`tsc -b frontend`) или `npm run build` в `frontend/` (`tsc -b && vite build`).
   Внимание: `tsc -p frontend/tsconfig.json` ничего не проверяет — это «solution»-конфиг с `files: []`, нужен именно `-b`.
