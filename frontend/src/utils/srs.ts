@@ -115,7 +115,7 @@ export const srsKeys = {
 
 /**
  * Returns a copy of `records` with the card `id` updated after an answer:
- *  - a mistake sends the card back to box 1 (classic Leitner);
+ *  - a mistake moves the card down ONE box (never below box 1);
  *  - a correct answer moves it up ONE box — but at most once per calendar day:
  *    further correct answers the same day keep the box, so a card can never jump
  *    from box 1 to box 5 in a single day.
@@ -131,7 +131,7 @@ export function updateSRS(
   const currentBox = boxOf(current);
   const today = localDayKey(now);
 
-  let box = 1;
+  let box = Math.max(1, currentBox - 1);
   let promotedOn: string | undefined;
   const streak = isCorrect
     ? (current?.promotedOn === today ? 0 : current?.streak || 0) + 1

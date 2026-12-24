@@ -4,9 +4,8 @@ import type { SRSRecord } from '../types';
  * Whether a card should be asked in "only cards to review" mode.
  *
  *  - never answered      → due (a new card);
- *  - box 1               → due: a record sits in box 1 only after a wrong answer
- *                          (a correct one always promotes it), so a card that was
- *                          just failed comes back in the same session;
+ *  - box 1               → due: new cards and cards that remain in the lowest box
+ *                          after a wrong answer come back in the same session;
  *  - otherwise           → due once `nextReview` (set by `updateSRS` from
  *                          SRS_INTERVALS_DAYS) has passed.
  */
