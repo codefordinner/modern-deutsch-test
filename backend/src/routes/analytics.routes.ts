@@ -3,7 +3,7 @@ import { prisma } from '../db';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
 import { describeUserAgent } from '../services/userAgent';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 const router = Router();
 const analyticsLimiter = rateLimit({

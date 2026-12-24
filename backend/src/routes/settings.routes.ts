@@ -18,7 +18,7 @@ import { checkAISettings, fetchGeminiModels, generateWordFill, readAISettings, r
 import { clearAIErrorLogs, countAIErrorLogs, readAIErrorLog, readAIErrorLogs, recordAIError } from '../services/aiErrorLog';
 import { readAIQueue, subscribeAIQueue } from '../services/aiQueue';
 import { startAIBulkJob, readAIBulkJob } from '../services/aiBulkJobs';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 const router = Router();
 
@@ -78,7 +78,7 @@ router.post('/ai/check', requireAdmin, async (_req, res) => {
 });
 
 router.delete('/ai/profile/:profileId', requireAdmin, async (req, res) => {
-  try { res.json(await resetAIProfile(req.params.profileId)); }
+  try { res.json(await resetAIProfile(req.params.profileId as string)); }
   catch (error) {
     if (error instanceof Error && error.message === 'INVALID_PROFILE') return res.status(400).json({ error: 'Неизвестный профиль ИИ' });
     res.status(500).json({ error: 'Не удалось сбросить промпт' });
@@ -101,7 +101,7 @@ router.get('/ai/logs', requireAdmin, async (req, res) => {
 router.get('/ai/logs/:id', requireAdmin, async (req, res) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    const log = await readAIErrorLog(req.params.id);
+    const log = await readAIErrorLog(req.params.id as string);
     if (!log) return res.status(404).json({ error: 'Запись журнала не найдена' });
     return res.json(log);
   } catch {
@@ -152,7 +152,7 @@ router.post('/ai/word-fill', requireAdmin, wordFillLimiter, (req, res) => {
 });
 
 router.get('/ai/word-fill/jobs/:jobId', requireAdmin, async (req, res) => {
-  const job = await readAIBulkJob(req.params.jobId);
+  const job = await readAIBulkJob(req.params.jobId as string);
   if (!job) return res.status(404).json({ error: 'Задача заполнения не найдена' });
   return res.json(job);
 });

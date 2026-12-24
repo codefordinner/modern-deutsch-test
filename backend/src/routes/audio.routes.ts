@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { audioCacheStats, clearAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudioWithKey, resolveAudioCacheKey, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
 import { sanitizeAudioSettings } from '../services/audioSettings';
 

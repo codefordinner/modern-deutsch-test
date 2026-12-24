@@ -24,7 +24,7 @@ router.get('/', requireAdmin, asyncRoute(async (_req, res) => {
 
 router.get('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
   const progress = await prisma.learnerProgress.findUnique({
-    where: { userId: req.params.id },
+    where: { userId: req.params.id as string },
     select: { data: true, revision: true, updatedAt: true },
   });
   if (!progress) return res.json({ progress: null });
@@ -37,7 +37,7 @@ router.get('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
 
 router.patch('/:id/admin', requireAdmin, asyncRoute(async (req, res) => {
   if (typeof req.body?.isAdmin !== 'boolean') return res.status(400).json({ error: 'Укажите новое состояние прав администратора.' });
-  const target = await prisma.telegramUser.findUnique({ where: { id: req.params.id } });
+  const target = await prisma.telegramUser.findUnique({ where: { id: req.params.id as string } });
   if (!target) return res.status(404).json({ error: 'Пользователь не найден.' });
   const actor = await findCurrentUser(req);
   if (actor?.id === target.id && !req.body.isAdmin) return res.status(400).json({ error: 'Нельзя снять права администратора с самого себя.' });
@@ -51,7 +51,7 @@ router.patch('/:id/admin', requireAdmin, asyncRoute(async (req, res) => {
 
 router.patch('/:id/ban', requireAdmin, asyncRoute(async (req, res) => {
   if (typeof req.body?.isBanned !== 'boolean') return res.status(400).json({ error: 'Укажите новое состояние блокировки.' });
-  const target = await prisma.telegramUser.findUnique({ where: { id: req.params.id } });
+  const target = await prisma.telegramUser.findUnique({ where: { id: req.params.id as string } });
   if (!target) return res.status(404).json({ error: 'Пользователь не найден.' });
   const actor = await findCurrentUser(req);
   if (actor?.id === target.id && req.body.isBanned) return res.status(400).json({ error: 'Нельзя заблокировать самого себя.' });
@@ -64,12 +64,12 @@ router.patch('/:id/ban', requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 router.delete('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
-  const result = await prisma.learnerProgress.deleteMany({ where: { userId: req.params.id } });
+  const result = await prisma.learnerProgress.deleteMany({ where: { userId: req.params.id as string } });
   return res.json({ success: true, deleted: result.count });
 }));
 
 router.delete('/:id', requireAdmin, asyncRoute(async (req, res) => {
-  const target = await prisma.telegramUser.findUnique({ where: { id: req.params.id } });
+  const target = await prisma.telegramUser.findUnique({ where: { id: req.params.id as string } });
   if (!target) return res.status(404).json({ error: 'Пользователь не найден.' });
   const actor = await findCurrentUser(req);
   if (actor?.id === target.id) return res.status(400).json({ error: 'Нельзя удалить собственный аккаунт.' });

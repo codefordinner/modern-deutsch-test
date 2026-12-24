@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/node:22-alpine AS builder
+FROM public.ecr.aws/docker/library/node:26.15.1-alpine AS builder
 WORKDIR /app
 ARG BUILD_VERSION=local
 ENV BUILD_VERSION=$BUILD_VERSION

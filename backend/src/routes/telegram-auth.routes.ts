@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import rateLimit from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { prisma } from '../db';
 import { syncLearnerProgress } from '../services/learnerProgress';
 import { getReminderPreferences, saveReminderPreferences } from '../services/reminders';
@@ -45,7 +45,7 @@ const statusLimiter = rateLimit({
   // Only requests without a challenge fall back to the shared network IP.
   keyGenerator: (req) => {
     const token = getCookies(req, CHALLENGE_COOKIE)[0];
-    return token ? `challenge:${challengeCookieDigest(token)}` : `ip:${req.ip}`;
+    return token ? `challenge:${challengeCookieDigest(token)}` : `ip:${ipKeyGenerator(req.ip ?? '')}`;
   },
 });
 const completeLimiter = limiter(60_000, 30, 'Слишком много попыток завершить вход.');

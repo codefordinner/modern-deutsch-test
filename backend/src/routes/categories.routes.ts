@@ -55,12 +55,12 @@ router.put('/:id', requireAdmin, validate(updateCategorySchema), async (req: Req
     if (name !== undefined && !name.trim()) return res.status(400).json({ error: 'Название категории некорректно' });
     if (typeof name === 'string') {
       const normalizedName = normalizeCategoryName(name);
-      if (await prisma.category.findFirst({ where: { normalizedName, NOT: { id: req.params.id } } })) {
+      if (await prisma.category.findFirst({ where: { normalizedName, NOT: { id: req.params.id as string } } })) {
         return res.status(409).json({ error: 'Категория с таким названием уже существует' });
       }
     }
     const category = await prisma.category.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data: {
         ...(name && { name: name.trim(), normalizedName: normalizeCategoryName(name) }),
         ...(icon !== undefined && { icon }),
@@ -77,7 +77,7 @@ router.put('/:id', requireAdmin, validate(updateCategorySchema), async (req: Req
 
 router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = req.params.id;
+    const id = req.params.id as string;
     const cat = await prisma.category.findUnique({ where: { id } });
     if (!cat) return res.status(404).json({ error: 'Категория не найдена' });
     if (cat.isBuiltin) {

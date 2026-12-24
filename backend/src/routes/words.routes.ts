@@ -135,14 +135,14 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
     const categoryIds = readCategoryIds(body);
     if (categoryIds && !(await allCategoriesExist(categoryIds))) return res.status(400).json({ error: 'Категория не найдена' });
     if (typeof body.de === 'string') {
-      const duplicate = await prisma.word.findFirst({ where: { normalizedDe: duplicateKey(body.de), NOT: { id: req.params.id } } });
+      const duplicate = await prisma.word.findFirst({ where: { normalizedDe: duplicateKey(body.de), NOT: { id: req.params.id as string } } });
       if (duplicate) return res.status(409).json({ error: 'Слово с такой немецкой формой уже существует' });
     }
 
     // For "partOfSpeech: null (auto)" the guess needs the word's category name.
     let inferredPos = pos.value;
     if (pos.value === null) {
-      const existing = await prisma.word.findUnique({ where: { id: req.params.id }, select: { category: { select: { name: true } }, de: true, praeteritum: true, partizip2: true } });
+      const existing = await prisma.word.findUnique({ where: { id: req.params.id as string }, select: { category: { select: { name: true } }, de: true, praeteritum: true, partizip2: true } });
       if (!existing) return res.status(404).json({ error: 'Слово не найдено' });
       const inferred = readPartOfSpeech({ ...body, categoryName: existing.category.name }, { keepIfMissing: false });
       if (!inferred.ok) return res.status(400).json({ error: inferred.error });
@@ -150,7 +150,7 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
     }
 
     const word = await prisma.word.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data: {
         ...(typeof body.de === 'string' && { de: body.de.trim(), normalizedDe: duplicateKey(body.de) }),
         ...(body.ru !== undefined && { ru: body.ru }),
@@ -186,7 +186,7 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
 
 router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
   try {
-    await prisma.word.delete({ where: { id: req.params.id } });
+    await prisma.word.delete({ where: { id: req.params.id as string } });
     res.json({ success: true, message: 'Word deleted' });
   } catch (error) {
     if (isPrismaError(error, 'P2025')) return res.status(404).json({ error: 'Слово не найдено' });

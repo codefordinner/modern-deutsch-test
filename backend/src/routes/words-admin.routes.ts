@@ -19,7 +19,7 @@ import type { WordCheckField } from '../services/aiSettings';
 import { REQUIRED_CASES } from '@sprachfunke/shared';
 import { recordAIError } from '../services/aiErrorLog';
 import { AIServiceError } from '../services/aiErrorLog';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { listAIBulkJobs, persistAIBulkJob, readAIBulkJob, startAIBulkJob } from '../services/aiBulkJobs';
 import { resolveWordCheckDuplicates } from '../services/wordCheckDuplicates';
 import { normalizeCategoryName } from '../services/wordCategories';
@@ -244,7 +244,7 @@ router.get('/ai/jobs', requireAdmin, async (_req: Request, res: Response) => {
 });
 
 router.get('/ai/jobs/:jobId', requireAdmin, async (req: Request, res: Response) => {
-  const job = await readAIBulkJob(req.params.jobId);
+  const job = await readAIBulkJob(req.params.jobId as string);
   if (!job) return res.status(404).json({ error: 'Задание ИИ не найдено' });
   return res.json(job);
 });

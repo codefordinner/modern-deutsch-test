@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import {
   checkPictureAnswer,
   formatPictureAnswer,
@@ -173,7 +173,7 @@ router.get('/history/:id', requireLearner, async (req: Request, res: Response) =
   res.setHeader('Cache-Control', 'no-store');
   try {
     const row = await prisma.pictureDescriptionHistory.findFirst({
-      where: { id: req.params.id, learnerId: res.locals.learner.id },
+      where: { id: req.params.id as string, learnerId: res.locals.learner.id },
     });
     if (!row) return res.status(404).json({ error: 'Запись истории не найдена' });
     let result: unknown;
@@ -199,12 +199,12 @@ router.post('/history/:id/viewed', requireLearner, async (req: Request, res: Res
   res.setHeader('Cache-Control', 'no-store');
   try {
     const changed = await prisma.pictureDescriptionHistory.updateMany({
-      where: { id: req.params.id, learnerId: res.locals.learner.id, viewedAt: null },
+      where: { id: req.params.id as string, learnerId: res.locals.learner.id, viewedAt: null },
       data: { viewedAt: new Date() },
     });
     if (!changed.count) {
       const own = await prisma.pictureDescriptionHistory.findFirst({
-        where: { id: req.params.id, learnerId: res.locals.learner.id }, select: { id: true },
+        where: { id: req.params.id as string, learnerId: res.locals.learner.id }, select: { id: true },
       });
       if (!own) return res.status(404).json({ error: 'Запись истории не найдена' });
     }
@@ -253,7 +253,7 @@ router.get('/ai-jobs/latest', requireLearner, async (_req: Request, res: Respons
 router.get('/ai-jobs/:jobId', requireLearner, async (req: Request, res: Response) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    const job = await readAIBulkJob(req.params.jobId);
+    const job = await readAIBulkJob(req.params.jobId as string);
     if (!job || job.ownerId !== res.locals.learner.id) return res.status(404).json({ error: 'Задача не найдена' });
     return res.json(job);
   } catch {
@@ -272,7 +272,7 @@ router.get('/admin', requireAdmin, async (_req: Request, res: Response) => {
 });
 
 router.get('/admin/ai-jobs/:jobId', requireAdmin, async (req: Request, res: Response) => {
-  const job = await readAIBulkJob(req.params.jobId);
+  const job = await readAIBulkJob(req.params.jobId as string);
   if (!job || !['picture-description', 'prompt-test'].includes(job.operation ?? ''))
     return res.status(404).json({ error: 'Задание ИИ не найдено' });
   res.setHeader('Cache-Control', 'no-store');
@@ -282,7 +282,7 @@ router.get('/admin/ai-jobs/:jobId', requireAdmin, async (req: Request, res: Resp
 router.get('/:id/image', requireLearner, async (req: Request, res: Response) => {
   try {
     const picture = await prisma.picture.findUnique({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       select: { dataUrl: true, isActive: true },
     });
     const user = picture?.isActive ? null : await findCurrentUser(req);
@@ -346,7 +346,7 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response) => {
   }
   try {
     const updated = await prisma.picture.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id as string },
       data: {
         ...(dataUrl !== undefined ? { dataUrl } : {}),
         ...(title !== undefined
@@ -371,13 +371,13 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response) => {
 });
 
 router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Response) => {
-  if (activePictureDescriptions.has(req.params.id))
+  if (activePictureDescriptions.has(req.params.id as string))
     return res.status(409).json({ error: 'Эта картинка уже обрабатывается. Дождитесь завершения.' });
-  activePictureDescriptions.add(req.params.id);
+  activePictureDescriptions.add(req.params.id as string);
   try {
-    const picture = await prisma.picture.findUnique({ where: { id: req.params.id } });
+    const picture = await prisma.picture.findUnique({ where: { id: req.params.id as string } });
     if (!picture) {
-      activePictureDescriptions.delete(req.params.id);
+      activePictureDescriptions.delete(req.params.id as string);
       return res.status(404).json({ error: 'Картинка не найдена' });
     }
     const job = startAIBulkJob(1, async (state) => {
@@ -403,7 +403,7 @@ router.post('/:id/ai-description', requireAdmin, async (req: Request, res: Respo
     }, undefined, undefined, 'picture-description', picture.id);
     return res.status(202).json({ jobId: job.id });
   } catch {
-    activePictureDescriptions.delete(req.params.id);
+    activePictureDescriptions.delete(req.params.id as string);
     return res.status(500).json({ error: 'Не удалось запустить заполнение через ИИ' });
   }
 });
@@ -414,7 +414,7 @@ router.post('/:id/format-answer', requireLearner, pictureFormatLimiter, async (r
   let claimed = false;
   try {
     const picture = await prisma.picture.findFirst({
-      where: { id: req.params.id, isActive: true },
+      where: { id: req.params.id as string, isActive: true },
       select: { id: true },
     });
     if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
@@ -467,7 +467,7 @@ router.post('/:id/check-answer', requireLearner, pictureCheckLimiter, async (req
   let reservationDay: string | undefined;
   let claimed = false;
   try {
-    const picture = await prisma.picture.findFirst({ where: { id: req.params.id, isActive: true } });
+    const picture = await prisma.picture.findFirst({ where: { id: req.params.id as string, isActive: true } });
     if (!picture) return res.status(404).json({ error: 'Картинка не найдена' });
     if (typeof req.body?.answer !== 'string' || !req.body.answer.trim())
       return res.status(400).json({ error: 'Введите описание перед отправкой' });
@@ -592,7 +592,7 @@ router.post('/prompt-test', requireAdmin, async (req: Request, res: Response) =>
 
 router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
   try {
-    await prisma.picture.delete({ where: { id: req.params.id } });
+    await prisma.picture.delete({ where: { id: req.params.id as string } });
     return res.json({ success: true });
   } catch {
     return res.status(500).json({ error: 'Не удалось удалить картинку' });
