@@ -5,6 +5,7 @@ import {
   AI_PROFILE_WORD_FILL,
   DEFAULT_AI_BATCH_SIZE,
   MAX_AI_BATCH_WORDS,
+  MAX_AI_PROMPT_WORDS,
   MAX_WORD_FILL_CHARS,
   MAX_WORD_FILL_WORDS,
   readStored,
@@ -32,6 +33,7 @@ export async function generateWordFill(input: {
   const text = input.words.trim();
   if (!text) throw new Error('EMPTY_WORDS');
   if (text.length > MAX_WORD_FILL_CHARS) throw new Error('WORDS_TOO_LONG');
+  if (text.split(/\r?\n/).filter((line) => line.trim()).length > MAX_WORD_FILL_WORDS) throw new Error('WORDS_TOO_MANY');
 
   const categoryLine =
     input.categories.length > 0
@@ -114,17 +116,12 @@ export async function generateWordFill(input: {
 }
 
 type AiWordInput = { id: string; de: string; ru: string; [key: string]: unknown };
-const MAX_AI_WORDS_PER_REQUEST = 75;
-const FATAL_AI_ERROR_CODES = new Set([
-  'INVALID_API_KEY',
-  'AI_RATE_LIMITED',
-  'MISSING_API_KEY',
-  'MISSING_MODEL',
-]);
-
 function isFatalAIError(error: unknown): boolean {
-  if (error instanceof AIServiceError) return FATAL_AI_ERROR_CODES.has(error.code);
-  return error instanceof Error && FATAL_AI_ERROR_CODES.has(error.message);
+  if (error instanceof AIServiceError) {
+    return !['INVALID_AI_RESPONSE', 'AI_RESPONSE_TRUNCATED', 'AI_RESPONSE_BLOCKED'].includes(error.code);
+  }
+  if (error instanceof Error) return !['INVALID_AI_RESPONSE', 'INCOMPLETE_AI_RESPONSE'].includes(error.message);
+  return true;
 }
 
 async function generateBatchJson(
@@ -141,7 +138,7 @@ async function generateBatchJson(
   if (words.length > MAX_AI_BATCH_WORDS) throw new Error('WORDS_TOO_MANY');
   const batchSize = Math.max(
     10,
-    Math.min(MAX_AI_WORDS_PER_REQUEST, MAX_AI_BATCH_WORDS, Math.round(Number(profile.batchSize) || DEFAULT_AI_BATCH_SIZE)),
+    Math.min(MAX_AI_PROMPT_WORDS, MAX_AI_BATCH_WORDS, Math.round(Number(profile.batchSize) || DEFAULT_AI_BATCH_SIZE)),
   );
   const chunks: AiWordInput[][] = [];
   for (let i = 0; i < words.length; i += batchSize) chunks.push(words.slice(i, i + batchSize));

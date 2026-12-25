@@ -468,8 +468,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
               id={`ai-batch-size-${id}`}
               type="range"
               min="10"
-              max="1000"
-              step="10"
+              max="75"
+              step="5"
               value={profiles[id].batchSize ?? 40}
               onChange={(event) =>
                 setProfile(id, { batchSize: Number(event.target.value) })

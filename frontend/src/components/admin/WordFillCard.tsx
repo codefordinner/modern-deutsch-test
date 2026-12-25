@@ -79,7 +79,7 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
           MISSING_MODEL: 'Для заполнения слов не выбрана модель Gemini',
           EMPTY_WORDS: 'Введите список слов',
           WORDS_TOO_LONG: 'Список слов слишком длинный',
-          WORDS_TOO_MANY: 'Слишком много слов за раз (максимум 1000)',
+          WORDS_TOO_MANY: 'Слишком много слов за раз (максимум 75)',
           AI_TIMEOUT: 'ИИ не ответил вовремя. Попробуйте ещё раз.',
           AI_QUEUE_TIMEOUT: 'Очередь ИИ перегружена. Попробуйте отправить запрос позже.',
           AI_RATE_LIMITED: 'Gemini временно ограничил запросы. Попробуйте позже.',

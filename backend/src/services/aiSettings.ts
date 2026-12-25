@@ -130,7 +130,8 @@ export const DEFAULT_WORD_CHECK_PROMPT =
   'Ты проверяешь и аккуратно исправляешь записи немецкого учебного словаря. Проверь именно переданные данные, не выдумывай отсутствующие формы. Для глаголов проверь Infinitiv, Präteritum, Partizip II, Hilfsverb, все Präsens-формы и управление (падеж). Проверь перевод и часть речи. Верни только JSON-массив объектов {"id":"...","issues":[{"field":"...","severity":"error|warning","message":"...","suggestion":"..."}],"corrections":[{"field":"...","value":"..."}]}. В corrections добавляй только исправления, в которых уверен: value — готовое новое значение поля; null разрешён только для необязательного поля, которое действительно нужно очистить. Никогда не исправляй наугад и не добавляй отсутствующие немецкие формы. Допустимые поля corrections: de, ru, hint, partOfSpeech, plural, feminine, praeteritum, partizip2, hilfsverb, praesensIch, praesensDu, praesensErSieEs, praesensWir, praesensIhr, praesensSie, requiredCase. Для partOfSpeech используй noun|verb|adjective|adverb|other|null, для hilfsverb — haben|sein|null, для requiredCase — nominativ|akkusativ|dativ|genitiv|null. Если проблем нет, issues=[] и corrections=[]; не меняй id и не пропускай записи. Сообщения на русском, немецкие формы — только если уверен.';
 export const MAX_PICTURE_ANSWER_LENGTH = 10_000;
 export const MAX_WORD_FILL_CHARS = 50_000;
-export const MAX_WORD_FILL_WORDS = 1000;
+export const MAX_WORD_FILL_WORDS = 75;
+export const MAX_AI_PROMPT_WORDS = 75;
 export const MAX_AI_BATCH_WORDS = 5000;
 export const DEFAULT_AI_BATCH_SIZE = 40;
 
@@ -210,7 +211,7 @@ function sanitizeStored(value: unknown): StoredAISettings | null {
   const batchSizeOf = (profile: { batchSize?: number } | undefined) =>
     Math.max(
       10,
-      Math.min(MAX_AI_BATCH_WORDS, Math.round(Number(profile?.batchSize) || DEFAULT_AI_BATCH_SIZE)),
+      Math.min(MAX_AI_PROMPT_WORDS, Math.round(Number(profile?.batchSize) || DEFAULT_AI_BATCH_SIZE)),
     );
   const requestsPerMinute = Math.max(
     1,
@@ -336,7 +337,7 @@ export async function writeAISettings(input: {
                 batchSize: Math.max(
                   10,
                   Math.min(
-                    MAX_AI_BATCH_WORDS,
+                    MAX_AI_PROMPT_WORDS,
                     Math.round(Number(supplied?.batchSize ?? old?.batchSize) || DEFAULT_AI_BATCH_SIZE),
                   ),
                 ),
