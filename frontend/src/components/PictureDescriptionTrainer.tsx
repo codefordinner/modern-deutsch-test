@@ -138,6 +138,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       }
       if (!active) return;
       if (job.status === 'completed' && job.result?.type === 'check' && job.result.pictureId === pictureId) {
+        setIsRevealed(true);
         setAnswer(job.result.answer);
         answerRef.current = job.result.answer;
         setResult(job.result.value);
@@ -151,11 +152,13 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       }
       if (job.status === 'completed' && job.result?.type === 'format') {
         if (job.result.pictureId === pictureId) {
+          setIsRevealed(true);
           setAnswer(job.result.answer);
           answerRef.current = job.result.answer;
         }
       }
       if (job.status === 'failed') {
+        setIsRevealed(true);
         setJobStatus('failed');
         setJobError(pictureJobError(job.error).message);
         if (job.operation === 'picture-format') reportError(pictureJobError(job.error), 'Не удалось восстановить обработку диктовки');

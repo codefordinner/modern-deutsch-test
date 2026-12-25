@@ -31,7 +31,7 @@ describe('category hierarchy', () => {
     expect(toggleCategorySelection(categories, ['weak'], 'verbs')).toEqual(['verbs']);
   });
 
-  it('removes the containing group when excluding a child from an all-categories selection', () => {
-    expect(toggleCategorySelection(categories, ['all'], 'weak')).toEqual(['food']);
+  it('excludes only the parent and selected child from an all-categories selection', () => {
+    expect(toggleCategorySelection(categories, ['all'], 'weak')).toEqual(['strong', 'food']);
   });
 });

@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeRows } from './wordImport';
+import { extractRawImport, normalizeRows } from './wordImport';
+
+test('keeps comma-separated Russian translations together', () => {
+  const parsed = extractRawImport('gehen, идти, ходить');
+  const result = normalizeRows(parsed.rows);
+
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.rows[0].ru, 'идти, ходить');
+  assert.deepEqual(result.rows[0].fields, {});
+});
 
 test('normalizes accepted requiredCase values to lowercase', () => {
   const result = normalizeRows([{ de: 'warten', ru: 'ждать', requiredCase: 'Akkusativ' }]);

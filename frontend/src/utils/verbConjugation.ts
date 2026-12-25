@@ -49,7 +49,9 @@ export function getKnownPraesensForm(verb: Word, pronoun: string): string | null
   const explicit = field ? (verb[field] as string | null | undefined) : null;
   if (explicit) return explicit;
 
-  if (pronoun === 'wir' || pronoun === 'sie/Sie') return verb.de;
+  const hasCompoundForm = [verb.de, verb.praesensIch, verb.praesensDu, verb.praesensErSieEs, verb.praesensWir, verb.praesensIhr, verb.praesensSie]
+    .some((form) => typeof form === 'string' && /\s/.test(form.trim()));
+  if ((pronoun === 'wir' || pronoun === 'sie/Sie') && !hasCompoundForm) return verb.de;
 
   return null;
 }

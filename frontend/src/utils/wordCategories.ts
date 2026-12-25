@@ -41,7 +41,7 @@ export function toggleCategorySelection(categories: readonly Category[], selecte
   const subtree = [id, ...descendants];
   if (selected.includes('all')) {
     const excluded = category?.parentId
-      ? [category.parentId, ...categories.filter((item) => item.parentId === category.parentId).map((item) => item.id)]
+      ? [category.parentId, id]
       : subtree;
     return categories.map((item) => item.id).filter((itemId) => !excluded.includes(itemId));
   }
