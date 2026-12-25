@@ -81,9 +81,7 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const saved = await saveReminderPreferences({
         ...reminders,
-        schedule: reminders.mode === 'off'
-          ? [{ time: '09:00', days: [0, 1, 2, 3, 4, 5, 6] }]
-          : reminders.schedule,
+        schedule: reminders.schedule,
         timezone,
       });
       setReminders(saved);

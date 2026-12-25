@@ -19,6 +19,25 @@ const audioLimiter = rateLimit({
 // larger limit (MAX_AUDIO_TEXT_LENGTH).
 const MAX_PUBLIC_AUDIO_TEXT_LENGTH = 200;
 
+const redirectToCurrentAudioKey = async (req: Request, res: Response, next: () => void) => {
+  const text = typeof req.query.text === 'string' ? req.query.text : '';
+  const kind = req.query.kind === 'sentence' ? 'sentence' : 'word';
+  try {
+    const cacheKey = await resolveAudioCacheKey(text, kind);
+    if (req.query.k !== cacheKey) {
+      const params = new URLSearchParams({ text, kind, k: cacheKey });
+      res.setHeader('Cache-Control', 'no-cache');
+      res.redirect(302, `${req.baseUrl}${req.path}?${params.toString()}`);
+      return;
+    }
+    res.locals.audioCacheKey = cacheKey;
+    next();
+  } catch (error) {
+    console.error('[audio] cache key resolution failed:', error);
+    res.status(502).json({ error: 'Не удалось сгенерировать озвучку' });
+  }
+};
+
 router.get('/admin/stats', requireAdmin, async (_req, res) => {
   try { res.json(await audioCacheStats()); } catch { res.status(500).json({ error: 'Не удалось прочитать кэш озвучки' }); }
 });
@@ -51,19 +70,13 @@ router.post('/admin/preview', requireAdmin, async (req: Request, res: Response) 
 
 // Keep this catch-all route after the admin routes: Express treats `/` as a
 // prefix inside a router, so putting it first would intercept `/admin/stats`.
-router.get('/', requireLearner, audioLimiter, async (req: Request, res: Response) => {
+router.get('/', requireLearner, redirectToCurrentAudioKey, audioLimiter, async (req: Request, res: Response) => {
   const text = typeof req.query.text === 'string' ? req.query.text : '';
   const kind = req.query.kind === 'sentence' ? 'sentence' : 'word';
   if (!text.trim() || text.length > MAX_PUBLIC_AUDIO_TEXT_LENGTH) {
     return res.status(400).json({ error: 'Текст для озвучки должен быть не длиннее 200 символов' });
   }
   try {
-    const cacheKey = await resolveAudioCacheKey(text, kind);
-    if (req.query.k !== cacheKey) {
-      const params = new URLSearchParams({ text, kind, k: cacheKey });
-      res.setHeader('Cache-Control', 'private, max-age=3600');
-      return res.redirect(302, `${req.baseUrl}${req.path}?${params.toString()}`);
-    }
     const result = await getOrCreateAudioWithKey(text, kind);
     // Audio still requires a learner session; do not allow shared caches to
     // serve it to another client, even though its content-addressed URL is stable.

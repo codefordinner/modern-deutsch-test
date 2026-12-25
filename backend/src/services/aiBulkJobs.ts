@@ -146,6 +146,7 @@ export async function listAIBulkJobs(limit = 100): Promise<AIBulkJob[]> {
       total: row.total,
       completed: row.completed,
       ...(row.count === null ? {} : { count: row.count }),
+      ...(row.result ? { result: (() => { try { return JSON.parse(row.result as string); } catch { return undefined; } })() } : {}),
       ...(row.error ? { error: row.error } : {}),
       ...(row.operation ? { operation: row.operation } : {}),
       ...(row.resourceId ? { resourceId: row.resourceId } : {}),

@@ -124,16 +124,25 @@ router.post('/ai/redistribute-categories', requireAdmin, aiBulkLimiter, async (r
         const result = await redistributeCategories(words, categories.map((c) => c.name), async (completed) => { state.completed = completed; await persistAIBulkJob(state); });
        const selectedIds = new Set(words.map((word) => word.id));
        const byName = new Map(categories.map((c) => [normalizeCategoryName(c.name), c.id]));
-       const updates: Prisma.PrismaPromise<unknown>[] = [];
+        const updates: Array<{ id: string; promise: Prisma.PrismaPromise<unknown> }> = [];
        for (const item of result) {
          if (!selectedIds.has(item.id)) continue;
          const categoryIds = item.categories.map((name) => byName.get(normalizeCategoryName(name)));
          if (categoryIds.some((id): id is undefined => id === undefined) || categoryIds.length === 0) throw new Error('INVALID_AI_RESPONSE');
          const uniqueCategoryIds = [...new Set(categoryIds)];
-         updates.push(prisma.word.update({ where: { id: item.id }, data: { categoryId: uniqueCategoryIds[0], extraCategories: { set: uniqueCategoryIds.slice(1).map((id) => ({ id })) } } }));
+         updates.push({
+           id: item.id,
+           promise: prisma.word.update({
+             where: { id: item.id },
+             data: { categoryId: uniqueCategoryIds[0], extraCategories: { set: uniqueCategoryIds.slice(1).map((id) => ({ id })) } },
+           }),
+         });
        }
-       if (updates.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
-       await prisma.$transaction(updates); state.completed = state.total; return updates.length;
+        const outcomes = await Promise.allSettled(updates.map(({ promise }) => promise));
+        const updatedIds = new Set(updates.flatMap(({ id }, index) => outcomes[index].status === 'fulfilled' ? [id] : []));
+        state.result = { updated: updatedIds.size, skippedIds: words.filter((word) => !updatedIds.has(word.id)).map((word) => word.id) };
+        state.completed = state.total;
+        return updatedIds.size;
        }, (error) => recordAIError({ operation: 'category-redistribution', profileId: 'categoryRedistribution', error }));
     res.status(202).json(job);
   } catch (error) {
@@ -154,10 +163,13 @@ router.post('/ai/required-case', requireAdmin, aiBulkLimiter, async (req: Reques
     const job = startAIBulkJob(words.length, async (state) => {
         const result = await detectRequiredCases(words, async (completed) => { state.completed = completed; await persistAIBulkJob(state); });
        const selectedIds = new Set(words.map((word) => word.id));
-       const updates: Prisma.PrismaPromise<unknown>[] = [];
-       for (const item of result) if (selectedIds.has(item.id)) updates.push(prisma.word.update({ where: { id: item.id }, data: { requiredCase: item.requiredCase } }));
-       if (updates.length !== words.length) throw new Error('INVALID_AI_RESPONSE');
-       await prisma.$transaction(updates); state.completed = state.total; return updates.length;
+       const updates: Array<{ id: string; promise: Prisma.PrismaPromise<unknown> }> = [];
+       for (const item of result) if (selectedIds.has(item.id)) updates.push({ id: item.id, promise: prisma.word.update({ where: { id: item.id }, data: { requiredCase: item.requiredCase } }) });
+        const outcomes = await Promise.allSettled(updates.map(({ promise }) => promise));
+        const updatedIds = new Set(updates.flatMap(({ id }, index) => outcomes[index].status === 'fulfilled' ? [id] : []));
+        state.result = { updated: updatedIds.size, skippedIds: words.filter((word) => !updatedIds.has(word.id)).map((word) => word.id) };
+        state.completed = state.total;
+        return updatedIds.size;
        }, (error) => recordAIError({ operation: 'required-case', profileId: 'requiredCase', error }));
     res.status(202).json(job);
   } catch (error) {

@@ -653,6 +653,22 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
               ))}
             </div>
           )}
+        {!isErrors && bulkJobs.some((job) => job.status === "completed" && job.result) && (
+          <div className="ai-queue-list">
+            {bulkJobs.filter((job) => job.status === "completed" && job.result).map((job) => {
+              const result = job.result as { updated?: number; skippedIds?: string[] };
+              return (
+                <div key={job.id} className="ai-queue-item">
+                  <div className="ai-queue-item-main">
+                    <strong>{AI_OPERATION_LABELS[job.operation ?? ""] ?? "Массовая задача слов"}</strong>
+                    <small>Обновлено: {result.updated ?? job.count ?? 0} из {job.total}</small>
+                    {result.skippedIds?.length ? <small>Не обработаны ID: {result.skippedIds.join(", ")}</small> : <small>Все выбранные слова обработаны.</small>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {!logsLoaded ? (
           <div className="muted-note">Загрузка журнала…</div>
         ) : !panelFilteredLogs.length &&

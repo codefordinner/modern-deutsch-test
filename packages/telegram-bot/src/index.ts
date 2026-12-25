@@ -127,7 +127,9 @@ const confirmCode = async (code: string, telegramId: string) => {
     }),
     signal: AbortSignal.timeout(10_000),
   });
-  return response.ok;
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error(`Backend returned ${response.status}`);
+  return true;
 };
 
 const poll = async () => {
