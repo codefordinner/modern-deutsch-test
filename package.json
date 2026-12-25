@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "dev": "tsx server.ts",
+    "predev": "npm --workspace @sprachfunke/shared run build",
     "prebuild": "npm --workspace @sprachfunke/shared run build",
     "build": "npm --prefix frontend run build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",

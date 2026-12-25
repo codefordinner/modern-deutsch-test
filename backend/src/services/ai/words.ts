@@ -114,6 +114,18 @@ export async function generateWordFill(input: {
 }
 
 type AiWordInput = { id: string; de: string; ru: string; [key: string]: unknown };
+const MAX_AI_WORDS_PER_REQUEST = 75;
+const FATAL_AI_ERROR_CODES = new Set([
+  'INVALID_API_KEY',
+  'AI_RATE_LIMITED',
+  'MISSING_API_KEY',
+  'MISSING_MODEL',
+]);
+
+function isFatalAIError(error: unknown): boolean {
+  if (error instanceof AIServiceError) return FATAL_AI_ERROR_CODES.has(error.code);
+  return error instanceof Error && FATAL_AI_ERROR_CODES.has(error.message);
+}
 
 async function generateBatchJson(
   profileId: string,
@@ -129,7 +141,7 @@ async function generateBatchJson(
   if (words.length > MAX_AI_BATCH_WORDS) throw new Error('WORDS_TOO_MANY');
   const batchSize = Math.max(
     10,
-    Math.min(MAX_AI_BATCH_WORDS, Math.round(Number(profile.batchSize) || DEFAULT_AI_BATCH_SIZE)),
+    Math.min(MAX_AI_WORDS_PER_REQUEST, MAX_AI_BATCH_WORDS, Math.round(Number(profile.batchSize) || DEFAULT_AI_BATCH_SIZE)),
   );
   const chunks: AiWordInput[][] = [];
   for (let i = 0; i < words.length; i += batchSize) chunks.push(words.slice(i, i + batchSize));
@@ -172,33 +184,52 @@ async function generateBatchJson(
       } satisfies GeminiSuccessTrace,
     };
   };
-  const responses = new Array<Awaited<ReturnType<typeof generate>> | null>(chunks.length).fill(null);
+  const responses: Array<Awaited<ReturnType<typeof generate>>> = [];
+  const all: unknown[] = [];
   let nextIndex = 0;
   let completedWords = 0;
+  let fatalError: unknown;
+  const parseResponse = (raw: string): unknown[] => {
+    const parsed = JSON.parse(raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/, '').trim());
+    if (!Array.isArray(parsed)) throw new Error('INVALID_AI_RESPONSE');
+    return parsed;
+  };
+  const processChunk = async (chunk: AiWordInput[]): Promise<void> => {
+    try {
+      const response = await generate(chunk);
+      const parsed = parseResponse(response.raw);
+      const chunkIds = new Set(chunk.map((word) => word.id));
+      const valid = parsed.filter((item) => isCompleteItem(item) && chunkIds.has(String((item as { id: string }).id)));
+      if (valid.length !== chunk.length) throw new Error('INCOMPLETE_AI_RESPONSE');
+      all.push(...valid);
+      responses.push(response);
+      completedWords += chunk.length;
+      await onProgress?.(completedWords);
+    } catch (error) {
+      if (isFatalAIError(error)) {
+        fatalError ??= error;
+        throw error;
+      }
+      if (chunk.length === 1) {
+        completedWords += 1;
+        await onProgress?.(completedWords);
+        return;
+      }
+      const middle = Math.ceil(chunk.length / 2);
+      await processChunk(chunk.slice(0, middle));
+      await processChunk(chunk.slice(middle));
+    }
+  };
   const worker = async () => {
     while (true) {
+      if (fatalError) return;
       const index = nextIndex++;
       if (index >= chunks.length) return;
-      try { responses[index] = await generate(chunks[index]); } catch { responses[index] = null; }
-      completedWords += chunks[index].length;
-      await onProgress?.(completedWords);
+      await processChunk(chunks[index]);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
-  const all: unknown[] = [];
-  for (const response of responses) {
-    if (!response) continue;
-    try {
-      const parsed = JSON.parse(
-        response.raw
-          .replace(/^```json\s*/i, '')
-          .replace(/\s*```$/, '')
-          .trim(),
-      );
-      if (!Array.isArray(parsed)) throw new Error();
-      all.push(...parsed);
-    } catch { /* Missing records are retried individually below. */ }
-  }
+  if (fatalError) throw fatalError;
   let allowedCategoryNames: Set<string> | undefined;
   if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) {
     const categoryContext = /^Разрешённые категории:\s*(\[.*\])$/s.exec(context)?.[1];
@@ -214,26 +245,7 @@ async function generateBatchJson(
     if (profileId === AI_PROFILE_REQUIRED_CASE) return row.requiredCase === null || row.requiredCase === 'null' || ['nominativ', 'akkusativ', 'dativ', 'genitiv'].includes(String(row.requiredCase).toLowerCase());
     return Array.isArray(row.issues);
   };
-  const returnedIds = new Set(all.flatMap((item) => isCompleteItem(item) ? [item.id as string] : []));
-  const missing = words.filter((word) => !returnedIds.has(word.id));
-  const retryResults = new Array<Awaited<ReturnType<typeof generate>> | null>(missing.length).fill(null);
-  let retryIndex = 0;
-  const retryWorker = async () => {
-    while (true) {
-      const index = retryIndex++;
-      if (index >= missing.length) return;
-      try { retryResults[index] = await generate([missing[index]]); } catch { /* Keep valid records from the original chunks. */ }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(3, missing.length) }, retryWorker));
-  for (const retried of retryResults) {
-    if (!retried) continue;
-    try {
-      const parsed = JSON.parse(retried.raw.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim());
-      if (Array.isArray(parsed)) all.push(...parsed.filter(isCompleteItem));
-    } catch { /* Keep this id absent so callers can skip it safely. */ }
-  }
-  return { results: all, traces: [...responses.flatMap((response) => response ? [response.trace] : []), ...retryResults.flatMap((retry) => retry ? [retry.trace] : [])] };
+  return { results: all, traces: responses.map((response) => response.trace) };
 }
 
 export async function redistributeCategories(
