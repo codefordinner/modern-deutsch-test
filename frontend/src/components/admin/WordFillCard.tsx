@@ -164,7 +164,7 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
             title="Для слов, у которых ИИ не определит категорию"
           >
             <option value="">Категория по умолчанию: пусть ИИ решит</option>
-            {categories.map((c) => (<option key={c.id} value={c.id}>{c.icon || '📌'} {c.name}</option>))}
+            {categories.map((c) => (<option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>))}
           </select>
           <button type="button" className="btn-primary" disabled={busy || !text.trim()} onClick={() => void handleFill()}>
             <Sparkles size={16} /> {phase === 'fill' ? 'ИИ думает…' : 'Заполнить через ИИ'}

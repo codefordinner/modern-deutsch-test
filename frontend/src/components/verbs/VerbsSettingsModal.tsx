@@ -4,6 +4,7 @@ import { Modal } from '../Modal';
 import { SRSSettingsSection } from '../srs/SRSSettingsSection';
 import { wordCategoryIds } from '../../utils/wordCategories';
 import type { Category, Word, SRSRecord } from '../../types';
+import { CategoryPicker } from '../CategoryPicker';
 
 interface VerbsSettingsModalProps {
   verbs: Word[];
@@ -35,24 +36,14 @@ export const VerbsSettingsModal: React.FC<VerbsSettingsModalProps> = ({
     for (const verb of verbs) {
       for (const id of wordCategoryIds(verb)) counts[id] = (counts[id] ?? 0) + 1;
     }
+    for (const category of categories) {
+      if (category.parentId) counts[category.parentId] = (counts[category.parentId] ?? 0) + (counts[category.id] ?? 0);
+    }
     return counts;
-  }, [verbs]);
+  }, [verbs, categories]);
 
   const isAllSelected = selectedCategories.includes('all');
   const scope = isAllSelected ? 'все категории' : `выбрано категорий: ${selectedCategories.length}`;
-
-  const toggleCategory = (id: string) => {
-    if (isAllSelected) {
-      onCategoriesChange(categories.map((category) => category.id).filter((categoryId) => categoryId !== id));
-      return;
-    }
-    if (selectedCategories.includes(id)) {
-      onCategoriesChange(selectedCategories.filter((categoryId) => categoryId !== id));
-      return;
-    }
-    const next = [...selectedCategories, id];
-    onCategoriesChange(next.length === categories.length ? ['all'] : next);
-  };
 
   return (
     <Modal title="Настройки тренировки глаголов" size="md" onClose={onClose}>
@@ -71,19 +62,14 @@ export const VerbsSettingsModal: React.FC<VerbsSettingsModalProps> = ({
               </button>
             </div>
           </div>
-          <div className="category-picker">
-            {categories.map((category) => {
-              const checked = isAllSelected || selectedCategories.includes(category.id);
-              return (
-                <label key={category.id} className={`category-option ${checked ? 'is-checked' : ''}`}>
-                  <input type="checkbox" checked={checked} onChange={() => toggleCategory(category.id)} />
-                  <span className="category-option-label">
-                    {category.icon} {category.name} ({verbCounts[category.id] ?? 0})
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+          <CategoryPicker
+            categories={categories}
+            selected={selectedCategories}
+            onChange={(next) => onCategoriesChange(next.length === categories.length ? ['all'] : next)}
+            includeChildren
+            allSelected={isAllSelected}
+            counts={verbCounts}
+          />
           <div className="muted-note category-primary-note">
             В скобках — количество глаголов в категории. Глагол из нескольких выбранных категорий задаётся один раз.
           </div>

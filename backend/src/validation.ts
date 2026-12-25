@@ -88,12 +88,14 @@ export const createCategorySchema = z.object({
   icon: z.string().max(20).optional(),
   color: z.string().max(30).optional(),
   isBuiltin: z.boolean().optional(),
+  parentId: z.string().min(1).nullable().optional(),
 });
 
 export const updateCategorySchema = z.object({
   name: z.string().trim().min(1, 'название категории не может быть пустым').max(200).optional(),
   icon: z.string().max(20).optional(),
   color: z.string().max(30).optional(),
+  parentId: z.string().min(1).nullable().optional(),
 });
 
 export type CreateWordBody = z.infer<typeof createWordSchema>;

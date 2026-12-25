@@ -98,7 +98,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     setPraesensSubMode(next.praesensSubMode);
   }, [praesensSubMode, setMode, setPraesensSubMode]);
 
-  const filteredVerbs = useMemo(() => filterVerbsByCategories(verbs, selectedCats), [verbs, selectedCats]);
+  const filteredVerbs = useMemo(() => filterVerbsByCategories(verbs, selectedCats, categories), [verbs, selectedCats, categories]);
   const allCards = useMemo(() => buildVerbCards(filteredVerbs), [filteredVerbs]);
   const poolKeys = useMemo(() => allCards.map((card) => card.key), [allCards]);
   const pool = useMemo(() => selectVerbCards(allCards, mode, praesensSubMode), [allCards, mode, praesensSubMode]);

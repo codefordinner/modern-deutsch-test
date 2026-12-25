@@ -118,8 +118,8 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
 
   // Every card the trainer can ask with the current filters (also what the SRS screen counts).
   const cards = useMemo(
-    () => buildWordCards(words, { directionMode, selectedCats, enableBase, enablePlural, enableFeminine }),
-    [words, directionMode, selectedCats, enableBase, enablePlural, enableFeminine]
+    () => buildWordCards(words, { directionMode, selectedCats, categories, enableBase, enablePlural, enableFeminine }),
+    [words, directionMode, selectedCats, categories, enableBase, enablePlural, enableFeminine]
   );
   const poolKeys = useMemo(() => cards.map((c) => c.key), [cards]);
   // Words exist and a category is chosen, yet the form filters leave nothing to ask.

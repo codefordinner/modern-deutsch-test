@@ -15,6 +15,10 @@ model Category {
   icon       String?
   color      String?
   isBuiltin  Boolean  @default(false)
+  /// Optional parent category. Only one level of nesting is supported.
+  parentId   String?
+  parent     Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children   Category[] @relation("CategoryTree")
   /// Words whose PRIMARY category this is (Word.categoryId).
   words      Word[]   @relation("PrimaryCategory")
   /// Words that additionally belong to this category (many-to-many).

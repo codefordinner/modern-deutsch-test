@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../api/request';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import { wordCategoryIds } from '../../utils/wordCategories';
 import type { PartOfSpeech, Word, Category } from '../../types';
+import { CategoryPicker } from '../CategoryPicker';
 
 interface WordModalProps {
   word: Word | null;
@@ -56,9 +57,6 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
     setCategoryIds([savedExists ? savedCategoryId as string : categories[0].id]);
     categorySelectionInitialized.current = true;
   }, [categories, word]);
-
-  const toggleCategory = (id: string) =>
-    setCategoryIds((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
 
   const primaryCategory = categories.find((c) => c.id === categoryIds[0]);
   const noCategory = categoryIds.length === 0;
@@ -130,17 +128,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
 
           <div role="group" aria-labelledby="word-categories-label">
             <span id="word-categories-label" className="field-label">Категории * (можно несколько)</span>
-            <div className="category-picker">
-              {categories.map((c) => {
-                const checked = categoryIds.includes(c.id);
-                return (
-                  <label key={c.id} className={`category-option ${checked ? 'is-checked' : ''}`}>
-                    <input type="checkbox" checked={checked} onChange={() => toggleCategory(c.id)} />
-                    <span className="category-option-label">{c.icon || '📌'} {c.name}</span>
-                  </label>
-                );
-              })}
-            </div>
+            <CategoryPicker categories={categories} selected={categoryIds} onChange={setCategoryIds} />
             <div className="category-primary-note">
               {primaryCategory
                 ? `Основная категория — первая отмеченная: ${primaryCategory.icon || '📌'} ${primaryCategory.name}. `

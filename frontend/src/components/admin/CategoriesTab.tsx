@@ -4,7 +4,7 @@ import type { Category } from '../../types';
 
 interface CategoriesTabProps {
   categories: Category[];
-  onAddCategory: () => void;
+  onAddCategory: (parentId?: string | null) => void;
   onEditCategory: (cat: Category) => void;
   onDeleteCategory: (id: string) => void;
 }
@@ -19,11 +19,11 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({
     <div>
       <div className="section-toolbar">
         <h3 className="section-heading">Категории словаря ({categories.length})</h3>
-        <button className="btn-primary" onClick={onAddCategory}><Plus size={16} /> Добавить категорию</button>
+        <button className="btn-primary" onClick={() => onAddCategory()}><Plus size={16} /> Добавить категорию</button>
       </div>
 
       <div className="category-cards">
-        {categories.map((cat) => (
+        {categories.filter((cat) => !cat.parentId).map((cat) => (
           <div key={cat.id} className="card category-card">
             <div className="category-card-main">
               <span className="category-card-icon">{cat.icon || '📌'}</span>
@@ -33,11 +33,33 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({
               </div>
             </div>
             <div className="row-actions">
+              <button className="icon-btn icon-btn--sm" onClick={() => onAddCategory(cat.id)} aria-label={`Добавить подкатегорию в ${cat.name}`} title="Добавить подкатегорию"><Plus size={14} /></button>
               <button className="icon-btn icon-btn--sm" onClick={() => onEditCategory(cat)} aria-label={`Редактировать: ${cat.name}`}><Edit2 size={14} /></button>
               {!cat.isBuiltin && (
-                <button className="icon-btn icon-btn--sm icon-btn--danger" onClick={() => onDeleteCategory(cat.id)} aria-label={`Удалить: ${cat.name}`}><Trash2 size={14} /></button>
+                <button
+                  className="icon-btn icon-btn--sm icon-btn--danger"
+                  onClick={() => onDeleteCategory(cat.id)}
+                  aria-label={`Удалить: ${cat.name}`}
+                  title={categories.some((child) => child.parentId === cat.id) ? 'Сначала переместите или удалите подкатегории' : 'Удалить категорию'}
+                  disabled={categories.some((child) => child.parentId === cat.id)}
+                ><Trash2 size={14} /></button>
               )}
             </div>
+            {categories.filter((child) => child.parentId === cat.id).map((child) => (
+              <div key={child.id} className="category-card-child">
+                <div className="category-card-main">
+                  <span className="category-card-icon">{child.icon || cat.icon || '📌'}</span>
+                  <div>
+                    <div className="category-card-name">{child.name}</div>
+                    <div className="category-card-count">{child._count?.words ?? 0} слов · подкатегория</div>
+                  </div>
+                </div>
+                <div className="row-actions">
+                  <button className="icon-btn icon-btn--sm" onClick={() => onEditCategory(child)} aria-label={`Редактировать: ${child.name}`}><Edit2 size={14} /></button>
+                  {!child.isBuiltin && <button className="icon-btn icon-btn--sm icon-btn--danger" onClick={() => onDeleteCategory(child.id)} aria-label={`Удалить: ${child.name}`}><Trash2 size={14} /></button>}
+                </div>
+              </div>
+            ))}
           </div>
         ))}
       </div>

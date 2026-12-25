@@ -4,14 +4,17 @@ import type { Category } from '../../types';
 
 interface CategoryModalProps {
   category: Category | null;
+  categories: Category[];
+  initialParentId?: string | null;
   onClose: () => void;
   onSave: (catData: Partial<Category>) => Promise<void>;
 }
 
-export const CategoryModal: React.FC<CategoryModalProps> = ({ category, onClose, onSave }) => {
+export const CategoryModal: React.FC<CategoryModalProps> = ({ category, categories, initialParentId = null, onClose, onSave }) => {
   const [name, setName] = useState(() => category?.name ?? '');
   const [icon, setIcon] = useState(() => category?.icon || '📌');
   const [color, setColor] = useState(() => category?.color || '#6366f1');
+  const [parentId, setParentId] = useState(() => category?.parentId ?? initialParentId ?? '');
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,7 +23,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({ category, onClose,
     if (saving || !trimmedName) return;
     setSaving(true);
     try {
-      await onSave({ name: trimmedName, icon, color });
+      await onSave({ name: trimmedName, icon, color, parentId: parentId || null });
     } finally {
       setSaving(false);
     }
@@ -33,6 +36,22 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({ category, onClose,
           <div>
             <label className="field-label" htmlFor="category-name">Название категории *</label>
             <input id="category-name" type="text" className="text-input w-full" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="category-parent">Родительская категория</label>
+            <select
+              id="category-parent"
+              className="text-input w-full"
+              value={parentId}
+              onChange={(event) => setParentId(event.target.value)}
+              disabled={Boolean(category && categories.some((item) => item.parentId === category.id))}
+            >
+              <option value="">Без родителя — основная категория</option>
+              {categories.filter((item) => !item.parentId && item.id !== category?.id).map((item) => (
+                <option key={item.id} value={item.id}>{item.icon || '📌'} {item.name}</option>
+              ))}
+            </select>
+            <div className="muted-note">Подкатегории доступны только на один уровень.</div>
           </div>
           <div className="form-grid-2">
             <div>

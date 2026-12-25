@@ -35,7 +35,12 @@ router.get('/', requireLearner, async (req: Request, res: Response) => {
     const where: Prisma.WordWhereInput = {};
     if (categoryId && categoryId !== 'all') {
       const id = String(categoryId);
-      where.OR = [{ categoryId: id }, { extraCategories: { some: { id } } }];
+      const descendants = await prisma.category.findMany({ where: { parentId: id }, select: { id: true } });
+      const ids = [id, ...descendants.map((category) => category.id)];
+      where.OR = [
+        { categoryId: { in: ids } },
+        { extraCategories: { some: { id: { in: ids } } } },
+      ];
     }
 
     const take = readPageNumber(limit, 200, 1000);

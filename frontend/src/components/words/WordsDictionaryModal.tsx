@@ -20,14 +20,14 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
   const normalizedSearch = deferredSearch.trim().toLowerCase();
 
   const filtered = useMemo(() => words.filter((w) => {
-    const matchCat = filterCat === 'all' || wordInCategory(w, filterCat);
+    const matchCat = filterCat === 'all' || wordInCategory(w, filterCat, categories);
     const matchSearch =
       !normalizedSearch ||
       w.de.toLowerCase().includes(normalizedSearch) ||
       w.ru.toLowerCase().includes(normalizedSearch) ||
       (w.hint || '').toLowerCase().includes(normalizedSearch);
     return matchCat && matchSearch;
-  }), [words, filterCat, normalizedSearch]);
+  }), [words, filterCat, normalizedSearch, categories]);
   const pageSize = 50;
   const pageCount = Math.ceil(filtered.length / pageSize);
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
@@ -54,8 +54,8 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
           onChange={(e) => { setPage(0); setFilterCat(e.target.value); }}
         >
           <option value="all">Все категории</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+            {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon} ${c.name}`}</option>
           ))}
         </select>
       </div>

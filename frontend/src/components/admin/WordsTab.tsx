@@ -110,8 +110,8 @@ export const WordsTab: React.FC<WordsTabProps> = ({
             onChange={(e) => { setPage(0); onCategoryChange(e.target.value); }}
           >
             <option value="all">Все категории</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.icon || '📌'} {c.name}</option>
+              {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>
             ))}
           </select>
         </div>
@@ -155,7 +155,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <div className="bulk-group">
             <select className="text-input select-compact" aria-label="Новая категория" title="Слова окажутся только в этой категории" value={targetCategory} onChange={(e) => setTargetCategory(e.target.value)}>
               <option value="">Перенести в категорию…</option>
-              {categories.map((c) => (<option key={c.id} value={c.id}>{c.icon || '📌'} {c.name}</option>))}
+              {categories.map((c) => (<option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>))}
             </select>
             <button
               type="button"

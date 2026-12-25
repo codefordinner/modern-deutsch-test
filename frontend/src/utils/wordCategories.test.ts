@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import type { Category, Word } from '../types';
+import { categoryScopeIds, toggleCategorySelection, wordInAnyCategory } from './wordCategories';
+
+const categories: Category[] = [
+  { id: 'verbs', name: 'Глаголы', isBuiltin: false },
+  { id: 'weak', name: 'Слабые', parentId: 'verbs', isBuiltin: false },
+  { id: 'strong', name: 'Сильные', parentId: 'verbs', isBuiltin: false },
+  { id: 'food', name: 'Еда', isBuiltin: false },
+];
+
+const word = (categoryId: string): Word => ({ id: categoryId, de: 'gehen', ru: 'идти', categoryId });
+
+describe('category hierarchy', () => {
+  it('includes children when a parent is selected for training', () => {
+    expect(categoryScopeIds(categories, ['verbs'])).toEqual(new Set(['verbs', 'weak', 'strong']));
+    expect(wordInAnyCategory(word('weak'), ['verbs'], categories)).toBe(true);
+    expect(wordInAnyCategory(word('food'), ['verbs'], categories)).toBe(false);
+  });
+
+  it('keeps a selected child scoped to that child', () => {
+    expect(wordInAnyCategory(word('weak'), ['weak'], categories)).toBe(true);
+    expect(wordInAnyCategory(word('strong'), ['weak'], categories)).toBe(false);
+  });
+
+  it('replaces a selected parent with its remaining children when one child is excluded', () => {
+    expect(toggleCategorySelection(categories, ['verbs'], 'weak')).toEqual(['strong']);
+  });
+
+  it('selects a whole parent group after selecting only some children', () => {
+    expect(toggleCategorySelection(categories, ['weak'], 'verbs')).toEqual(['verbs']);
+  });
+
+  it('removes the containing group when excluding a child from an all-categories selection', () => {
+    expect(toggleCategorySelection(categories, ['all'], 'weak')).toEqual(['food']);
+  });
+});

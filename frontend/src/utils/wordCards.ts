@@ -1,4 +1,4 @@
-import type { Word, WordDirection, WordFormType } from '../types';
+import type { Category, Word, WordDirection, WordFormType } from '../types';
 import { srsKeys } from './srs';
 import { wordInAnyCategory } from './wordCategories';
 
@@ -16,6 +16,7 @@ export interface WordCardFilters {
   directionMode: DirectionMode;
   /** Category ids, or `['all']`. */
   selectedCats: string[];
+  categories?: Category[];
   enableBase: boolean;
   enablePlural: boolean;
   enableFeminine: boolean;
@@ -35,7 +36,7 @@ export function buildWordCards(words: Word[], f: WordCardFilters): WordCard[] {
 
   const cards: WordCard[] = [];
   for (const word of words) {
-    if (!wordInAnyCategory(word, f.selectedCats)) continue;
+    if (!wordInAnyCategory(word, f.selectedCats, f.categories)) continue;
 
     const forms: WordFormType[] = [];
     if (f.enableBase) forms.push('base');

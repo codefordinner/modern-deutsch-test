@@ -141,6 +141,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const [editingWord, setEditingWord] = useState<Word | null>(null);
   const [isWordOpen, setIsWordOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<Category | null>(null);
+  const [newCategoryParentId, setNewCategoryParentId] = useState<string | null>(null);
   const [isCatOpen, setIsCatOpen] = useState(false);
 
   // Shared with the trainers (see hooks/useDictionary.ts): editing here refreshes what they show too.
@@ -203,11 +204,11 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const searchQuery = deferredSearch.trim().toLowerCase();
   const words = useMemo(() => allWords.filter((w) => {
     // A word with several categories shows up under each of them.
-    const matchesCategory = category === "all" || wordInCategory(w, category);
+    const matchesCategory = category === "all" || wordInCategory(w, category, categories);
     const matchesSearch =
       !searchQuery || w.de.toLowerCase().includes(searchQuery) || w.ru.toLowerCase().includes(searchQuery);
     return matchesCategory && matchesSearch;
-  }), [allWords, category, searchQuery]);
+  }), [allWords, category, searchQuery, categories]);
 
   const refreshDictionary = () => invalidateQueries(WORDS_KEY);
   const refreshCategories = () => invalidateQueries(CATEGORIES_KEY);
@@ -561,8 +562,9 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       {tab === "categories" && (
         <CategoriesTab
           categories={categories}
-          onAddCategory={() => {
+          onAddCategory={(parentId = null) => {
             setEditingCat(null);
+            setNewCategoryParentId(parentId);
             setIsCatOpen(true);
           }}
           onEditCategory={(c) => {
@@ -606,6 +608,8 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       {isCatOpen && (
         <CategoryModal
           category={editingCat}
+          categories={categories}
+          initialParentId={newCategoryParentId}
           onClose={() => setIsCatOpen(false)}
           onSave={handleSaveCategory}
         />

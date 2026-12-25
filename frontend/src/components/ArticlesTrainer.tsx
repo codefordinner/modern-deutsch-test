@@ -4,6 +4,7 @@ import { FeedbackBox } from './FeedbackBox';
 import { SRSIdleCard } from './srs/SRSIdleCard';
 import { SRSSettingsSection } from './srs/SRSSettingsSection';
 import { Modal } from './Modal';
+import { CategoryPicker } from './CategoryPicker';
 import { ToolbarButton } from './ToolbarButton';
 import { getErrorMessage } from '../api/request';
 import { useCategories, useWords } from '../hooks/useDictionary';
@@ -59,15 +60,18 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
 
   const nouns = useMemo(() => words.filter(isArticleNoun), [words]);
   const pool = useMemo(
-    () => (selectedCats.length === 0 ? [] : nouns.filter((w) => wordInAnyCategory(w, selectedCats))),
-    [nouns, selectedCats]
+    () => (selectedCats.length === 0 ? [] : nouns.filter((w) => wordInAnyCategory(w, selectedCats, categories))),
+    [nouns, selectedCats, categories]
   );
   const poolKeys = useMemo(() => pool.map((w) => articleSrsKey(w.id)), [pool]);
   const nounCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const noun of nouns) for (const id of wordCategoryIds(noun)) counts[id] = (counts[id] ?? 0) + 1;
+    for (const category of categories) {
+      if (category.parentId) counts[category.parentId] = (counts[category.parentId] ?? 0) + (counts[category.id] ?? 0);
+    }
     return counts;
-  }, [nouns]);
+  }, [nouns, categories]);
   const scope = isAllCategories ? 'все категории' : `выбрано категорий: ${selectedCats.length}`;
 
   const nextWord = useCallback(() => {
@@ -247,28 +251,14 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
                   <button type="button" className="btn-secondary btn-xs" onClick={() => setSavedCategories([])}>Очистить</button>
                 </div>
               </div>
-              <div className="category-picker">
-                {categories.map((category) => {
-                  const checked = isAllCategories || selectedCats.includes(category.id);
-                  return (
-                    <label key={category.id} className={`category-option ${checked ? 'is-checked' : ''}`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => {
-                          const next = isAllCategories
-                            ? categories.map((item) => item.id).filter((id) => id !== category.id)
-                            : selectedCats.includes(category.id)
-                              ? selectedCats.filter((id) => id !== category.id)
-                              : [...selectedCats, category.id];
-                          setSavedCategories(next.length === categories.length ? ['all'] : next);
-                        }}
-                      />
-                      <span className="category-option-label">{category.icon} {category.name} ({nounCounts[category.id] ?? 0})</span>
-                    </label>
-                  );
-                })}
-              </div>
+              <CategoryPicker
+                categories={categories}
+                selected={selectedCats}
+                onChange={(next) => setSavedCategories(next.length === categories.length ? ['all'] : next)}
+                includeChildren
+                allSelected={isAllCategories}
+                counts={nounCounts}
+              />
               <div className="muted-note category-primary-note">В скобках — существительные с артиклем. Слово из нескольких выбранных категорий задаётся один раз.</div>
             </div>
             <SRSSettingsSection

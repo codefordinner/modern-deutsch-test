@@ -13,11 +13,22 @@ router.get('/', requireLearner, async (_req: Request, res: Response) => {
       include: { _count: { select: { words: true, extraWords: true } } },
       orderBy: { name: 'asc' },
     });
-    // A word is counted once per category it belongs to (as its primary or as an additional one).
+    // Parent counts include direct words and words assigned to its subcategories.
+    const directCounts = new Map(categories.map((category) => [
+      category.id,
+      category._count.words + category._count.extraWords,
+    ]));
     res.json(
       categories.map(({ _count, ...category }) => ({
         ...category,
-        _count: { words: _count.words + _count.extraWords },
+        _count: {
+          words: category.parentId
+            ? directCounts.get(category.id) ?? 0
+            : categories.reduce(
+                (count, child) => count + (child.parentId === category.id ? directCounts.get(child.id) ?? 0 : 0),
+                directCounts.get(category.id) ?? 0,
+              ),
+        },
       }))
     );
   } catch (error) {
@@ -27,10 +38,15 @@ router.get('/', requireLearner, async (_req: Request, res: Response) => {
 
 router.post('/', requireAdmin, validate(createCategorySchema), async (req: Request, res: Response) => {
   try {
-    const { name, icon, color, isBuiltin } = req.body as import('../validation').CreateCategoryBody;
+    const { name, icon, color, isBuiltin, parentId } = req.body as import('../validation').CreateCategoryBody;
     const normalizedName = normalizeCategoryName(name);
     if (await prisma.category.findFirst({ where: { normalizedName } })) {
       return res.status(409).json({ error: 'Категория с таким названием уже существует' });
+    }
+
+    if (parentId) {
+      const parent = await prisma.category.findUnique({ where: { id: parentId }, select: { parentId: true } });
+      if (!parent || parent.parentId) return res.status(400).json({ error: 'Подкатегорию можно добавить только к основной категории' });
     }
 
     const category = await prisma.category.create({
@@ -40,6 +56,7 @@ router.post('/', requireAdmin, validate(createCategorySchema), async (req: Reque
         icon: icon || '📌',
         color: color || '#2563eb',
         isBuiltin: Boolean(isBuiltin),
+        parentId: parentId ?? null,
       },
     });
     res.status(201).json(category);
@@ -51,7 +68,7 @@ router.post('/', requireAdmin, validate(createCategorySchema), async (req: Reque
 
 router.put('/:id', requireAdmin, validate(updateCategorySchema), async (req: Request, res: Response) => {
   try {
-    const { name, icon, color } = req.body as import('../validation').UpdateCategoryBody;
+    const { name, icon, color, parentId } = req.body as import('../validation').UpdateCategoryBody;
     if (name !== undefined && !name.trim()) return res.status(400).json({ error: 'Название категории некорректно' });
     if (typeof name === 'string') {
       const normalizedName = normalizeCategoryName(name);
@@ -59,12 +76,20 @@ router.put('/:id', requireAdmin, validate(updateCategorySchema), async (req: Req
         return res.status(409).json({ error: 'Категория с таким названием уже существует' });
       }
     }
+    if (parentId !== undefined && parentId !== null) {
+      if (parentId === req.params.id) return res.status(400).json({ error: 'Категория не может быть родителем самой себе' });
+      const parent = await prisma.category.findUnique({ where: { id: parentId }, select: { parentId: true } });
+      if (!parent || parent.parentId) return res.status(400).json({ error: 'Подкатегорию можно добавить только к основной категории' });
+      const current = await prisma.category.findUnique({ where: { id: req.params.id as string }, select: { children: { select: { id: true } } } });
+      if (current?.children.length) return res.status(400).json({ error: 'Сначала переместите или удалите подкатегории' });
+    }
     const category = await prisma.category.update({
       where: { id: req.params.id as string },
       data: {
         ...(name && { name: name.trim(), normalizedName: normalizeCategoryName(name) }),
         ...(icon !== undefined && { icon }),
         ...(color !== undefined && { color }),
+        ...(parentId !== undefined && { parentId }),
       },
     });
     res.json(category);
@@ -82,6 +107,9 @@ router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
     if (!cat) return res.status(404).json({ error: 'Категория не найдена' });
     if (cat.isBuiltin) {
       return res.status(400).json({ error: 'Встроенную категорию нельзя удалить' });
+    }
+    if (await prisma.category.count({ where: { parentId: id } })) {
+      return res.status(400).json({ error: 'Сначала переместите или удалите подкатегории' });
     }
 
     // Words whose PRIMARY category this is are deleted with it (cascade) — except those that also

@@ -1,4 +1,4 @@
-import type { Word } from '../types';
+import type { Category, Word } from '../types';
 import { srsKeys } from './srs';
 import { buildKnownPraesensCards, hasPartizip2, hasPraeteritum, hasStammformen } from './verbConjugation';
 import type { PraesensPronoun } from './verbConjugation';
@@ -51,9 +51,9 @@ export function verbPrefsFromPracticeMode(choice: VerbPracticeMode, currentSubMo
 }
 
 /** Verbs belonging to at least one selected category; an empty selection means no cards. */
-export function filterVerbsByCategories(verbs: Word[], selectedCats: readonly string[]): Word[] {
+export function filterVerbsByCategories(verbs: Word[], selectedCats: readonly string[], categories: readonly Category[] = []): Word[] {
   if (selectedCats.length === 0) return [];
-  return verbs.filter((verb) => wordInAnyCategory(verb, selectedCats));
+  return verbs.filter((verb) => wordInAnyCategory(verb, selectedCats, categories));
 }
 
 export type VerbCardKind =

@@ -160,7 +160,7 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
       <div className="form-grid-2 select-spaced">
         <select className="text-input" value={defaultCategory} onChange={(e) => { setDefaultCategory(e.target.value); reset(); }} aria-label="Категория по умолчанию">
           <option value="">Категория по умолчанию: не задана</option>
-          {categories.map((c) => (<option key={c.id} value={c.id}>{c.icon || '📌'} {c.name}</option>))}
+          {categories.map((c) => (<option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>))}
         </select>
         <button type="button" className="btn-secondary" disabled={busy || !text.trim()} onClick={() => void handleParse()}>
           <Eye size={16} /> Разобрать

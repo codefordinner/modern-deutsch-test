@@ -63,6 +63,7 @@ export interface SharedCategory {
   icon?: string | null;
   color?: string | null;
   isBuiltin: boolean;
+  parentId?: string | null;
   _count?: { words: number };
 }
 export interface SharedWord {

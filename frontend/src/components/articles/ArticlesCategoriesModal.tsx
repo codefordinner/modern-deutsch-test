@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckSquare, Square } from 'lucide-react';
 import { Modal } from '../Modal';
 import type { Category } from '../../types';
+import { CategoryPicker } from '../CategoryPicker';
 
 interface ArticlesCategoriesModalProps {
   categories: Category[];
@@ -23,19 +24,6 @@ export const ArticlesCategoriesModal: React.FC<ArticlesCategoriesModalProps> = (
 }) => {
   const isAllSelected = selected.includes('all');
 
-  const toggle = (id: string) => {
-    if (isAllSelected) {
-      onChange(categories.map((c) => c.id).filter((cId) => cId !== id));
-      return;
-    }
-    if (selected.includes(id)) {
-      onChange(selected.filter((c) => c !== id));
-    } else {
-      const next = [...selected, id];
-      onChange(next.length === categories.length ? ['all'] : next);
-    }
-  };
-
   return (
     <Modal title="Категории для артиклей" size="md" onClose={onClose}>
       <div className="modal-body modal-body--stack">
@@ -54,19 +42,14 @@ export const ArticlesCategoriesModal: React.FC<ArticlesCategoriesModalProps> = (
             </div>
           </div>
 
-          <div className="category-picker">
-            {categories.map((c) => {
-              const checked = isAllSelected || selected.includes(c.id);
-              return (
-                <label key={c.id} className={`category-option ${checked ? 'is-checked' : ''}`}>
-                  <input type="checkbox" checked={checked} onChange={() => toggle(c.id)} />
-                  <span className="category-option-label">
-                    {c.icon} {c.name} ({counts[c.id] ?? 0})
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+          <CategoryPicker
+            categories={categories}
+            selected={selected}
+            onChange={(next) => onChange(next.length === categories.length ? ['all'] : next)}
+            includeChildren
+            allSelected={isAllSelected}
+            counts={counts}
+          />
           <div className="muted-note category-primary-note">
             В скобках — существительные с артиклем. Слово из нескольких выбранных категорий задаётся один раз.
           </div>

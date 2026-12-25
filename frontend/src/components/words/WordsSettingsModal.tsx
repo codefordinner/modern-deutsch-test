@@ -3,6 +3,7 @@ import { CheckSquare, Square } from 'lucide-react';
 import { Modal } from '../Modal';
 import type { Category, SRSRecord } from '../../types';
 import { SRSSettingsSection } from '../srs/SRSSettingsSection';
+import { CategoryPicker } from '../CategoryPicker';
 
 interface WordsSettingsModalProps {
   categories: Category[];
@@ -47,20 +48,6 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
 }) => {
   const isAllSelected = selectedCategories.includes('all');
 
-  const toggleCategory = (id: string) => {
-    if (isAllSelected) {
-      const allIds = categories.map((c) => c.id);
-      onCategoriesChange(allIds.filter((cId) => cId !== id));
-      return;
-    }
-    if (selectedCategories.includes(id)) {
-      onCategoriesChange(selectedCategories.filter((c) => c !== id));
-    } else {
-      const next = [...selectedCategories, id];
-      onCategoriesChange(next.length === categories.length ? ['all'] : next);
-    }
-  };
-
   const selectAll = () => onCategoriesChange(['all']);
   const clearAll = () => onCategoriesChange([]);
 
@@ -85,19 +72,14 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
 
           {/* auto-fit with a minimum column width lets the grid collapse to a
               single column on very narrow phones instead of truncating labels. */}
-          <div className="category-picker">
-            {categories.map((c) => {
-              const checked = isAllSelected || selectedCategories.includes(c.id);
-              return (
-                <label key={c.id} className={`category-option ${checked ? 'is-checked' : ''}`}>
-                  <input type="checkbox" checked={checked} onChange={() => toggleCategory(c.id)} />
-                  <span className="category-option-label">
-                    {c.icon} {c.name} ({c._count?.words ?? 0})
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+          <CategoryPicker
+            categories={categories}
+            selected={selectedCategories}
+            onChange={(next) => onCategoriesChange(next.length === categories.length ? ['all'] : next)}
+            includeChildren
+            allSelected={isAllSelected}
+            counts={Object.fromEntries(categories.map((category) => [category.id, category._count?.words ?? 0]))}
+          />
         </div>
 
         {/* Form Types */}
