@@ -45,21 +45,28 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({
                 ><Trash2 size={14} /></button>
               )}
             </div>
-            {categories.filter((child) => child.parentId === cat.id).map((child) => (
-              <div key={child.id} className="category-card-child">
-                <div className="category-card-main">
-                  <span className="category-card-icon">{child.icon || cat.icon || '📌'}</span>
-                  <div>
-                    <div className="category-card-name">{child.name}</div>
-                    <div className="category-card-count">{child._count?.words ?? 0} слов · подкатегория</div>
-                  </div>
+            {categories.some((child) => child.parentId === cat.id) && (
+              <details className="category-card-subcategories">
+                <summary>{categories.filter((child) => child.parentId === cat.id).length} подкатегорий</summary>
+                <div className="category-card-subcategory-list">
+                  {categories.filter((child) => child.parentId === cat.id).map((child) => (
+                    <div key={child.id} className="category-card-child">
+                      <div className="category-card-main">
+                        <span className="category-card-icon">{child.icon || cat.icon || '📌'}</span>
+                        <div>
+                          <div className="category-card-name">{child.name}</div>
+                          <div className="category-card-count">{child._count?.words ?? 0} слов · подкатегория</div>
+                        </div>
+                      </div>
+                      <div className="row-actions">
+                        <button className="icon-btn icon-btn--sm" onClick={() => onEditCategory(child)} aria-label={`Редактировать: ${child.name}`}><Edit2 size={14} /></button>
+                        {!child.isBuiltin && <button className="icon-btn icon-btn--sm icon-btn--danger" onClick={() => onDeleteCategory(child.id)} aria-label={`Удалить: ${child.name}`}><Trash2 size={14} /></button>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="row-actions">
-                  <button className="icon-btn icon-btn--sm" onClick={() => onEditCategory(child)} aria-label={`Редактировать: ${child.name}`}><Edit2 size={14} /></button>
-                  {!child.isBuiltin && <button className="icon-btn icon-btn--sm icon-btn--danger" onClick={() => onDeleteCategory(child.id)} aria-label={`Удалить: ${child.name}`}><Trash2 size={14} /></button>}
-                </div>
-              </div>
-            ))}
+              </details>
+            )}
           </div>
         ))}
       </div>
