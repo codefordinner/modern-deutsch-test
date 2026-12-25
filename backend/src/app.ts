@@ -1,6 +1,9 @@
 import express from 'express';
 import apiRouter from './api';
 import { apiErrorHandler } from './middleware/errorHandler';
+import { requireAdmin, requireLearner } from './middleware/auth.middleware';
+import { requireHermesToken } from './routes/internal.routes';
+import { invalidateWordIdCache } from './services/wordIdCache';
 
 /**
  * Single source of truth for building the Express app, shared by both entry
@@ -15,13 +18,22 @@ export function createApp() {
   // Large payloads are confined to the routes that accept bulk imports or
   // base64-encoded pictures; unrelated API requests keep Express's small limit.
   app.use('/api/internal/telegram/confirm', express.json({ limit: '1kb' }));
-  app.use('/api/words/import', express.json({ limit: '6mb' }));
-  app.use('/api/internal/word-import', express.json({ limit: '6mb' }));
-  app.use('/api/pictures', express.json({ limit: '6mb' }));
+  app.use('/api/words/import', requireAdmin, express.json({ limit: '6mb' }));
+  app.use('/api/internal/word-import', requireHermesToken, express.json({ limit: '6mb' }));
+  app.use('/api/pictures', requireLearner, express.json({ limit: '6mb' }));
   // SRS sync sends a complete snapshot when a device's revision is stale;
   // allow large dictionaries without raising the limit for other API routes.
-  app.use('/api/learner-auth/progress/srs', express.json({ limit: '20mb' }));
+  app.use('/api/learner-auth/progress/srs', requireLearner, express.json({ limit: '20mb' }));
   app.use(express.json({ limit: '100kb' }));
+  app.use('/api', (req, res, next) => {
+    res.once('finish', () => {
+      if (req.method !== 'GET' && res.statusCode < 400 &&
+          (/^\/api\/words(?:\/|$)/.test(req.originalUrl) || req.originalUrl.startsWith('/api/internal/word-import'))) {
+        invalidateWordIdCache();
+      }
+    });
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', message: 'Backend is running!' });

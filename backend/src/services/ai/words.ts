@@ -195,6 +195,7 @@ async function generateBatchJson(
     return parsed;
   };
   const processChunk = async (chunk: AiWordInput[]): Promise<void> => {
+    if (fatalError) return;
     try {
       const response = await generate(chunk);
       const parsed = parseResponse(response.raw);
@@ -210,6 +211,7 @@ async function generateBatchJson(
         fatalError ??= error;
         throw error;
       }
+      if (fatalError) return;
       if (chunk.length === 1) {
         completedWords += 1;
         await onProgress?.(completedWords);

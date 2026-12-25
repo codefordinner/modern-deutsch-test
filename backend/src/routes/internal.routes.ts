@@ -10,7 +10,7 @@ import { digestChallengeCode } from '../services/telegramAuth';
 import { markReminderSent, snoozeReminder, takeDueReminders } from '../services/reminders';
 
 const router = Router();
-const requireHermesToken = (req: Request, res: Response, next: NextFunction) => {
+export const requireHermesToken = (req: Request, res: Response, next: NextFunction) => {
   const configured = process.env.HERMES_WORD_IMPORT_TOKEN;
   const header = req.headers.authorization;
   const supplied = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : '';

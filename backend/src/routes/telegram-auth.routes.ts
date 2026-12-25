@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { prisma } from '../db';
 import { syncLearnerProgress } from '../services/learnerProgress';
+import { getWordIds } from '../services/wordIdCache';
 import { getReminderPreferences, saveReminderPreferences } from '../services/reminders';
 import {
   CHALLENGE_TTL_MS,
@@ -221,7 +222,6 @@ router.post('/progress/srs', limiter(60_000, 60, 'Слишком много за
   if (!user) return res.status(401).json({ error: 'Требуется войти через Telegram.' });
 
   try {
-    const wordIds = await prisma.word.findMany({ select: { id: true } });
     const result = await syncLearnerProgress({
       learnerProgress: {
         findUnique: (args) => prisma.learnerProgress.findUnique(args),
@@ -229,7 +229,7 @@ router.post('/progress/srs', limiter(60_000, 60, 'Слишком много за
         updateMany: (args) => prisma.learnerProgress.updateMany(args),
       },
       }, user.id, req.body?.data, typeof req.body?.sinceRevision === 'number' ? req.body.sinceRevision : -1,
-      new Set(wordIds.map((word) => word.id)));
+      await getWordIds());
     return res.json(result);
   } catch (error) {
     if (error instanceof Error && error.message === 'Синхронизация занята. Повторите попытку.') {
