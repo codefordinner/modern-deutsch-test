@@ -13,9 +13,7 @@
 .user-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .user-status-admin { background: color-mix(in srgb, var(--accent-primary) 16%, transparent); color: var(--accent-primary); }
 .user-status-banned { background: var(--error-light); color: var(--error); }
-.user-actions-menu { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
-.users-table td:has(> .user-actions-menu[open]) { position: relative; z-index: 2; }
-.user-actions-menu > summary {
+.user-actions-trigger {
   display: grid;
   place-items: center;
   width: 40px;
@@ -24,21 +22,17 @@
   border-radius: 9px;
   color: var(--text-secondary);
   cursor: pointer;
-  list-style: none;
 }
-.user-actions-menu > summary::-webkit-details-marker { display: none; }
-.user-actions-menu > summary:hover,
-.user-actions-menu[open] > summary { background: var(--bg-tertiary); color: var(--text-primary); }
+.user-actions-trigger:hover,
+.user-actions-trigger[aria-expanded="true"] { background: var(--bg-tertiary); color: var(--text-primary); }
 .user-admin-actions {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline-end: 0;
-  z-index: 3;
+  position: fixed;
+  z-index: 1000;
   display: grid;
   gap: 6px;
   min-width: 210px;
   max-width: min(260px, calc(100vw - 48px));
-  margin-block-start: 4px;
+  margin: 0;
   padding: 8px;
   border: 1px solid var(--border-color);
   border-radius: 10px;

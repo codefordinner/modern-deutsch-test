@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Eye, LoaderCircle, MoreHorizontal, Search, Shield, ShieldOff, Trash2, UserRoundX, RotateCcw } from 'lucide-react';
 import { deleteAdminUser, getAdminUserProgress, getAdminUsers, resetUserProgress, setUserAdmin, setUserBanned } from '../../api/adminUsers';
 import type { AdminUser, LearnerProgressSnapshot } from '../../api/adminUsers';
@@ -9,6 +10,85 @@ const dateTime = (value: string | null) => value
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '—';
 const titleByTrainer: Record<string, string> = { words: 'Слова', verbs: 'Глаголы', articles: 'Артикли' };
+
+const UserActionsMenu: React.FC<{
+  telegramId: string;
+  children: React.ReactNode;
+}> = ({ telegramId, children }) => {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current || !panelRef.current) return;
+    const trigger = triggerRef.current.getBoundingClientRect();
+    const panel = panelRef.current.getBoundingClientRect();
+    setPosition({
+      left: Math.max(8, Math.min(trigger.right - panel.width, window.innerWidth - panel.width - 8)),
+      top: trigger.bottom + panel.height + 8 <= window.innerHeight
+        ? trigger.bottom + 4
+        : Math.max(8, trigger.top - panel.height - 4),
+    });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!triggerRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const closeOnViewportChange = () => setOpen(false);
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', closeOnViewportChange);
+    window.addEventListener('scroll', closeOnViewportChange, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', closeOnViewportChange);
+      window.removeEventListener('scroll', closeOnViewportChange, true);
+    };
+  }, [open]);
+
+  return <>
+    <button
+      ref={triggerRef}
+      type="button"
+      className="user-actions-trigger"
+      aria-label={`Действия для Telegram ID ${telegramId}`}
+      aria-expanded={open}
+      aria-controls={panelId}
+      title="Действия"
+      onClick={() => setOpen((value) => !value)}
+    >
+      <MoreHorizontal size={19} aria-hidden="true" />
+    </button>
+    {open && createPortal(
+      <div
+        ref={panelRef}
+        id={panelId}
+        className="user-admin-actions"
+        role="group"
+        aria-label={`Действия для Telegram ID ${telegramId}`}
+        style={{ top: position.top, left: position.left }}
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest('button')) setOpen(false);
+        }}
+      >
+        {children}
+      </div>,
+      document.body,
+    )}
+  </>;
+};
 
 export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentUserId }) => {
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -68,11 +148,7 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
   const actions = (user: AdminUser) => {
     const busy = busyId === user.id;
     const isCurrentUser = Boolean(currentUserId && currentUserId === user.id);
-    return <details className="user-actions-menu">
-      <summary aria-label={`Действия для Telegram ID ${user.telegramId}`} title="Действия">
-        <MoreHorizontal size={19} aria-hidden="true" />
-      </summary>
-      <div className="user-admin-actions">
+    return <UserActionsMenu telegramId={user.telegramId}>
       <button type="button" className="btn-secondary" disabled={busy} onClick={() => void openProgress(user)}><Eye size={15} /> Прогресс</button>
       {!isCurrentUser && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void perform(user, () => setUserAdmin(user.id, !user.isAdmin), user.isAdmin ? 'Права администратора сняты' : 'Права администратора выданы')}>
         {user.isAdmin ? <ShieldOff size={15} /> : <Shield size={15} />}{user.isAdmin ? 'Снять админку' : 'Выдать админку'}
@@ -89,8 +165,7 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
         setDestructiveAction({ user, kind: 'delete' });
       }}><Trash2 size={15} /> Удалить</button>}
       {busy && <LoaderCircle className="spin" size={16} aria-label="Выполняется действие" />}
-      </div>
-    </details>;
+    </UserActionsMenu>;
   };
 
   const confirmDestructiveAction = async (event: React.FormEvent) => {
