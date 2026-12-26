@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Sliders } from 'lucide-react';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { useSRSProgress } from '../hooks/useSRSProgress';
+import { nextPronounCard, PRONOUN_CASE_LABELS, pronounAnswerMatches, pronounCardsFor } from '../utils/pronouns';
+import type { PronounCaseMode } from '../utils/pronouns';
+import { useEnterToContinue } from '../hooks/useEnterToContinue';
+import { ModeSwitch } from './ModeSwitch';
+import { ToolbarButton } from './ToolbarButton';
+import { Modal } from './Modal';
+import { SRSIdleCard } from './srs/SRSIdleCard';
+import { SRSSettingsSection } from './srs/SRSSettingsSection';
+import { ModeUISettings } from './ModeUISettings';
+
+const CASE_OPTIONS = [
+  { value: 'mixed', label: 'Все падежи', short: 'Все' },
+  { value: 'nominativ', label: 'Nominativ' },
+  { value: 'akkusativ', label: 'Akkusativ' },
+  { value: 'dativ', label: 'Dativ' },
+  { value: 'genitiv', label: 'Genitiv' },
+] as const;
+
+const isCaseMode = (value: unknown): value is PronounCaseMode =>
+  value === 'mixed' || value === 'nominativ' || value === 'akkusativ' || value === 'dativ' || value === 'genitiv';
+
+export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) => void }) {
+  const [caseMode, setCaseMode] = usePersistentState<PronounCaseMode>('pronouns_case_mode', 'mixed', (value) =>
+    isCaseMode(value) ? value : 'mixed',
+  );
+  const { useSRS, setUseSRS, srsMap, recordAnswer, resetSRS, pickCard } = useSRSProgress('pronouns');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [current, setCurrent] = useState(() => nextPronounCard(pronounCardsFor(caseMode)));
+  const [answer, setAnswer] = useState('');
+  const [checked, setChecked] = useState<boolean | null>(null);
+
+  const cards = useMemo(() => pronounCardsFor(caseMode), [caseMode]);
+  const cardKeys = useMemo(() => cards.map((card) => card.key), [cards]);
+  const nextCard = useCallback(() => {
+    const next = pickCard(cards, (item) => item.key);
+    setCurrent(next);
+    setAnswer('');
+    setChecked(null);
+  }, [cards, pickCard]);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const next = pickCard(cards, (item) => item.key);
+      setCurrent(next);
+      setAnswer('');
+      setChecked(null);
+    });
+    return () => { active = false; };
+  }, [cards, pickCard]);
+
+  const submitAnswer = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!current || checked !== null || !answer.trim()) return;
+    const isCorrect = pronounAnswerMatches(current, answer);
+    setChecked(isCorrect);
+    recordAnswer(current.key, isCorrect);
+    onAnswer(isCorrect);
+  };
+  useEnterToContinue(checked !== null, nextCard);
+
+  const caseLabel = current ? PRONOUN_CASE_LABELS[current.case] : '';
+
+  return (
+    <>
+      <div className="trainer-toolbar">
+        <ModeSwitch options={CASE_OPTIONS} value={caseMode} onChange={setCaseMode} ariaLabel="Выберите падеж" />
+        <ToolbarButton icon={<Sliders size={16} />} label="Настройки" onClick={() => setIsSettingsOpen(true)} />
+      </div>
+
+      {useSRS && !current ? (
+        <SRSIdleCard exhausted />
+      ) : (
+        <section className="pronouns-practice" aria-labelledby="pronouns-prompt">
+          <div className="question-card pronouns-question-card">
+            {current && (
+              <>
+                <div className="question-header">
+                  <span className="question-badge">{caseLabel}</span>
+                  <span className="pronouns-person-hint">{current.hint}</span>
+                </div>
+                <h3 id="pronouns-prompt" className="pronouns-prompt">Как будет по-немецки?</h3>
+                <form className="pronouns-answer-form" onSubmit={submitAnswer}>
+                  <label htmlFor="pronouns-answer">Немецкое местоимение</label>
+                  <input
+                    id="pronouns-answer"
+                    name="answer"
+                    className="text-input pronouns-answer-input"
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={answer}
+                    disabled={checked !== null}
+                    onChange={(event) => setAnswer(event.target.value)}
+                  />
+                  {checked === null ? (
+                    <button className="btn-primary" type="submit" disabled={!answer.trim()}>Проверить</button>
+                  ) : (
+                    <div className={`pronouns-result ${checked ? 'pronouns-result--correct' : 'pronouns-result--wrong'}`} role={checked ? 'status' : 'alert'}>
+                      <strong>{checked ? 'Верно!' : 'Пока неверно'}</strong>
+                      {!checked && <span>Правильный ответ: <b>{current.answer}</b></span>}
+                      <button className="btn-primary" type="button" onClick={nextCard}>Дальше</button>
+                    </div>
+                  )}
+                </form>
+              </>
+            )}
+          </div>
+          {(caseMode === 'mixed' || caseMode === 'genitiv') && (
+            <p className="pronouns-note">Genitiv личных местоимений встречается редко; чаще его заменяют другими конструкциями.</p>
+          )}
+        </section>
+      )}
+
+      {isSettingsOpen && (
+        <Modal title="Настройки местоимений" onClose={() => setIsSettingsOpen(false)} initialFocus="dialog">
+          <div className="modal-body">
+            <SRSSettingsSection
+              description="Повторяйте формы по системе Лейтнера. Отдельная карточка — местоимение в конкретном падеже."
+              keys={cardKeys}
+              srsState={srsMap}
+              useSRS={useSRS}
+              scope={caseMode === 'mixed' ? 'все падежи' : caseLabel}
+              resetConfirmText="Сбросить интервальное повторение местоимений?"
+              onToggleUseSRS={setUseSRS}
+              onResetSRS={resetSRS}
+            />
+            <ModeUISettings />
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

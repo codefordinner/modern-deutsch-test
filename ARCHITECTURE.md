@@ -34,7 +34,7 @@
       ├─ hooks/              useDictionary, useSRSProgress, useSrsWeightsSync, useSrsSync, useScores, useHashRoute,
       │                      useUISettings, usePersistentState, useServiceWorkerUpdates, use{Words,Verbs}QuizEngine
       ├─ utils/              чистая логика (см. «Утилиты»)
-      ├─ components/         Navbar, *Trainer (включая PictureDescriptionTrainer), admin/, words/, verbs/, numbers/, time/, articles/, srs/,
+         ├─ components/         Navbar, *Trainer (включая PictureDescriptionTrainer), admin/, words/, verbs/, numbers/, time/, articles/, srs/,
        │                      Modal, ModeSwitch, ToolbarButton, FeedbackBox, GeneralSettingsPage,
        │                      ToastHost, ArticleText, UmlautBar, …
       └─ styles/             components.css, import-export.css, features.css, srs-settings.css, layout.css, mobile.css (последним)
@@ -143,6 +143,7 @@
 | Слова | `WordsTrainer` | `useWordsQuizEngine`, `wordCards.ts`, подсказка `wordHint.ts`; единая модалка «Настройки» объединяет категории, формы, требование артикля, SRS и настройки устройства; «Удобство и отображение» — постоянный заголовок с настройками ниже; показ перевода примера настраивается отдельно и при выключенном переключателе открывается нажатием на немецкий пример; словарь — отдельный инструмент, категории и подкатегории в фильтрах и строках показываются как путь `Родитель › Подкатегория`; SRS-карточка = слово×направление×форма |
 | Артикли | `ArticlesTrainer` | `utils/articles.ts`; единая модалка «Настройки» объединяет категории, SRS и настройки устройства; карточка = существительное с артиклем; клавиши 1/2/3 |
 | Глаголы | `VerbsTrainer` | `useVerbsQuizEngine`, `verbCards.ts` (единый список карточек); режимы и подрежим Präsens переключаются в тулбаре (`ModeSwitch`), модалка «Настройки» объединяет категории глаголов, SRS и настройки устройства; таблица — отдельный инструмент |
+| Местоимения | `PronounsTrainer` | `utils/pronouns.ts`; ввод личных форм в четырёх падежах, выбор падежа через `ModeSwitch`, SRS-карточка = местоимение×падеж; Genitiv помечен как редкий |
 | Время | `TimeTrainer` | `time-generator.ts`; тема и настройки устройства находятся в тулбаре режима; только флэш-карточки («показать ответ»), ответы не проверяются и не считаются (в статистике счёт 0) |
 | Админка | `AdminPanel` (lazy) | двухуровневая навигация: «Словарь» (слова, категории, дубликаты, мастер ручного импорта), «Контент» (картинки, озвучка), «ИИ» (настройки, логи), «Система» (ящики SRS, аналитика, пользователи); категории поддерживают одну вложенность, общий `CategoryPicker` группирует выбор, фильтры и выпадающие списки упорядочивают пункты как «родитель → подкатегории» и показывают дочернюю категорию путём `Родитель › Подкатегория`; выбор родителя в тренажёрах охватывает подкатегории. Экспорт JSON находится в тулбаре слов, таблицы показывают по 50 строк с пагинацией сверху и снизу. Массовые AI-действия сгруппированы в раскрываемом меню с приблизительной оценкой запросов (по 40 слов на запрос; повторы могут увеличить число); удаление выделено отдельно. Пункт «Логи ИИ» показывает число активных задач и обновляет его раз в 5 секунд |
 
@@ -156,7 +157,7 @@
 | `srs.ts`, `srsDue.ts`, `srsWeights.ts` | Лейтнер: ключи, выбор карточки, «к повторению», веса ящиков |
 | `srsSync.ts`, `srsSyncData.ts` | синхронизация SRS (ввод-вывод / чистое слияние) |
 | `studyPrefs.ts`, `uiSettings.ts` | настройки обучения и интерфейса |
-| `verbCards.ts`, `verbConjugation.ts`, `verbQuiz.ts`, `wordCards.ts`, `wordHint.ts`, `wordCategories.ts`, `articles.ts`, `partOfSpeech.ts` | колоды карточек, иерархия категорий и правила тренажёров |
+| `verbCards.ts`, `verbConjugation.ts`, `verbQuiz.ts`, `wordCards.ts`, `wordHint.ts`, `wordCategories.ts`, `articles.ts`, `pronouns.ts`, `partOfSpeech.ts` | колоды карточек, иерархия категорий и правила тренажёров |
 | `random.ts`, `audio.ts`, `toast.ts`, `scrollGuard.ts` | служебное; аудио кэшируется на сервере, URL-файлы браузера живут только во время воспроизведения |
 
 ### SRS (Лейтнер)
@@ -173,7 +174,8 @@
 ### Хранилище браузера (localStorage)
 | Ключ | Что |
 |---|---|
-| `words_srs_state`, `verbs_srs_state`, `articles_srs_state` | локальный кэш карточек SRS |
+| `words_srs_state`, `verbs_srs_state`, `articles_srs_state`, `pronouns_srs_state` | локальный кэш карточек SRS |
+| `pronouns_case_mode` | выбранный падеж («все» или один из четырёх); при Telegram-входе настройка синхронизируется в аккаунтном профиле |
 | `app_srs_reset_at` | когда тренажёры сбрасывались (для синхронизации) |
 | `app_scores` | локальный кэш счёта по тренажёрам |
 | `app_ui_settings` | панель умлаутов, ae/oe, фокус, клавиатура, подсказка категории, пример слова и его перевод, цвета артиклей, громкость озвучки |

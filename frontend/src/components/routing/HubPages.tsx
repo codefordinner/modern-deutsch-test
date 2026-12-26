@@ -15,13 +15,14 @@ const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
   articles: 'Тренируйте der, die и das на существительных.',
   verbs: 'Закрепляйте формы немецких глаголов.',
+  pronouns: 'Тренируйте личные местоимения во всех четырёх падежах.',
   numbers: 'Учитесь читать и записывать числа по-немецки.',
   time: 'Практикуйтесь на часах и времени.',
   pictures: 'Описывайте изображения на немецком языке.',
 };
 
 const groups: { title: string; tabs: AppTab[] }[] = [
-  { title: 'Слова и грамматика', tabs: ['words', 'articles', 'verbs'] },
+  { title: 'Слова и грамматика', tabs: ['words', 'articles', 'verbs', 'pronouns'] },
   { title: 'Основы', tabs: ['numbers', 'time'] },
   { title: 'Практика', tabs: ['pictures'] },
 ];

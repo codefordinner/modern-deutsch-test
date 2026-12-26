@@ -1,0 +1,70 @@
+.pronouns-practice {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.pronouns-question-card {
+  width: min(100%, 560px);
+  min-height: 270px;
+  justify-content: flex-start;
+}
+
+.pronouns-question-card .question-header {
+  margin-bottom: 20px;
+}
+
+.pronouns-person-hint {
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.pronouns-prompt {
+  margin: 0 0 22px;
+  color: var(--text-primary);
+  font-size: 21px;
+  text-align: center;
+}
+
+.pronouns-answer-form {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 360px);
+}
+
+.pronouns-answer-form > label {
+  align-self: start;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.pronouns-answer-input {
+  width: 100%;
+  min-height: 48px;
+  font-size: 18px;
+  text-align: center;
+}
+
+.pronouns-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+}
+
+.pronouns-result--correct { color: var(--success); }
+.pronouns-result--wrong { color: var(--error); }
+.pronouns-result span { color: var(--text-primary); }
+
+.pronouns-note {
+  max-width: 560px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}

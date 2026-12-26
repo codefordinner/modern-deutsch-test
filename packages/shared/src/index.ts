@@ -2,12 +2,14 @@ export const SRS_TRAINERS = Object.freeze([
   "words",
   "verbs",
   "articles",
+  "pronouns",
 ] as const);
 export const SCORE_TRAINERS = Object.freeze([
   "numbers",
   "words",
   "articles",
   "verbs",
+  "pronouns",
 ] as const);
 export const DEFAULT_SRS_WEIGHTS = Object.freeze([60, 15, 10, 5, 10] as const);
 export const SRS_BOX_COUNT = 5;
@@ -130,6 +132,9 @@ interface SharedTrainerPrefs {
     displayMode: "analog" | "digital" | "both";
     stepMode: "any" | "5min";
   };
+  pronouns: {
+    caseMode: "mixed" | "nominativ" | "akkusativ" | "dativ" | "genitiv";
+  };
   srs: Record<SrsTrainer, boolean> & { dueOnly: boolean };
 }
 export interface SharedSyncData {
@@ -173,8 +178,8 @@ export function emptySyncData(): SharedSyncData {
     updatedAt: 0,
   });
   return {
-    srs: { words: {}, verbs: {}, articles: {} },
-    resetAt: { words: 0, verbs: 0, articles: 0 },
+    srs: { words: {}, verbs: {}, articles: {}, pronouns: {} },
+    resetAt: { words: 0, verbs: 0, articles: 0, pronouns: 0 },
     settings: {
       dailyGoal: 20,
       wordsCategories: ["all"],
@@ -193,7 +198,8 @@ export function emptySyncData(): SharedSyncData {
         numbers: { directionMode: "num_to_de", range: { min: 0, max: 100 } },
         verbs: { mode: "stammformen", praesensSubMode: "both" },
         time: { displayMode: "analog", stepMode: "any" },
-        srs: { words: true, verbs: true, articles: true, dueOnly: false },
+        pronouns: { caseMode: "mixed" },
+        srs: { words: true, verbs: true, articles: true, pronouns: true, dueOnly: false },
       },
     },
     scores: {
@@ -201,6 +207,7 @@ export function emptySyncData(): SharedSyncData {
       words: emptyScore(),
       articles: emptyScore(),
       verbs: emptyScore(),
+      pronouns: emptyScore(),
     },
     daily: { day: "", count: 0 },
     onboardingSeen: false,
@@ -336,6 +343,7 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
   const range = isRecord(numbers.range) ? numbers.range : {};
   const verbs = isRecord(value.verbs) ? value.verbs : {};
   const time = isRecord(value.time) ? value.time : {};
+  const pronouns = isRecord(value.pronouns) ? value.pronouns : {};
   const srs = isRecord(value.srs) ? value.srs : {};
   const min = Number(range.min);
   const max = Number(range.max);
@@ -395,10 +403,18 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
       ),
       stepMode: select(time.stepMode, ["any", "5min"], "any"),
     },
+    pronouns: {
+      caseMode: select(
+        pronouns.caseMode,
+        ["mixed", "nominativ", "akkusativ", "dativ", "genitiv"],
+        "mixed",
+      ),
+    },
     srs: {
       words: bool(srs.words, true),
       verbs: bool(srs.verbs, true),
       articles: bool(srs.articles, true),
+      pronouns: bool(srs.pronouns, true),
       dueOnly: bool(srs.dueOnly, false),
     },
   };

@@ -138,9 +138,11 @@ export function updateAccountSetting(key: string, value: unknown): void {
     case 'verbs_praesens_submode': next = { ...next, trainerPrefs: { ...prefs, verbs: { ...prefs.verbs, praesensSubMode: value as typeof prefs.verbs.praesensSubMode } } }; break;
     case 'time_display_mode': next = { ...next, trainerPrefs: { ...prefs, time: { ...prefs.time, displayMode: value as typeof prefs.time.displayMode } } }; break;
     case 'time_step_mode': next = { ...next, trainerPrefs: { ...prefs, time: { ...prefs.time, stepMode: value as typeof prefs.time.stepMode } } }; break;
+    case 'pronouns_case_mode': next = { ...next, trainerPrefs: { ...prefs, pronouns: { caseMode: value as typeof prefs.pronouns.caseMode } } }; break;
     case 'words_use_srs':
     case 'verbs_use_srs':
-    case 'articles_use_srs': {
+    case 'articles_use_srs':
+    case 'pronouns_use_srs': {
       const trainer = key.replace('_use_srs', '') as SrsTrainer;
       next = { ...next, trainerPrefs: { ...prefs, srs: { ...prefs.srs, [trainer]: value === true } } };
       break;

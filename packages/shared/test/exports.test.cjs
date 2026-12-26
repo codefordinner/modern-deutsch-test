@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const commonjs = require('@sprachfunke/shared');
 
 test('CommonJS entry exposes shared runtime API', () => {
-  assert.deepEqual(commonjs.SRS_TRAINERS, ['words', 'verbs', 'articles']);
+  assert.deepEqual(commonjs.SRS_TRAINERS, ['words', 'verbs', 'articles', 'pronouns']);
   assert.deepEqual(commonjs.sanitizeWeights([20, 20, 20, 20, 20]), [20, 20, 20, 20, 20]);
   assert.equal(commonjs.sanitizeWeights([0, 0, 0, 0, 0]), null);
 });

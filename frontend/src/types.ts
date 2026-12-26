@@ -18,10 +18,10 @@ export interface SRSRecord {
 }
 
 /** Trainers whose SRS progress can be synced between devices (see utils/srsSync.ts). */
-export type SrsTrainer = 'words' | 'verbs' | 'articles';
+export type SrsTrainer = 'words' | 'verbs' | 'articles' | 'pronouns';
 
 /** Trainers that keep a score and whose score is synced (the scored tabs of config/tabs.ts). */
-export type ScoreTrainer = 'numbers' | 'words' | 'articles' | 'verbs';
+export type ScoreTrainer = 'numbers' | 'words' | 'articles' | 'verbs' | 'pronouns';
 
 /** A trainer's score as exchanged with the server; `updatedAt` (ms) decides which device's score wins. */
 export interface SyncScore {
@@ -61,6 +61,7 @@ export interface SyncSettings {
     numbers: { directionMode: 'de_to_num' | 'num_to_de' | 'mixed'; range: NumberRangeSettings };
     verbs: { mode: 'praesens' | 'stammformen' | 'multiple_choice' | 'required_case'; praesensSubMode: 'praesens' | 'form_to_infinitive' | 'both' };
     time: { displayMode: 'analog' | 'digital' | 'both'; stepMode: 'any' | '5min' };
+    pronouns: { caseMode: 'mixed' | 'nominativ' | 'akkusativ' | 'dativ' | 'genitiv' };
     srs: Record<SrsTrainer, boolean> & { dueOnly: boolean };
   };
 }
