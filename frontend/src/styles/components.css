@@ -110,6 +110,28 @@
   font-size: 0.85rem;
 }
 
+.progress-reminders {
+  display: grid;
+  gap: 1rem;
+  margin-top: 14px;
+}
+
+.reminder-state {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.reminder-state.is-active {
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+  background: var(--accent-light);
+}
+
 .reminder-switch input,
 .reminder-mode-option input {
   accent-color: var(--accent-primary);
@@ -132,6 +154,11 @@
   border: 1px solid var(--border-color);
   border-radius: 0.65rem;
   cursor: pointer;
+}
+
+.reminder-mode-option.is-selected {
+  border-color: var(--accent-primary);
+  background: var(--accent-light);
 }
 
 .reminder-mode-option span {
@@ -213,13 +240,30 @@
 }
 
 .reminder-day {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0.25rem 0.45rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border-color);
   border-radius: 0.5rem;
   background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.reminder-day[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+  background: var(--accent-light);
+}
+
+.reminder-day:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .reminder-time-row {

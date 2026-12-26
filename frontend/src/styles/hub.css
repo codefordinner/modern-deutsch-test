@@ -257,7 +257,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 14px;
+  margin-top: 20px;
 }
 
 .progress-stat {
@@ -330,6 +330,7 @@
 }
 
 .progress-chart-bars {
+  position: relative;
   display: grid;
   height: 150px;
   grid-template-columns: repeat(30, minmax(0, 1fr));
@@ -338,6 +339,34 @@
   margin-top: 14px;
   padding-bottom: 22px;
   border-bottom: 1px solid var(--border-color);
+}
+
+.progress-chart-goal-line {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: var(--goal-position);
+  border-top: 2px dashed var(--warning-color, #e6a23c);
+  pointer-events: none;
+}
+
+.progress-chart-goal-line > span {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 3px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  font-size: 0.65rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.progress-chart-goal-summary {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
 }
 
 .progress-chart-day {
@@ -505,45 +534,6 @@
   height: 40px;
 }
 
-.profile-data {
-  margin-top: 30px;
-}
-
-.profile-data > p {
-  margin: 0 0 12px;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
-.profile-data-list {
-  display: grid;
-  gap: 8px;
-}
-
-.profile-data-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--bg-secondary);
-}
-
-.profile-data-row > span:nth-child(2) {
-  margin-left: auto;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.profile-data-row .btn-secondary {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .profile-action--danger .profile-action-icon,
 .profile-action--danger strong {
   color: var(--danger-color, #ef4444);
@@ -662,18 +652,6 @@
     margin-bottom: 20px;
   }
 
-  .profile-data-row {
-    flex-wrap: wrap;
-  }
-
-  .profile-data-row > span:nth-child(2) {
-    margin-left: auto;
-  }
-
-  .profile-data-row .btn-secondary {
-    width: 100%;
-    justify-content: center;
-  }
 }
 
 @media (hover: none) {

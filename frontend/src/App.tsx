@@ -179,7 +179,7 @@ function AppContent() {
     }
   }, [clearSessionClientData]);
 
-  const { scores, recordAnswer, resetScore } = useScores();
+  const { recordAnswer } = useScores();
   const scoredTab: ScoredTab | null = getTabDefinition(activeTab).scored ? activeTab as ScoredTab : null;
 
   // Leitner box probabilities configured by the admin (defaults until loaded).
@@ -295,8 +295,6 @@ function AppContent() {
                 activeTab={activeTab}
                 learnerId={learner?.id ?? null}
                onAnswer={handleAnswer}
-                scores={scores}
-                resetScore={resetScore}
                 profileProps={{
                   isAdmin: Boolean(learner?.isAdmin),
                   onLogout: () => { void handleLearnerLogout(); },

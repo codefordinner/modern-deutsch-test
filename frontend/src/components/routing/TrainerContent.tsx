@@ -9,7 +9,6 @@ import { WordsTrainer } from '../WordsTrainer';
 import type { AppTab } from '../../config/tabs';
 import { PictureDescriptionTrainer } from '../PictureDescriptionTrainer';
 import { ProfilePage, ProgressPage, TrainerCatalog } from './HubPages';
-import type { Scores } from '../../hooks/useScores';
 import { tabHref } from '../../hooks/useHashRoute';
 
 const AdminPanel = lazy(() => import('../AdminPanel').then((module) => ({ default: module.AdminPanel })));
@@ -43,8 +42,6 @@ interface TrainerContentProps {
   activeTab: AppTab;
   learnerId: string | null;
   onAnswer: (isCorrect: boolean) => void;
-  scores: Scores;
-  resetScore: (tab: keyof Scores) => void;
   profileProps: {
     isAdmin: boolean;
     onLogout: () => void;
@@ -53,10 +50,10 @@ interface TrainerContentProps {
 }
 
 /** Keeps the app shell independent from the growing list of trainer screens. */
-export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetScore, profileProps }: TrainerContentProps) {
+export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }: TrainerContentProps) {
   if (activeTab === 'trainers') return <TrainerCatalog />;
   if (activeTab === 'progress') return <ProgressPage />;
-  if (activeTab === 'profile') return <ProfilePage {...profileProps} scores={scores} resetScore={resetScore} />;
+  if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
   if (activeTab === 'numbers' || activeTab === 'words' || activeTab === 'articles' || activeTab === 'verbs' || activeTab === 'time' || activeTab === 'pictures') {
     const hasToolbar = activeTab !== 'pictures';
 

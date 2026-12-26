@@ -59,18 +59,22 @@ export function ReminderSettingsSection() {
           <h3 id="progress-reminders-title" className="setting-toggle-title"><Bell size={16} /> Напоминания в Telegram</h3>
           <span className="setting-toggle-desc">Управляйте расписанием рядом с дневной целью.</span>
         </div>
-        <label className="reminder-switch">
-          <input type="checkbox" checked={reminders.mode !== 'off'} disabled={loading} onChange={(event) => update({ mode: event.target.checked ? 'incomplete' : 'off' })} aria-label="Включить напоминания в Telegram" />
-          <span>{reminders.mode === 'off' ? 'Выключены' : 'Включены'}</span>
-        </label>
+        <span className={`reminder-state ${reminders.mode === 'off' ? '' : 'is-active'}`}>{reminders.mode === 'off' ? 'Пока не отправляются' : 'Будут отправляться'}</span>
       </div>
-      {reminders.mode !== 'off' && <>
-        <fieldset className="reminder-mode">
-          <legend className="setting-field-label">Когда отправлять</legend>
-          <label className="reminder-mode-option"><input type="radio" name="progressReminderMode" checked={reminders.mode === 'incomplete'} disabled={loading} onChange={() => update({ mode: 'incomplete' })} /><span><strong>Если цель не выполнена</strong><small>Напомнить, только если дневная цель ещё не достигнута.</small></span></label>
-          <label className="reminder-mode-option"><input type="radio" name="progressReminderMode" checked={reminders.mode === 'always'} disabled={loading} onChange={() => update({ mode: 'always' })} /><span><strong>Каждый выбранный день</strong><small>Напоминать независимо от числа ответов.</small></span></label>
-        </fieldset>
-        <fieldset className="reminder-times">
+      <fieldset className="reminder-mode">
+        <legend className="setting-field-label">Как напоминать</legend>
+        {([
+          { value: 'off', title: 'Не напоминать', description: 'Сообщения в Telegram выключены.' },
+          { value: 'incomplete', title: 'Если цель не выполнена', description: 'Напомнить, только если дневная цель ещё не достигнута.' },
+          { value: 'always', title: 'По расписанию', description: 'Напоминать в выбранные дни независимо от числа ответов.' },
+        ] as const).map((option) => (
+          <label className={`reminder-mode-option${reminders.mode === option.value ? ' is-selected' : ''}`} key={option.value}>
+            <input type="radio" name="progressReminderMode" checked={reminders.mode === option.value} disabled={loading} onChange={() => update({ mode: option.value })} />
+            <span><strong>{option.title}</strong><small>{option.description}</small></span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="reminder-times">
           <legend className="setting-field-label">Расписание: время и дни</legend>
           {reminders.schedule.map((entry, index) => (
             <div className="reminder-time-row" key={index}>
@@ -78,7 +82,7 @@ export function ReminderSettingsSection() {
               <input id={`progress-reminder-time-${index}`} type="time" className="text-input" value={entry.time} disabled={loading} aria-invalid={validation[index]?.time ? 'true' : undefined} onChange={(event) => update({ schedule: reminders.schedule.map((value, current) => current === index ? { ...value, time: event.target.value } : value) })} />
               <button type="button" className="btn-secondary reminder-remove-time" aria-label={`Удалить время ${entry.time}`} disabled={reminders.schedule.length <= 1 || loading} onClick={() => update({ schedule: reminders.schedule.filter((_, current) => current !== index) })}><X size={16} /></button>
               <div className="reminder-day-list">
-                {WEEKDAYS.map((day, dayIndex) => <label key={day} className="reminder-day"><input type="checkbox" checked={entry.days.includes(dayIndex)} disabled={loading} onChange={(event) => update({ schedule: reminders.schedule.map((value, current) => current !== index ? value : { ...value, days: event.target.checked ? [...value.days, dayIndex].sort((a, b) => a - b) : value.days.filter((dayValue) => dayValue !== dayIndex) }) })} />{day}</label>)}
+                 {WEEKDAYS.map((day, dayIndex) => <button key={day} type="button" className="reminder-day" aria-pressed={entry.days.includes(dayIndex)} disabled={loading} onClick={() => update({ schedule: reminders.schedule.map((value, current) => current !== index ? value : { ...value, days: entry.days.includes(dayIndex) ? value.days.filter((dayValue) => dayValue !== dayIndex) : [...value.days, dayIndex].sort((a, b) => a - b) }) })}>{day}</button>)}
               </div>
               {validation[index]?.time && <span className="field-error">{validation[index].time}</span>}
               {validation[index]?.days && <span className="field-error">{validation[index].days}</span>}
@@ -86,11 +90,10 @@ export function ReminderSettingsSection() {
           ))}
           <button type="button" className="btn-secondary reminder-add-time" disabled={reminders.schedule.length >= 8 || loading} onClick={() => update({ schedule: [...reminders.schedule, { time: '18:00', days: [1, 2, 3, 4, 5] }] })}><Plus size={14} /> Добавить время</button>
           <span className="setting-toggle-desc">Время указано по часовому поясу устройства. До 8 напоминаний в день.</span>
-        </fieldset>
-      </>}
+      </fieldset>
       {error && <p className="status-msg status-msg--error" role="alert">{error}</p>}
       {status && <p className="status-msg status-msg--success" role="status">{status}</p>}
-      <button type="button" className="btn-secondary reminder-save" disabled={loading} onClick={() => void save()}>Сохранить расписание</button>
+      <button type="button" className="btn-primary reminder-save" disabled={loading} onClick={() => void save()}>{loading ? 'Загружаем…' : 'Сохранить настройки'}</button>
     </section>
   );
 }

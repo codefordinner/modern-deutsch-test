@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, LogOut, RotateCcw, Target } from 'lucide-react';
-import { APP_TABS, SCORED_TABS } from '../../config/tabs';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { ArrowRight, LogOut, Target } from 'lucide-react';
+import { APP_TABS } from '../../config/tabs';
 import type { AppTab } from '../../config/tabs';
-import type { Scores } from '../../hooks/useScores';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
 import { tabHref } from '../../hooks/useHashRoute';
 import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srsSync';
@@ -10,7 +9,6 @@ import { useSyncStatus } from '../../hooks/useSrsSync';
 import { getErrorMessage } from '../../api/request';
 import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
 import { ModeSwitch } from '../ModeSwitch';
-import { useConfirm } from '../../hooks/useConfirm';
 import { ReminderSettingsSection } from '../ReminderSettingsSection';
 
 const descriptions: Partial<Record<AppTab, string>> = {
@@ -82,7 +80,8 @@ export function ProgressPage() {
     correct: summary.correct + day.correct,
     activeDays: summary.activeDays + (day.answers > 0 ? 1 : 0),
   }), { answers: 0, correct: 0, activeDays: 0 }), [history]);
-  const maxDailyAnswers = Math.max(1, ...history.map((day) => day.answers));
+  const chartScale = Math.max(1, dailyGoal, ...history.map((day) => day.answers));
+  const peakAnswers = Math.max(0, ...history.map((day) => day.answers));
   const selectedHistoryDay = history.find((day) => day.date === selectedHistoryDate);
 
   useEffect(() => {
@@ -197,15 +196,11 @@ export function ProgressPage() {
             {syncStatus.state === 'off' && 'Синхронизация ожидает запуска…'}
           </div>
         </section>
-      <div className="progress-overview">
-        <article className="progress-stat"><span>Ответов за выбранный период</span><strong>{historyLoading || historyError ? '—' : historySummary.answers}</strong></article>
-        <article className="progress-stat"><span>Точность за выбранный период</span><strong>{historyLoading || historyError ? '—' : `${historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%`}</strong></article>
-      </div>
       <section className="progress-history" aria-labelledby="progress-history-title">
         <div className="progress-history-heading">
           <div>
-            <h3 id="progress-history-title">{historyRange === 'all' ? 'Вся доступная история' : `За последние ${historyRange} дней`}</h3>
-            <p>{historyRange === 'all' ? 'Не более 365 дней; ответы и точность по месяцам' : 'Ответы и точность по дням'}</p>
+            <h3 id="progress-history-title">{historyRange === 'all' ? 'Вся доступная история' : historyRange === '7' ? 'Последние 7 дней' : 'Последние 30 дней'}</h3>
+            <p>{historyRange === 'all' ? 'Не более 365 дней · ответы по месяцам' : 'Ответы по дням'}</p>
           </div>
           {!historyLoading && !historyError && (
             <strong>{historySummary.answers} ответов · {historySummary.activeDays} активных дней</strong>
@@ -233,18 +228,21 @@ export function ProgressPage() {
           historyError ? <p className="progress-history-message" role="alert">{historyError}</p> :
             <figure className="progress-chart" aria-describedby="progress-chart-description">
               <figcaption id="progress-chart-description">
-                Высота столбца показывает число ответов за день; выделенная часть — правильные ответы, контрастная — ошибки.
-                Точность за период: {historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%.
+                Высота столбца — число ответов, зелёная часть — правильные ответы, красная — ошибки.
+                {dailyGoal > 0 ? ` Линия отмечает дневную цель: ${dailyGoal} ответов.` : ' Дневная цель не настроена.'}
               </figcaption>
               <div className="progress-chart-scroll" role="region" aria-label={`Статистика ${historyRange === 'all' ? 'по месяцам' : 'по дням'}`}>
                 <div
                   className="progress-chart-bars"
-                  style={{ gridTemplateColumns: `repeat(${Math.max(1, history.length)}, minmax(0, 1fr))` }}
+                  style={{ gridTemplateColumns: `repeat(${Math.max(1, history.length)}, minmax(0, 1fr))`, '--goal-position': `${dailyGoal > 0 ? 100 - dailyGoal / chartScale * 100 : 0}%` } as CSSProperties}
                   data-range={historyRange}
                 >
+                {dailyGoal > 0 && <span className="progress-chart-goal-line" aria-hidden="true"><span>Цель {dailyGoal}</span></span>}
                 {history.map((day) => {
                   const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
-                  const periodLabel = historyRange === 'all'
+                  const periodLabel = historyRange === '7'
+                    ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { weekday: 'short' }).replace('.', '')
+                    : historyRange === 'all'
                     ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' })
                     : day.date.slice(8);
                   const details = `${historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}: ${day.answers} ответов, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
@@ -258,7 +256,7 @@ export function ProgressPage() {
                       title={details}
                       aria-label={details}
                     >
-                      <span className="progress-chart-bar" style={{ height: `${day.answers ? Math.max(4, day.answers / maxDailyAnswers * 100) : 0}%` }}>
+                      <span className="progress-chart-bar" style={{ height: `${day.answers ? Math.max(2, day.answers / chartScale * 100) : 0}%` }}>
                         {day.answers > 0 && <>
                           <span className="progress-chart-correct" style={{ height: `${day.correct / day.answers * 100}%` }} />
                           <span className="progress-chart-wrong" style={{ height: `${(day.answers - day.correct) / day.answers * 100}%` }} />
@@ -275,6 +273,9 @@ export function ProgressPage() {
                 })}
                 </div>
               </div>
+              {dailyGoal > 0 && peakAnswers > dailyGoal && (
+                <p className="progress-chart-goal-summary">Цель превышена: лучший день — {peakAnswers} ответов, на {peakAnswers - dailyGoal} {peakAnswers - dailyGoal === 1 ? 'ответ' : 'ответа'} выше цели.</p>
+              )}
               {selectedHistoryDay && (() => {
                 const day = selectedHistoryDay;
                 const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
@@ -286,21 +287,22 @@ export function ProgressPage() {
               })()}
             </figure>
         }
+        <div className="progress-overview">
+          <article className="progress-stat"><span>Ответов за период</span><strong>{historyLoading || historyError ? '—' : historySummary.answers}</strong></article>
+          <article className="progress-stat"><span>Точность за период</span><strong>{historyLoading || historyError ? '—' : `${historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%`}</strong></article>
+        </div>
       </section>
     </section>
   );
 }
 
 interface ProfilePageProps {
-  scores: Scores;
-  resetScore: (tab: keyof Scores) => void;
   isAdmin: boolean;
   onLogout: () => void;
   hideLogout: boolean;
 }
 
-export function ProfilePage({ scores, resetScore, isAdmin, onLogout, hideLogout }: ProfilePageProps) {
-  const confirm = useConfirm();
+export function ProfilePage({ isAdmin, onLogout, hideLogout }: ProfilePageProps) {
   return (
     <section className="hub-page" aria-labelledby="profile-title">
       <div className="profile-heading-row">
@@ -318,35 +320,6 @@ export function ProfilePage({ scores, resetScore, isAdmin, onLogout, hideLogout 
           <ArrowRight size={17} aria-hidden="true" />
         </button>}
       </div>
-      <section className="profile-data" aria-labelledby="profile-data-title">
-        <h3 id="profile-data-title">Данные</h3>
-        <p>Статистика тренажёров за всё время синхронизируется с аккаунтом.</p>
-        <div className="profile-data-list">
-          {SCORED_TABS.map((tabId) => {
-            const trainerName = APP_TABS.find((tab) => tab.id === tabId)?.pageTitle ?? tabId;
-            const score = scores[tabId];
-            return (
-              <div className="profile-data-row" key={tabId}>
-                <span>{trainerName}</span>
-                <span>{score.correct}/{score.total}</span>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={async () => {
-                    if (await confirm(`Сбросить статистику тренажёра «${trainerName}»? Все ответы и точность этого тренажёра будут обнулены.`, {
-                      title: 'Сбросить статистику',
-                      confirmLabel: 'Сбросить',
-                      danger: true,
-                    })) resetScore(tabId);
-                  }}
-                >
-                  <RotateCcw size={15} aria-hidden="true" /> Сбросить
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
     </section>
   );
 }
