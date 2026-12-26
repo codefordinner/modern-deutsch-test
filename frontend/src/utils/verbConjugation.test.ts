@@ -19,7 +19,12 @@ describe('getKnownPraesensForm', () => {
     expect(getKnownPraesensForm(verb({ de: 'sich freuen', praesensIch: 'freue mich' }), 'sie/Sie')).toBeNull();
   });
 
-  it('keeps the regular infinitive fallback for simple verbs', () => {
-    expect(getKnownPraesensForm(verb({}), 'wir')).toBe('gehen');
+  it('does not use the infinitive until a simple first/second/third-person form is known', () => {
+    expect(getKnownPraesensForm(verb({}), 'wir')).toBeNull();
+    expect(getKnownPraesensForm(verb({ praesensIch: 'gehe' }), 'wir')).toBe('gehen');
+  });
+
+  it('allows the infinitive fallback when a simple form is known despite an unrelated compound form', () => {
+    expect(getKnownPraesensForm(verb({ praesensIch: 'gehe', praesensWir: 'gehen' }), 'sie/Sie')).toBe('gehen');
   });
 });

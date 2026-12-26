@@ -51,8 +51,10 @@ export const TimeTrainer: React.FC = () => {
       const target = e.target;
       if (
         isRulesOpen ||
+        isSettingsOpen ||
         !(target instanceof HTMLElement) ||
         target.isContentEditable ||
+        target.closest('[role="dialog"], summary') ||
         target.closest('input, textarea, select, button, a[href], [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])')
       ) return;
       if (e.key === ' ' || e.key === 'Enter') {
@@ -63,7 +65,7 @@ export const TimeTrainer: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isRevealed, isRulesOpen, nextQuestion]);
+  }, [isRevealed, isRulesOpen, isSettingsOpen, nextQuestion]);
 
   const timeData = getGermanTime(time.hours, time.minutes);
 

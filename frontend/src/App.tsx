@@ -170,6 +170,7 @@ function AppContent() {
   const handleLearnerLogout = useCallback(async () => {
     setLogoutError('');
     try {
+      await syncNow();
       await logoutLearner();
       await clearSessionClientData();
       setLearner(null);

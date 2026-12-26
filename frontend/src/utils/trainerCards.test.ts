@@ -49,7 +49,7 @@ describe('dictionary entries represented in trainer card pools', () => {
     expect(cards.filter(({ verb, kind }) => verb.id === 'lernen' && kind === 'praesens')).toHaveLength(6);
     expect(cards.filter(({ verb, kind }) => verb.id === 'lernen' && kind === 'infinitive_from_praesens')).toHaveLength(4);
     expect(cards.filter(({ verb, kind }) => verb.id === 'lernen' && ['multiple_choice', 'infinitive_from_partizip2'].includes(kind))).toHaveLength(2);
-    expect(cards.filter(({ verb, kind }) => verb.id === 'fahren' && kind === 'praesens')).toHaveLength(2);
+    expect(cards.filter(({ verb, kind }) => verb.id === 'fahren' && kind === 'praesens')).toHaveLength(0);
     expect(cards.some(({ verb, kind }) => verb.id === 'fahren' && kind === 'infinitive_from_praesens')).toBe(false);
     expect(selectVerbCards(cards, 'multiple_choice', 'both').map(({ verb }) => verb.id).sort()).toEqual(['gehen', 'lernen']);
     expect(new Set(cards.map(({ key }) => key)).size).toBe(cards.length);
