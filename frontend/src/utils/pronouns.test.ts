@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextPronounCard, PRONOUN_CARDS, pronounAnswerMatches, pronounCardsFor } from './pronouns';
+import { nextPronounCard, PRONOUN_CARDS, PRONOUN_CASE_GUIDANCE, pronounAnswerMatches, pronounCardsFor } from './pronouns';
 
 describe('personal pronoun cards', () => {
   it('contains every personal pronoun in all four cases', () => {
@@ -22,5 +22,12 @@ describe('personal pronoun cards', () => {
     expect(pronounAnswerMatches(formal, 'Ihnen')).toBe(true);
     expect(pronounAnswerMatches(formal, 'ihnen')).toBe(false);
     expect(pronounAnswerMatches(plural, 'IHNEN')).toBe(true);
+  });
+
+  it('explains the question and gives an example for every case', () => {
+    expect(PRONOUN_CASE_GUIDANCE.nominativ.question).toContain('Wer?');
+    expect(PRONOUN_CASE_GUIDANCE.akkusativ.exampleDe).toBe('Er sieht mich.');
+    expect(PRONOUN_CASE_GUIDANCE.dativ.exampleDe).toBe('Sie hilft mir.');
+    expect(PRONOUN_CASE_GUIDANCE.genitiv.question).toContain('Wessen?');
   });
 });

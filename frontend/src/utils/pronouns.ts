@@ -11,6 +11,13 @@ export const PRONOUN_CASE_LABELS: Record<PronounCase, string> = {
   genitiv: 'Genitiv',
 };
 
+export const PRONOUN_CASE_GUIDANCE: Record<PronounCase, { question: string; exampleDe: string; exampleRu: string }> = {
+  nominativ: { question: 'Wer? / Was? — Кто? / Что?', exampleDe: 'Ich lerne.', exampleRu: 'Я учусь.' },
+  akkusativ: { question: 'Wen? / Was? — Кого? / Что?', exampleDe: 'Er sieht mich.', exampleRu: 'Он видит меня.' },
+  dativ: { question: 'Wem? — Кому? / Чему?', exampleDe: 'Sie hilft mir.', exampleRu: 'Она помогает мне.' },
+  genitiv: { question: 'Wessen? — Чей? / Чья? / Чьё? / Чьи?', exampleDe: 'Er gedachte meiner.', exampleRu: 'Он помянул меня.' },
+};
+
 export interface PronounCard {
   key: string;
   case: PronounCase;

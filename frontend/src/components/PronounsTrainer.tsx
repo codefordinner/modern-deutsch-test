@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Sliders } from 'lucide-react';
 import { usePersistentState } from '../hooks/usePersistentState';
 import { useSRSProgress } from '../hooks/useSRSProgress';
-import { nextPronounCard, PRONOUN_CASE_LABELS, pronounAnswerMatches, pronounCardsFor } from '../utils/pronouns';
+import { nextPronounCard, PRONOUN_CASE_GUIDANCE, PRONOUN_CASE_LABELS, pronounAnswerMatches, pronounCardsFor } from '../utils/pronouns';
 import type { PronounCaseMode } from '../utils/pronouns';
 import { useEnterToContinue } from '../hooks/useEnterToContinue';
 import { ModeSwitch } from './ModeSwitch';
@@ -65,6 +65,7 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
   useEnterToContinue(checked !== null, nextCard);
 
   const caseLabel = current ? PRONOUN_CASE_LABELS[current.case] : '';
+  const caseGuidance = current ? PRONOUN_CASE_GUIDANCE[current.case] : null;
 
   return (
     <>
@@ -80,6 +81,12 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
           <div className="question-card pronouns-question-card">
             {current && (
               <>
+                {caseGuidance && (
+                  <aside className="pronouns-explanation" aria-label={`Пояснение: ${caseLabel}`}>
+                    <strong>{caseGuidance.question}</strong>
+                    <span>Например: <b lang="de">{caseGuidance.exampleDe}</b> — {caseGuidance.exampleRu}</span>
+                  </aside>
+                )}
                 <div className="question-header">
                   <span className="question-badge">{caseLabel}</span>
                   <span className="pronouns-person-hint">{current.hint}</span>
