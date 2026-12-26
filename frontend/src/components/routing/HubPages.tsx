@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, LogOut, RotateCcw, SunMoon, Target } from 'lucide-react';
+import { ArrowRight, LogOut, RotateCcw, Target } from 'lucide-react';
 import { APP_TABS, SCORED_TABS } from '../../config/tabs';
 import type { AppTab } from '../../config/tabs';
 import type { Scores } from '../../hooks/useScores';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
 import { tabHref } from '../../hooks/useHashRoute';
 import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srsSync';
+import { useSyncStatus } from '../../hooks/useSrsSync';
 import { getErrorMessage } from '../../api/request';
 import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
 import { ModeSwitch } from '../ModeSwitch';
@@ -63,6 +64,7 @@ export function TrainerCatalog() {
 
 export function ProgressPage() {
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
+  const syncStatus = useSyncStatus();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(dailyGoal));
@@ -185,6 +187,16 @@ export function ProgressPage() {
         </div>
        </section>
         <ReminderSettingsSection />
+        <section className="settings-card settings-sync" aria-labelledby="progress-sync-title">
+          <h3 id="progress-sync-title" className="setting-toggle-title">Синхронизация прогресса</h3>
+          <span className="setting-toggle-desc">Прогресс синхронизируется с вашим Telegram-аккаунтом.</span>
+          <div className={`status-msg${syncStatus.state === 'error' ? ' status-msg--error' : syncStatus.state === 'ok' ? ' status-msg--success' : ''}`} role="status">
+            {syncStatus.state === 'syncing' && 'Синхронизация…'}
+            {syncStatus.state === 'ok' && `Синхронизировано в ${new Date(syncStatus.lastSyncedAt).toLocaleTimeString('ru-RU')}`}
+            {syncStatus.state === 'error' && syncStatus.message}
+            {syncStatus.state === 'off' && 'Синхронизация ожидает запуска…'}
+          </div>
+        </section>
       <div className="progress-overview">
         <article className="progress-stat"><span>Ответов за выбранный период</span><strong>{historyLoading || historyError ? '—' : historySummary.answers}</strong></article>
         <article className="progress-stat"><span>Точность за выбранный период</span><strong>{historyLoading || historyError ? '—' : `${historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%`}</strong></article>
@@ -283,13 +295,11 @@ interface ProfilePageProps {
   scores: Scores;
   resetScore: (tab: keyof Scores) => void;
   isAdmin: boolean;
-  onToggleTheme: () => void;
-  isDark: boolean;
   onLogout: () => void;
   hideLogout: boolean;
 }
 
-export function ProfilePage({ scores, resetScore, isAdmin, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
+export function ProfilePage({ scores, resetScore, isAdmin, onLogout, hideLogout }: ProfilePageProps) {
   const confirm = useConfirm();
   return (
     <section className="hub-page" aria-labelledby="profile-title">
@@ -302,11 +312,6 @@ export function ProfilePage({ scores, resetScore, isAdmin, onToggleTheme, isDark
         {isAdmin && <span className="profile-admin-badge">Администратор</span>}
       </div>
       <div className="profile-actions">
-        <button className="profile-action" type="button" onClick={onToggleTheme}>
-          <span className="profile-action-icon"><SunMoon size={19} aria-hidden="true" /></span>
-          <span><strong>Оформление</strong><small>Только на этом устройстве · Сейчас включена {isDark ? 'тёмная' : 'светлая'} тема</small></span>
-          <ArrowRight size={17} aria-hidden="true" />
-        </button>
         {!hideLogout && <button className="profile-action profile-action--danger" type="button" onClick={onLogout}>
           <span className="profile-action-icon"><LogOut size={19} aria-hidden="true" /></span>
           <span><strong>Выйти из аккаунта</strong><small>Завершить сеанс на этом устройстве</small></span>

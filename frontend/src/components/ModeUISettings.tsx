@@ -1,4 +1,4 @@
-import { BookOpen, Focus, Keyboard, Languages, Palette, Tag, Type, Volume2 } from 'lucide-react';
+import { BookOpen, Focus, Keyboard, Languages, Palette, SunMoon, Tag, Type, Volume2 } from 'lucide-react';
 import { useUISettings } from '../hooks/useUISettings';
 
 export function ModeUISettings() {
@@ -14,6 +14,9 @@ export function ModeUISettings() {
         <input type="checkbox" checked={settings.highlightArticles} onChange={(event) => updateSettings({ highlightArticles: event.target.checked })} />
         <span><span className="setting-toggle-title"><Palette size={15} /> Подсвечивать артикли</span><span className="setting-toggle-desc">der — синий, die — красный, das — зелёный.</span></span>
       </label>
+      <button type="button" className="btn-secondary" onClick={() => window.dispatchEvent(new Event('app-theme-toggle'))}>
+        <SunMoon size={15} aria-hidden="true" /> Переключить тему оформления
+      </button>
       <div className="settings-control">
         <label className="setting-toggle-title" htmlFor="mode-audio-volume"><Volume2 size={15} /> Громкость озвучки: {Math.round(settings.audioVolume * 100)}%</label>
         <input id="mode-audio-volume" type="range" min={0} max={1} step={0.05} value={settings.audioVolume} onChange={(event) => updateSettings({ audioVolume: Number(event.target.value) })} />

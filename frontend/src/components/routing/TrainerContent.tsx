@@ -47,8 +47,6 @@ interface TrainerContentProps {
   resetScore: (tab: keyof Scores) => void;
   profileProps: {
     isAdmin: boolean;
-    onToggleTheme: () => void;
-    isDark: boolean;
     onLogout: () => void;
     hideLogout: boolean;
   };

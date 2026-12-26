@@ -212,6 +212,12 @@ function AppContent() {
     }
   }, [isDark]);
 
+  useEffect(() => {
+    const toggleTheme = () => setIsDark((value) => !value);
+    window.addEventListener('app-theme-toggle', toggleTheme);
+    return () => window.removeEventListener('app-theme-toggle', toggleTheme);
+  }, []);
+
   // Count visits only after Telegram authentication, so analytics can identify learners
   // consistently across devices without treating the login screen as a visit.
   const learnerId = learner?.id;
@@ -292,9 +298,7 @@ function AppContent() {
                 resetScore={resetScore}
                 profileProps={{
                   isAdmin: Boolean(learner?.isAdmin),
-                onToggleTheme: () => setIsDark((value) => !value),
-                isDark,
-                 onLogout: () => { void handleLearnerLogout(); },
+                  onLogout: () => { void handleLearnerLogout(); },
                  hideLogout: isMiniApp,
               }}
             />
