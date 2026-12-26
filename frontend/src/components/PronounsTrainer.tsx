@@ -81,19 +81,28 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
           <div className="question-card pronouns-question-card">
             {current && (
               <>
-                {caseGuidance && (
-                  <aside className="pronouns-explanation" aria-label={`Пояснение: ${caseLabel}`}>
-                    <strong>{caseGuidance.question}</strong>
-                    <span>Например: <b lang="de">{caseGuidance.exampleDe}</b> — {caseGuidance.exampleRu}</span>
-                  </aside>
-                )}
                 <div className="question-header">
-                  <span className="question-badge">{caseLabel}</span>
-                  <span className="pronouns-person-hint">{current.hint}</span>
+                  <span className="question-prompt-label">Напишите личное местоимение</span>
                 </div>
-                <h3 id="pronouns-prompt" className="pronouns-prompt">Как будет по-немецки?</h3>
+                <h2 id="pronouns-prompt" className="question-text pronouns-target">{current.hint}</h2>
+                {caseGuidance && (
+                  <>
+                    <div className="question-subtext pronouns-case-guide">
+                      <strong>{caseLabel}</strong> · {caseGuidance.question}
+                    </div>
+                    {current.case === 'genitiv' && (
+                      <div className="question-subtext question-subtext--hint pronouns-genitive-hint">
+                        💡 Genitiv личных местоимений встречается редко; чаще его заменяют другими конструкциями.
+                      </div>
+                    )}
+                    <div className="word-example pronouns-example">
+                      <span>Например: </span><b lang="de">{caseGuidance.exampleDe}</b>
+                      <div className="word-example-translation">{caseGuidance.exampleRu}</div>
+                    </div>
+                  </>
+                )}
                 <form className="pronouns-answer-form" onSubmit={submitAnswer}>
-                  <label htmlFor="pronouns-answer">Немецкое местоимение</label>
+                  <label htmlFor="pronouns-answer">Введите форму по-немецки</label>
                   <input
                     id="pronouns-answer"
                     name="answer"
@@ -119,9 +128,6 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
               </>
             )}
           </div>
-          {(caseMode === 'mixed' || caseMode === 'genitiv') && (
-            <p className="pronouns-note">Genitiv личных местоимений встречается редко; чаще его заменяют другими конструкциями.</p>
-          )}
         </section>
       )}
 
