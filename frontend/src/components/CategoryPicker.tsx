@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import type { Category } from '../types';
-import { categoryScopeIds, toggleCategorySelection } from '../utils/wordCategories';
+import { categoryScopeIds, orderCategoriesHierarchically, toggleCategorySelection } from '../utils/wordCategories';
 
 interface CategoryPickerProps {
   categories: Category[];
@@ -25,14 +25,15 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const roots = useMemo(() => categories.filter((category) => !category.parentId), [categories]);
+  const orderedCategories = useMemo(() => orderCategoriesHierarchically(categories), [categories]);
+  const roots = useMemo(() => orderedCategories.filter((category) => !category.parentId || !categories.some((item) => item.id === category.parentId)), [orderedCategories, categories]);
   const childrenByParent = useMemo(() => {
     const result = new Map<string, Category[]>();
-    for (const category of categories) {
+    for (const category of orderedCategories) {
       if (category.parentId) result.set(category.parentId, [...(result.get(category.parentId) ?? []), category]);
     }
     return result;
-  }, [categories]);
+  }, [orderedCategories]);
   const scope = includeChildren ? categoryScopeIds(categories, selected) : new Set(selected);
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const visibleRoots = roots.filter((root) =>

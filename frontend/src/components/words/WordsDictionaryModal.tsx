@@ -4,7 +4,7 @@ import { Modal } from '../Modal';
 import { ArticleText } from '../ArticleText';
 import type { Word, Category } from '../../types';
 import { speakGerman } from '../../utils/audio';
-import { wordInCategory } from '../../utils/wordCategories';
+import { categoryDisplayLabel, orderCategoriesHierarchically, wordInCategory } from '../../utils/wordCategories';
 
 interface WordsDictionaryModalProps {
   words: Word[];
@@ -18,6 +18,7 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
   const deferredSearch = useDeferredValue(search);
   const [page, setPage] = useState(0);
   const normalizedSearch = deferredSearch.trim().toLowerCase();
+  const orderedCategories = useMemo(() => orderCategoriesHierarchically(categories), [categories]);
 
   const filtered = useMemo(() => words.filter((w) => {
     const matchCat = filterCat === 'all' || wordInCategory(w, filterCat, categories);
@@ -54,8 +55,8 @@ export const WordsDictionaryModal: React.FC<WordsDictionaryModalProps> = ({ word
           onChange={(e) => { setPage(0); setFilterCat(e.target.value); }}
         >
           <option value="all">Все категории</option>
-            {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon} ${c.name}`}</option>
+          {orderedCategories.map((c) => (
+            <option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>
           ))}
         </select>
       </div>

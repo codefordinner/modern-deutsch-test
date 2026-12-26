@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, Search, Sparkles, CheckCircle, Download } from 'lucide-react';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
-import { categoryDisplayLabel, wordCategories } from '../../utils/wordCategories';
+import { categoryDisplayLabel, orderCategoriesHierarchically, wordCategories } from '../../utils/wordCategories';
 import type { Word, Category, PartOfSpeech } from '../../types';
 import { useConfirm } from '../../hooks/useConfirm';
 
@@ -48,6 +48,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
   onAIAction,
   onCheckWords,
 }) => {
+  const orderedCategories = orderCategoriesHierarchically(categories);
   const confirm = useConfirm();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [targetCategory, setTargetCategory] = useState('');
@@ -110,7 +111,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
             onChange={(e) => { setPage(0); onCategoryChange(e.target.value); }}
           >
             <option value="all">Все категории</option>
-              {categories.map((c) => (
+              {orderedCategories.map((c) => (
               <option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>
             ))}
           </select>
@@ -155,7 +156,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <div className="bulk-group">
             <select className="text-input select-compact" aria-label="Новая категория" title="Слова окажутся только в этой категории" value={targetCategory} onChange={(e) => setTargetCategory(e.target.value)}>
               <option value="">Перенести в категорию…</option>
-              {categories.map((c) => (<option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>))}
+              {orderedCategories.map((c) => (<option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>))}
             </select>
             <button
               type="button"

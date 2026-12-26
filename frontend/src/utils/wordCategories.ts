@@ -26,6 +26,19 @@ export function categoryDisplayLabel(category: Category, categories: readonly Ca
   return `${category.icon || parent?.icon || '📌'} ${categoryDisplayName(category, categories)}`;
 }
 
+/** Keeps each parent next to its children even when the API returns categories out of order. */
+export function orderCategoriesHierarchically(categories: readonly Category[]): Category[] {
+  const byParent = new Map<string, Category[]>();
+  const ids = new Set(categories.map((category) => category.id));
+  const roots = categories.filter((category) => !category.parentId || !ids.has(category.parentId));
+  for (const category of categories) {
+    if (category.parentId && ids.has(category.parentId)) {
+      byParent.set(category.parentId, [...(byParent.get(category.parentId) ?? []), category]);
+    }
+  }
+  return roots.flatMap((root) => [root, ...(byParent.get(root.id) ?? [])]);
+}
+
 export const wordInCategory = (word: Word, categoryId: string, categories: readonly Category[] = []): boolean =>
   wordInAnyCategory(word, [categoryId], categories);
 

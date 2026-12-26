@@ -7,6 +7,7 @@ import { invalidateQueries } from '../../api/queryCache';
 import { CATEGORIES_KEY, WORDS_KEY } from '../../hooks/useDictionary';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import type { Category, PartOfSpeech } from '../../types';
+import { categoryDisplayLabel, orderCategoriesHierarchically } from '../../utils/wordCategories';
 
 interface ImportReviewCardProps {
   categories: Category[];
@@ -160,7 +161,7 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
       <div className="form-grid-2 select-spaced">
         <select className="text-input" value={defaultCategory} onChange={(e) => { setDefaultCategory(e.target.value); reset(); }} aria-label="Категория по умолчанию">
           <option value="">Категория по умолчанию: не задана</option>
-          {categories.map((c) => (<option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>))}
+          {orderCategoriesHierarchically(categories).map((c) => (<option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>))}
         </select>
         <button type="button" className="btn-secondary" disabled={busy || !text.trim()} onClick={() => void handleParse()}>
           <Eye size={16} /> Разобрать

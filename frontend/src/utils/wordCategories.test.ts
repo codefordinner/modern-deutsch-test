@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Word } from '../types';
-import { categoryDisplayLabel, categoryDisplayName, categoryScopeIds, toggleCategorySelection, wordInAnyCategory } from './wordCategories';
+import { categoryDisplayLabel, categoryDisplayName, categoryScopeIds, orderCategoriesHierarchically, toggleCategorySelection, wordInAnyCategory } from './wordCategories';
 
 const categories: Category[] = [
   { id: 'verbs', name: 'Глаголы', isBuiltin: false },
@@ -12,6 +12,15 @@ const categories: Category[] = [
 const word = (categoryId: string): Word => ({ id: categoryId, de: 'gehen', ru: 'идти', categoryId });
 
 describe('category hierarchy', () => {
+  it('orders each parent before its children regardless of API order', () => {
+    expect(orderCategoriesHierarchically([categories[1], categories[3], categories[0], categories[2]])).toEqual([
+      categories[3],
+      categories[0],
+      categories[1],
+      categories[2],
+    ]);
+  });
+
   it('keeps child categories unambiguous in flat lists', () => {
     expect(categoryDisplayName(categories[1], categories)).toBe('Глаголы › Слабые');
     expect(categoryDisplayLabel(categories[1], categories)).toBe('📌 Глаголы › Слабые');

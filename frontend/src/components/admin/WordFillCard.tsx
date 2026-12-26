@@ -8,6 +8,7 @@ import { invalidateQueries } from '../../api/queryCache';
 import { CATEGORIES_KEY, WORDS_KEY } from '../../hooks/useDictionary';
 import { showToast } from '../../utils/toast';
 import type { Category } from '../../types';
+import { categoryDisplayLabel, orderCategoriesHierarchically } from '../../utils/wordCategories';
 
 interface WordFillCardProps {
   categories: Category[];
@@ -164,7 +165,7 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
             title="Для слов, у которых ИИ не определит категорию"
           >
             <option value="">Категория по умолчанию: пусть ИИ решит</option>
-            {categories.map((c) => (<option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>))}
+            {orderCategoriesHierarchically(categories).map((c) => (<option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>))}
           </select>
           <button type="button" className="btn-primary" disabled={busy || !text.trim()} onClick={() => void handleFill()}>
             <Sparkles size={16} /> {phase === 'fill' ? 'ИИ думает…' : 'Заполнить через ИИ'}
