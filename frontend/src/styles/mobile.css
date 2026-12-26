@@ -120,6 +120,10 @@ button, a, select, label, input, .mode-pill {
   .modal-content { border-radius: 16px 16px 12px 12px; }
   .modal-footer { flex-wrap: wrap; }
   .modal-footer > button { flex: 1 1 auto; }
+  /* The shared mobile close bar already closes word settings; avoid a second
+     stacked close action and keep the settings content less cramped. */
+  .words-settings-modal .modal-footer { display: none; }
+  .words-settings-category-actions > button { min-height: 36px; }
   .modal-bottom-close {
     display: flex;
     justify-content: center;
@@ -170,8 +174,7 @@ button, a, select, label, input, .mode-pill {
 .data-table th, .data-table td { padding: 10px 10px; }
 
 /* 6. Pressing Enter repeatedly with the keyboard open made the page drift upwards.
-   - the feedback slot contains its children's margins, so its height (kept constant by
-     FeedbackSlot) really is the height the page reserves;
+   - the feedback slot contains its children's margins;
    - scroll anchoring must not shift the page when the feedback appears/disappears. */
 .feedback-slot {
   display: flow-root;

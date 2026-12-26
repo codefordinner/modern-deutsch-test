@@ -19,6 +19,7 @@ interface ModalProps {
   size?: ModalSize;
   closeOnBackdrop?: boolean;
   initialFocus?: 'dialog' | 'first';
+  className?: string;
   /** The body: `.modal-body` and (optionally) `.modal-footer` blocks, or a form wrapping both. */
   children: React.ReactNode;
 }
@@ -64,6 +65,7 @@ export const Modal: React.FC<ModalProps> = ({
   size = 'lg',
   closeOnBackdrop = true,
   initialFocus = 'first',
+  className = '',
   children,
 }) => {
   const titleId = useId();
@@ -145,7 +147,7 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className={`modal-content modal-${size}`}
+        className={`modal-content modal-${size} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

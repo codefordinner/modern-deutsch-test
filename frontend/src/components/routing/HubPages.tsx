@@ -125,7 +125,12 @@ export function ProgressPage({ onOpenReminders }: ProgressPageProps) {
             <button
               className="btn-secondary progress-goal-edit"
               type="button"
-              onClick={() => { setGoalDraft(String(dailyGoal)); setIsEditingGoal(true); }}
+              onClick={() => {
+                setGoalDraft(String(dailyGoal));
+                setGoalError('');
+                setGoalStatus('');
+                setIsEditingGoal(true);
+              }}
             >
               Изменить цель
             </button>
@@ -173,13 +178,13 @@ export function ProgressPage({ onOpenReminders }: ProgressPageProps) {
                 onChange={(event) => setGoalDraft(event.target.value)}
               />
               {goalError && <p className="status-msg status-msg--error" role="alert">{goalError}</p>}
-              {goalStatus && <p className="status-msg status-msg--success" role="status">{goalStatus}</p>}
               <div className="progress-goal-form-actions">
                 <button className="btn-primary" type="submit" disabled={goalSaving}>{goalSaving ? 'Сохраняем…' : 'Сохранить цель'}</button>
-                <button className="btn-secondary" type="button" onClick={() => setIsEditingGoal(false)}>Отмена</button>
+                <button className="btn-secondary" type="button" onClick={() => { setGoalStatus(''); setIsEditingGoal(false); }}>Отмена</button>
               </div>
             </form>
           )}
+          {goalStatus && <p className="status-msg status-msg--success" role="status">{goalStatus}</p>}
         </div>
        </section>
        <button className="progress-settings-link" type="button" onClick={onOpenReminders}>

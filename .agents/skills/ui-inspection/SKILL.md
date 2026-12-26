@@ -21,9 +21,11 @@ Use this workflow for ad-hoc user-requested UI reviews. Do not turn each request
 1. Clarify only if the target screen or expected behavior is ambiguous. Otherwise inspect the requested route/feature.
 2. Create one narrowly scoped temporary Playwright spec in `frontend/e2e/`, using a `.visual.ts` suffix so Playwright picks it up. Import `createTestSession` for authenticated screens.
 3. Use the actual backend and DB. Do not intercept or mock API calls unless the requested UI case intrinsically requires simulating an external provider (Telegram, Gemini, Piper); say so when doing this.
-4. Cover the requested interactions, record screenshots for desktop and relevant mobile widths (include 320px when checking responsive fit), inspect bounding boxes/overflow, and watch the visible browser using `ui:show`.
-5. Run only the temporary spec. Read the resulting screenshots and report visual findings, actions attempted, and any failures.
-6. Delete the temporary spec after inspection. Keep only the reusable harness/helper. Never add permanent scenario tests unless the user specifically asks.
+4. Inspect both light and dark themes. Cover desktop and relevant mobile widths (include 320px when checking responsive fit), inspect bounding boxes/overflow, and watch the visible browser using `ui:show`. Capture screenshots for each theme/viewport combination that matters. Explicitly review spacing and dimensions: gaps between adjacent controls/sections, padding inside cards/modals, unused blank regions, clipped content, and touch-target sizes; don't treat “no horizontal overflow” as proof that the layout looks right.
+5. Exercise the visible controls, not just static layouts: navigate between sections, open and close menus/modals, change a setting, and test representative success and failure states (for trainers, submit a correct and an incorrect answer when practical). Confirm feedback, focus, and recovery after each action. Avoid destructive actions or reset only isolated test records.
+6. For a broad “whole interface” review, cover every primary route and each trainer, then the main admin sections using a real isolated admin session. Test representative controls in each rather than exhaustively testing every dictionary record. Record routes, viewport/theme, actions, and observed outcomes so coverage is clear.
+7. Run only the temporary spec. Read the resulting screenshots and report visual findings, actions attempted, and any failures. Separate confirmed defects from usability concerns and include reproducible steps and severity.
+8. Delete the temporary spec after inspection. Keep only the reusable harness/helper. Never add permanent scenario tests unless the user specifically asks.
 
 ## Safety and output
 

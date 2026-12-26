@@ -594,7 +594,7 @@
 }
 
 .feedback-slot {
-  min-height: 112px; /* roughly one short feedback box incl. its top margin */
+  min-height: 0;
 }
 
 .feedback-content {

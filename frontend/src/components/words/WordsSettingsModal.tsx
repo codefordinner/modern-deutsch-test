@@ -52,7 +52,7 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
   const clearAll = () => onCategoriesChange([]);
 
   return (
-    <Modal title="Настройки тренировки слов" size="md" onClose={onClose}>
+    <Modal title="Настройки тренировки слов" size="md" className="words-settings-modal" onClose={onClose}>
       <div className="modal-body modal-body--stack">
         {/* Categories */}
         <div role="group" aria-labelledby="words-settings-categories">
@@ -60,7 +60,7 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
             <span id="words-settings-categories" className="settings-group-title">
               Категории слов ({categories.length})
             </span>
-            <div className="section-head-actions">
+            <div className="section-head-actions words-settings-category-actions">
               <button type="button" className="btn-secondary btn-xs" onClick={selectAll}>
                 <CheckSquare size={12} /> Все
               </button>
