@@ -13,7 +13,8 @@
 .user-status { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .user-status-admin { background: color-mix(in srgb, var(--accent-primary) 16%, transparent); color: var(--accent-primary); }
 .user-status-banned { background: var(--error-light); color: var(--error); }
-.user-actions-menu { display: flex; flex-direction: column; align-items: flex-end; }
+.user-actions-menu { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
+.users-table td:has(> .user-actions-menu[open]) { position: relative; z-index: 2; }
 .user-actions-menu > summary {
   display: grid;
   place-items: center;
@@ -29,6 +30,10 @@
 .user-actions-menu > summary:hover,
 .user-actions-menu[open] > summary { background: var(--bg-tertiary); color: var(--text-primary); }
 .user-admin-actions {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 3;
   display: grid;
   gap: 6px;
   min-width: 210px;
