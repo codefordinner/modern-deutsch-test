@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { prisma } from '../db';
 import { requireAdmin } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
+import { emptySyncData } from '../services/srsSync';
 
 const router = Router();
 const asyncRoute = (handler: (req: Request, res: Response) => Promise<unknown>) =>
@@ -64,8 +65,18 @@ router.patch('/:id/ban', requireAdmin, asyncRoute(async (req, res) => {
 }));
 
 router.delete('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
-  const result = await prisma.learnerProgress.deleteMany({ where: { userId: req.params.id as string } });
-  return res.json({ success: true, deleted: result.count });
+  const userId = req.params.id as string;
+  const resetAt = Date.now();
+  const data = emptySyncData();
+  data.resetAt = { words: resetAt, verbs: resetAt, articles: resetAt };
+  for (const score of Object.values(data.scores)) score.updatedAt = resetAt;
+  const progress = await prisma.learnerProgress.upsert({
+    where: { userId },
+    create: { userId, data: JSON.stringify(data), revision: 1 },
+    update: { data: JSON.stringify(data), revision: { increment: 1 } },
+    select: { revision: true, updatedAt: true },
+  });
+  return res.json({ success: true, revision: progress.revision, updatedAt: progress.updatedAt });
 }));
 
 router.delete('/:id', requireAdmin, asyncRoute(async (req, res) => {

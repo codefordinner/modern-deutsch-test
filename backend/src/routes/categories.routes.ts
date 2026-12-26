@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
+import { invalidateWordIdCache } from '../services/wordIdCache';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { isPrismaError } from '../middleware/errorHandler';
 import { validate } from '../middleware/validate';
@@ -131,6 +132,7 @@ router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
       );
 
     await prisma.$transaction([...rescue, prisma.category.delete({ where: { id } })]);
+    invalidateWordIdCache();
     res.json({ success: true, message: 'Category deleted' });
   } catch (error) {
     if (isPrismaError(error, 'P2025')) return res.status(404).json({ error: 'Категория не найдена' });

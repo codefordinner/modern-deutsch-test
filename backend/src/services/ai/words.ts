@@ -191,6 +191,21 @@ async function generateBatchJson(
     if (!Array.isArray(parsed)) throw new Error('INVALID_AI_RESPONSE');
     return parsed;
   };
+  let allowedCategoryNames: Set<string> | undefined;
+  if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) {
+    const categoryContext = /^Разрешённые категории:\s*(\[.*\])$/s.exec(context)?.[1];
+    try {
+      const categories = categoryContext ? JSON.parse(categoryContext) : [];
+      if (Array.isArray(categories)) allowedCategoryNames = new Set(categories.filter((value): value is string => typeof value === 'string').map(normalizeCategoryName));
+    } catch { allowedCategoryNames = new Set(); }
+  }
+  const isCompleteItem = (item: unknown): item is Record<string, unknown> => {
+    if (typeof item !== 'object' || item === null || typeof (item as Record<string, unknown>).id !== 'string') return false;
+    const row = item as Record<string, unknown>;
+    if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) return Array.isArray(row.categories) && row.categories.length > 0 && row.categories.every((value) => typeof value === 'string' && (!allowedCategoryNames || allowedCategoryNames.has(normalizeCategoryName(value))));
+    if (profileId === AI_PROFILE_REQUIRED_CASE) return row.requiredCase === null || row.requiredCase === 'null' || ['nominativ', 'akkusativ', 'dativ', 'genitiv'].includes(String(row.requiredCase).toLowerCase());
+    return Array.isArray(row.issues);
+  };
   const processChunk = async (chunk: AiWordInput[]): Promise<void> => {
     if (fatalError) return;
     try {
@@ -229,21 +244,6 @@ async function generateBatchJson(
   };
   await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
   if (fatalError) throw fatalError;
-  let allowedCategoryNames: Set<string> | undefined;
-  if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) {
-    const categoryContext = /^Разрешённые категории:\s*(\[.*\])$/s.exec(context)?.[1];
-    try {
-      const categories = categoryContext ? JSON.parse(categoryContext) : [];
-      if (Array.isArray(categories)) allowedCategoryNames = new Set(categories.filter((value): value is string => typeof value === 'string').map(normalizeCategoryName));
-    } catch { allowedCategoryNames = new Set(); }
-  }
-  const isCompleteItem = (item: unknown): item is Record<string, unknown> => {
-    if (typeof item !== 'object' || item === null || typeof (item as Record<string, unknown>).id !== 'string') return false;
-    const row = item as Record<string, unknown>;
-    if (profileId === AI_PROFILE_CATEGORY_REDISTRIBUTION) return Array.isArray(row.categories) && row.categories.length > 0 && row.categories.every((value) => typeof value === 'string' && (!allowedCategoryNames || allowedCategoryNames.has(normalizeCategoryName(value))));
-    if (profileId === AI_PROFILE_REQUIRED_CASE) return row.requiredCase === null || row.requiredCase === 'null' || ['nominativ', 'akkusativ', 'dativ', 'genitiv'].includes(String(row.requiredCase).toLowerCase());
-    return Array.isArray(row.issues);
-  };
   return { results: all, traces: responses.map((response) => response.trace) };
 }
 

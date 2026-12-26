@@ -164,7 +164,11 @@ router.post('/ai/required-case', requireAdmin, aiBulkLimiter, async (req: Reques
         const result = await detectRequiredCases(words, async (completed) => { state.completed = completed; await persistAIBulkJob(state); });
        const selectedIds = new Set(words.map((word) => word.id));
        const updates: Array<{ id: string; promise: Prisma.PrismaPromise<unknown> }> = [];
-       for (const item of result) if (selectedIds.has(item.id)) updates.push({ id: item.id, promise: prisma.word.update({ where: { id: item.id }, data: { requiredCase: item.requiredCase } }) });
+        for (const item of result) {
+          if (selectedIds.has(item.id) && item.requiredCase !== null) {
+            updates.push({ id: item.id, promise: prisma.word.update({ where: { id: item.id }, data: { requiredCase: item.requiredCase } }) });
+          }
+        }
         const outcomes = await Promise.allSettled(updates.map(({ promise }) => promise));
         const updatedIds = new Set(updates.flatMap(({ id }, index) => outcomes[index].status === 'fulfilled' ? [id] : []));
         state.result = { updated: updatedIds.size, skippedIds: words.filter((word) => !updatedIds.has(word.id)).map((word) => word.id) };
@@ -349,6 +353,7 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
           await tx.word.update({
             where: { id: keepId },
             data: {
+              normalizedDe: keeperKey,
               ...(patch as Prisma.WordUpdateInput),
               extraCategories: { set: [...allCategoryIds].map((id) => ({ id })) },
             },

@@ -142,7 +142,12 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
     const categoryIds = readCategoryIds(body);
     if (categoryIds && !(await allCategoriesExist(categoryIds))) return res.status(400).json({ error: 'Категория не найдена' });
     if (typeof body.de === 'string') {
-      const duplicate = await prisma.word.findFirst({ where: { normalizedDe: duplicateKey(body.de), NOT: { id: req.params.id as string } } });
+      const existing = await prisma.word.findUnique({ where: { id: req.params.id as string }, select: { de: true } });
+      if (!existing) return res.status(404).json({ error: 'Слово не найдено' });
+      const deChanged = existing.de.trim() !== body.de.trim();
+      const duplicate = deChanged
+        ? await prisma.word.findFirst({ where: { normalizedDe: duplicateKey(body.de), NOT: { id: req.params.id as string } } })
+        : null;
       if (duplicate) return res.status(409).json({ error: 'Слово с такой немецкой формой уже существует' });
     }
 

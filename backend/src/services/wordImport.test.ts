@@ -11,6 +11,11 @@ test('keeps comma-separated Russian translations together', () => {
   assert.deepEqual(result.rows[0].fields, {});
 });
 
+test('imports a German word without a separator as a row with an empty translation', () => {
+  const parsed = extractRawImport('Hund');
+  assert.deepEqual(parsed.rows, [{ de: 'Hund', ru: '', plural: '', hint: '' }]);
+});
+
 test('normalizes accepted requiredCase values to lowercase', () => {
   const result = normalizeRows([{ de: 'warten', ru: 'ждать', requiredCase: 'Akkusativ' }]);
 

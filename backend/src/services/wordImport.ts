@@ -136,8 +136,9 @@ export function extractRawImport(input: string): RawImport {
     if (!line) continue;
     // Tabs and ";" first: a comma may be part of a Russian translation ("идти, ходить").
     const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const commaIndex = line.indexOf(',');
     const parts = separator === ','
-      ? [line.slice(0, line.indexOf(',')).trim(), line.slice(line.indexOf(',') + 1).trim()]
+      ? (commaIndex === -1 ? [line, ''] : [line.slice(0, commaIndex).trim(), line.slice(commaIndex + 1).trim()])
       : line.split(separator).map((p) => p.trim());
     rows.push({ de: parts[0] ?? '', ru: parts[1] ?? '', plural: parts[2] ?? '', hint: parts[3] ?? '' });
   }

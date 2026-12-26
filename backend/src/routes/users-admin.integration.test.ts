@@ -36,6 +36,16 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   assert.equal(snapshot.status, 200);
   assert.deepEqual((await snapshot.json() as { progress: { data: { onboardingSeen: boolean } } }).progress.data, { onboardingSeen: true });
 
+  const reset = await fetch(`${base}/api/users/${learner.id}/progress`, {
+    method: 'DELETE', headers: { Origin: base, Cookie: adminCookie },
+  });
+  assert.equal(reset.status, 200);
+  const resetProgress = await prisma.learnerProgress.findUniqueOrThrow({ where: { userId: learner.id } });
+  const resetData = JSON.parse(resetProgress.data) as { resetAt: Record<string, number>; scores: Record<string, { total: number; updatedAt: number }> };
+  assert.ok(resetProgress.revision > 0);
+  assert.ok(Object.values(resetData.resetAt).every((value) => value > 0));
+  assert.ok(Object.values(resetData.scores).every((score) => score.total === 0 && score.updatedAt > 0));
+
   const banned = await fetch(`${base}/api/users/${learner.id}/ban`, {
     method: 'PATCH', headers: { ...originHeaders(base), Cookie: adminCookie }, body: JSON.stringify({ isBanned: true }),
   });
