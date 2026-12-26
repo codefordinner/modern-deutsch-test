@@ -54,10 +54,6 @@ export const TimeFlashCard: React.FC<TimeFlashCardProps> = ({
               <span>Официально: <strong>{timeData.official}</strong></span>
             </div>
 
-            {timeData.kurzVariant && (
-              <div className="flash-kurz">💡 Разговорное использование: «{timeData.kurzVariant}»</div>
-            )}
-
             <button type="button" className="icon-btn flash-audio" onClick={() => speakGerman(mainPhrase)} title="Озвучить" aria-label="Озвучить">
               <Volume2 size={18} />
             </button>

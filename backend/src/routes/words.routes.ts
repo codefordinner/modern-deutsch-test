@@ -241,7 +241,12 @@ router.get('/export', requireAdmin, async (_req: Request, res: Response) => {
     res.json({
       version: 1,
       exportedAt: new Date().toISOString(),
-      categories: categories.map((c) => ({ name: c.name, icon: c.icon, color: c.color })),
+      categories: categories.map((c) => ({
+        name: c.name,
+        icon: c.icon,
+        color: c.color,
+        ...(c.parentId ? { parentName: categories.find((parent) => parent.id === c.parentId)?.name } : {}),
+      })),
       words: words.map((w) => {
         const names = serializeWord(w).categories.map((c) => c.name);
         // One category stays a plain string (as in older exports); several become an array.

@@ -1,4 +1,4 @@
-// German time generator (flash cards): colloquial / official phrases, 'kurz' variants, any minute
+// German time generator (flash cards): colloquial / official phrases for any minute
 import { twoDigitToGerman } from './numbers-generator';
 
 const HOUR_WORDS_12: Record<number, string> = {
@@ -23,7 +23,6 @@ export interface GermanTimeOutput {
   timeString12: string;
   official: string;
   colloquial: string;
-  kurzVariant?: string;
 }
 
 export function formatTime24(h: number, m: number): string {
@@ -53,14 +52,12 @@ export function getGermanTime(hours: number, minutes: number): GermanTimeOutput 
   const nextWord = next12 === 1 ? 'eins' : HOUR_WORDS_12[next12];
 
   let colloquial = '';
-  let kurzVariant: string | undefined;
 
   // Exact milestones
   if (minutes === 0) {
     colloquial = `${curHourPrefix} Uhr`;
   } else if (minutes >= 1 && minutes <= 4) {
     colloquial = `kurz nach ${curWord}`;
-    kurzVariant = `kurz nach ${curWord}`;
   } else if (minutes === 5) {
     colloquial = `fünf nach ${curWord}`;
   } else if (minutes >= 6 && minutes <= 9) {
@@ -84,12 +81,10 @@ export function getGermanTime(hours: number, minutes: number): GermanTimeOutput 
     colloquial = `fünf vor halb ${nextWord}`;
   } else if (minutes >= 26 && minutes <= 29) {
     colloquial = `kurz vor halb ${nextWord}`;
-    kurzVariant = `kurz vor halb ${nextWord}`;
   } else if (minutes === 30) {
     colloquial = `halb ${nextWord}`;
   } else if (minutes >= 31 && minutes <= 34) {
     colloquial = `kurz nach halb ${nextWord}`;
-    kurzVariant = `kurz nach halb ${nextWord}`;
   } else if (minutes === 35) {
     colloquial = `fünf nach halb ${nextWord}`;
   } else if (minutes >= 36 && minutes <= 39) {
@@ -111,7 +106,6 @@ export function getGermanTime(hours: number, minutes: number): GermanTimeOutput 
     colloquial = `fünf vor ${nextWord}`;
   } else if (minutes >= 56 && minutes <= 59) {
     colloquial = `kurz vor ${nextWord}`;
-    kurzVariant = `kurz vor ${nextWord}`;
   }
 
   return {
@@ -121,7 +115,6 @@ export function getGermanTime(hours: number, minutes: number): GermanTimeOutput 
     timeString12: formatTime12(hours, minutes),
     official,
     colloquial,
-    kurzVariant,
   };
 }
 

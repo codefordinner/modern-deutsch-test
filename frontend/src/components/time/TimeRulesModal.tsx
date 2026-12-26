@@ -12,12 +12,12 @@ export const TimeRulesModal: React.FC<TimeRulesModalProps> = ({ onClose }) => {
           <h4 className="rules-heading">Разговорный формат (Inoffiziell):</h4>
           <ul className="rules-list">
             <li><strong>Ровный час:</strong> Es ist drei Uhr (3:00)</li>
-            <li><strong>Использование «kurz» (1–4 мин):</strong> kurz nach drei (3:02), kurz vor halb vier (3:28), kurz nach halb vier (3:32), kurz vor vier (3:58)</li>
+            <li><strong>«Kurz» для неточных промежутков:</strong> kurz nach drei (3:02), kurz vor halb vier (3:28), kurz nach halb vier (3:32), kurz vor vier (3:58). Тренажёр может выбирать любую минуту; в некоторых диапазонах он использует более точные формулировки.</li>
             <li><strong>Четверть часа:</strong> Viertel nach drei (3:15) / Viertel vor vier (3:45)</li>
             <li><strong>Половина:</strong> halb vier = 3:30 (<em>половина следующего часа!</em>)</li>
             <li><strong>Минуты до/после половины:</strong> fünf vor halb vier (3:25), fünf nach halb vier (3:35)</li>
             <li><strong>nach</strong> (после) для минут 1–20, <strong>vor</strong> (до) для минут 40–59</li>
-            <li>Тренажёр выбирает шаги по 5 минут и диапазоны «kurz»; произвольные минуты около половины часа не используются.</li>
+            <li>В режиме «Любая минута» тренажёр использует все минуты; режим «Шаг 5 минут» ограничивает выбор кратными пяти.</li>
           </ul>
 
           <h4 className="rules-heading rules-heading--spaced">Официальный формат (Offiziell):</h4>

@@ -16,6 +16,16 @@ test('imports a German word without a separator as a row with an empty translati
   assert.deepEqual(parsed.rows, [{ de: 'Hund', ru: '', plural: '', hint: '' }]);
 });
 
+test('preserves a parent category name in JSON metadata', () => {
+  const parsed = extractRawImport(JSON.stringify({
+    categories: [{ name: 'Unterwegs', parentName: 'Wortschatz', icon: '🚶', color: '#123456' }],
+    words: [],
+  }));
+  assert.deepEqual(parsed.categories, [{
+    name: 'Unterwegs', parentName: 'Wortschatz', icon: '🚶', color: '#123456',
+  }]);
+});
+
 test('normalizes accepted requiredCase values to lowercase', () => {
   const result = normalizeRows([{ de: 'warten', ru: 'ждать', requiredCase: 'Akkusativ' }]);
 

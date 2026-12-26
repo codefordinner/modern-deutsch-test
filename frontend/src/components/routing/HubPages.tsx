@@ -204,8 +204,8 @@ export function ProgressPage() {
       <section className="progress-history" aria-labelledby="progress-history-title">
         <div className="progress-history-heading">
           <div>
-            <h3 id="progress-history-title">{historyRange === 'all' ? 'За всё время' : `За последние ${historyRange} дней`}</h3>
-            <p>{historyRange === 'all' ? 'Ответы и точность по месяцам' : 'Ответы и точность по дням'}</p>
+            <h3 id="progress-history-title">{historyRange === 'all' ? 'Вся доступная история' : `За последние ${historyRange} дней`}</h3>
+            <p>{historyRange === 'all' ? 'Не более 365 дней; ответы и точность по месяцам' : 'Ответы и точность по дням'}</p>
           </div>
           {!historyLoading && !historyError && (
             <strong>{historySummary.answers} ответов · {historySummary.activeDays} активных дней</strong>
@@ -225,7 +225,7 @@ export function ProgressPage() {
             options={[
               { value: '7', label: '7 дней' },
               { value: '30', label: '30 дней' },
-              { value: 'all', label: 'Всё время' },
+              { value: 'all', label: 'Вся история (до года)' },
             ]}
           />
         </div>

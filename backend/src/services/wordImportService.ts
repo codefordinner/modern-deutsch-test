@@ -80,6 +80,12 @@ export async function importWords(options: WordImportOptions): Promise<WordImpor
     }
     planned.push({ row, categoryNames });
   }
+  for (const meta of raw.categories) {
+    if (meta.parentName) {
+      const parentKey = normalizeCategoryName(meta.parentName);
+      if (!categoryByName.has(parentKey) && !newCategoryNames.has(parentKey)) newCategoryNames.set(parentKey, meta.parentName);
+    }
+  }
 
   rowErrors.sort((a, b) => a.row - b.row);
   const summary: WordImportResult = {
@@ -97,8 +103,14 @@ export async function importWords(options: WordImportOptions): Promise<WordImpor
   const metaByName = new Map(raw.categories.map((category) => [normalizeCategoryName(category.name), category]));
   await prisma.$transaction(
     async (tx) => {
-      for (const [key, name] of newCategoryNames) {
+      const categoryMeta = new Map(raw.categories.map((category) => [normalizeCategoryName(category.name), category]));
+      const newCategories = [...newCategoryNames].sort(([leftKey], [rightKey]) =>
+        Number(Boolean(categoryMeta.get(leftKey)?.parentName)) - Number(Boolean(categoryMeta.get(rightKey)?.parentName)),
+      );
+      for (const [key, name] of newCategories) {
         const meta = metaByName.get(key);
+        const parentName = categoryMeta.get(key)?.parentName;
+        const parent = parentName ? categoryByName.get(normalizeCategoryName(parentName)) : undefined;
         const created = await tx.category.create({
           data: {
             name,
@@ -106,6 +118,7 @@ export async function importWords(options: WordImportOptions): Promise<WordImpor
             icon: meta?.icon || DEFAULT_CATEGORY_ICON,
             color: meta?.color || DEFAULT_CATEGORY_COLOR,
             isBuiltin: false,
+            parentId: parent?.id ?? null,
           },
         });
         categoryByName.set(key, created);

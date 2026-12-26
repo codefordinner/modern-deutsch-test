@@ -675,13 +675,6 @@
   color: var(--text-primary);
 }
 
-.flash-kurz {
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--warning);
-}
-
 .flash-audio {
   display: flex;
   margin: 0 auto;

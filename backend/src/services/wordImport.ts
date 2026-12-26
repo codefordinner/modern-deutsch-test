@@ -45,6 +45,7 @@ export interface CategoryMeta {
   name: string;
   icon?: string;
   color?: string;
+  parentName?: string;
 }
 
 export interface RawImport {
@@ -103,7 +104,12 @@ function parseCategories(value: unknown): CategoryMeta[] {
   for (const item of value) {
     if (typeof item === 'string' && item.trim()) result.push({ name: item.trim() });
     else if (isRecord(item) && toText(item.name)) {
-      result.push({ name: toText(item.name), icon: toText(item.icon) || undefined, color: toText(item.color) || undefined });
+      result.push({
+        name: toText(item.name),
+        icon: toText(item.icon) || undefined,
+        color: toText(item.color) || undefined,
+        parentName: toText(item.parentName) || undefined,
+      });
     }
   }
   return result;

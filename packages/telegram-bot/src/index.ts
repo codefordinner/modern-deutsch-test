@@ -20,10 +20,22 @@ if (!token || !backendSecret || Buffer.byteLength(backendSecret) < 32) {
 
 const apiUrl = `https://api.telegram.org/bot${token}`;
 let stopping = false;
+const shutdownController = new AbortController();
 let nextOffset = 0;
 let retryDelayMs = 1_000;
 const longPollTimeoutSeconds = 30;
 const reminderCheckIntervalMs = 30_000;
+
+const wait = (ms: number, signal: AbortSignal): Promise<void> => new Promise((resolve) => {
+  if (signal.aborted) return resolve();
+  const timer = setTimeout(done, ms);
+  function done() {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', done);
+    resolve();
+  }
+  signal.addEventListener('abort', done, { once: true });
+});
 
 const telegramRequest = async <T>(method: string, body: unknown, signal?: AbortSignal): Promise<T> => {
   const response = await fetch(`${apiUrl}/${method}`, {
@@ -134,13 +146,11 @@ const confirmCode = async (code: string, telegramId: string) => {
 
 const poll = async () => {
   while (!stopping) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), (longPollTimeoutSeconds + 10) * 1_000);
     try {
       const updates = await telegramRequest<TelegramUpdate[]>(
         'getUpdates',
         { offset: nextOffset, timeout: longPollTimeoutSeconds, allowed_updates: ['message', 'callback_query'] },
-        controller.signal,
+        AbortSignal.any([shutdownController.signal, AbortSignal.timeout((longPollTimeoutSeconds + 10) * 1_000)]),
       );
       retryDelayMs = 1_000;
       for (const update of updates) {
@@ -164,10 +174,8 @@ const poll = async () => {
     } catch {
       if (stopping) break;
       console.error('[telegram-bot] Poll failed; retrying');
-      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+      await wait(retryDelayMs, shutdownController.signal);
       retryDelayMs = Math.min(retryDelayMs * 2, 30_000);
-    } finally {
-      clearTimeout(timeout);
     }
   }
 };
@@ -179,12 +187,16 @@ const reminderLoop = async () => {
     } catch {
       console.error('[telegram-bot] Reminder delivery check failed');
     }
-    await new Promise((resolve) => setTimeout(resolve, reminderCheckIntervalMs));
+    await wait(reminderCheckIntervalMs, shutdownController.signal);
   }
 };
 
-process.once('SIGTERM', () => { stopping = true; });
-process.once('SIGINT', () => { stopping = true; });
+const stop = () => {
+  stopping = true;
+  shutdownController.abort();
+};
+process.once('SIGTERM', stop);
+process.once('SIGINT', stop);
 
 console.log('[telegram-bot] Long polling started');
 void poll();
