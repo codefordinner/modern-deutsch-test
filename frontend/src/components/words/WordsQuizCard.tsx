@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Lightbulb, Volume2 } from 'lucide-react';
 import { UmlautBar } from '../UmlautBar';
 import { EmptySubmitHint, FeedbackSlot } from '../FeedbackBox';
@@ -45,8 +45,10 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
 }) => {
   const [settings] = useUISettings();
   const inputRef = useRef<HTMLInputElement>(null);
+  const [revealedExampleWordId, setRevealedExampleWordId] = useState<string | null>(null);
   useEnterToContinue(feedback !== null, onNext);
   const boxNum = srsItem?.box || 1;
+  const exampleTranslationRevealed = revealedExampleWordId === currentWord.id;
 
   let promptLabel = direction === 'de_to_ru' ? 'Переведите на русский' : 'Напишите по-немецки';
   let mainText = direction === 'de_to_ru' ? currentWord.de : currentWord.ru;
@@ -136,10 +138,26 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
-      {feedback && (settings.showWordExample || settings.showWordExampleTranslation) && (currentWord.exampleDe || currentWord.exampleRu) && (
+      {feedback && settings.showWordExample && (currentWord.exampleDe || currentWord.exampleRu) && (
         <div className="word-example" aria-label="Пример употребления">
-          {settings.showWordExample && currentWord.exampleDe && <div lang="de">{currentWord.exampleDe}</div>}
-          {settings.showWordExampleTranslation && currentWord.exampleRu && <div className="word-example-translation">{currentWord.exampleRu}</div>}
+          {currentWord.exampleDe && (
+            settings.showWordExampleTranslation || !currentWord.exampleRu ? (
+              <div lang="de">{currentWord.exampleDe}</div>
+            ) : (
+              <button
+                type="button"
+                className="word-example-trigger"
+                lang="de"
+                aria-expanded={exampleTranslationRevealed}
+                onClick={() => setRevealedExampleWordId(exampleTranslationRevealed ? null : currentWord.id)}
+              >
+                {currentWord.exampleDe}
+              </button>
+            )
+          )}
+          {currentWord.exampleRu && (settings.showWordExampleTranslation || exampleTranslationRevealed) && (
+            <div className="word-example-translation">{currentWord.exampleRu}</div>
+          )}
         </div>
       )}
 

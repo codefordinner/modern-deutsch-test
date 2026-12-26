@@ -26,12 +26,19 @@ export function ModeUISettings() {
         <span><span className="setting-toggle-title"><Tag size={15} /> Показывать категорию слова</span><span className="setting-toggle-desc">В тренажёрах «Слова» и «Артикли».</span></span>
       </label>
       <label className="setting-toggle">
-        <input type="checkbox" checked={settings.showWordExample} onChange={(event) => updateSettings({ showWordExample: event.target.checked })} />
+        <input
+          type="checkbox"
+          checked={settings.showWordExample}
+          onChange={(event) => updateSettings({
+            showWordExample: event.target.checked,
+            ...(!event.target.checked ? { showWordExampleTranslation: false } : {}),
+          })}
+        />
         <span><span className="setting-toggle-title"><BookOpen size={15} /> Показывать пример слова</span><span className="setting-toggle-desc">В тренажёре «Слова», после ответа.</span></span>
       </label>
       <label className="setting-toggle">
-        <input type="checkbox" checked={settings.showWordExampleTranslation} onChange={(event) => updateSettings({ showWordExampleTranslation: event.target.checked })} />
-        <span><span className="setting-toggle-title"><Languages size={15} /> Показывать перевод примера</span><span className="setting-toggle-desc">Отдельно от немецкого предложения, после ответа.</span></span>
+        <input type="checkbox" checked={settings.showWordExampleTranslation} disabled={!settings.showWordExample} onChange={(event) => updateSettings({ showWordExampleTranslation: event.target.checked })} />
+        <span><span className="setting-toggle-title"><Languages size={15} /> Показывать перевод примера</span><span className="setting-toggle-desc">{settings.showWordExample ? 'Если выключено, перевод появится по нажатию на пример.' : 'Сначала включите показ примера слова.'}</span></span>
       </label>
       <label className="setting-toggle">
         <input type="checkbox" checked={settings.showUmlautBar} onChange={(event) => updateSettings({ showUmlautBar: event.target.checked })} />

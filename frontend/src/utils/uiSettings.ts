@@ -67,6 +67,7 @@ export function getUISettings(): UISettings {
     const merged: UISettings = { ...DEFAULT_UI_SETTINGS, ...parsed };
     if (typeof merged.showWordExample !== 'boolean') merged.showWordExample = true;
     if (typeof merged.showWordExampleTranslation !== 'boolean') merged.showWordExampleTranslation = true;
+    if (!merged.showWordExample) merged.showWordExampleTranslation = false;
     if (typeof merged.highlightArticles !== 'boolean') merged.highlightArticles = true;
     if (typeof merged.audioVolume !== 'number' || !Number.isFinite(merged.audioVolume)) merged.audioVolume = 1;
     merged.audioVolume = Math.min(1, Math.max(0, merged.audioVolume));
