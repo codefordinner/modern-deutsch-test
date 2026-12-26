@@ -208,7 +208,7 @@
 
 ## Известные ограничения / идеи
 - Legacy UI-ключ, `/sync/srs`, одноразовый импорт `legacyKey`, таблица `SyncProfile` и колонка `LearnerProgress.legacyKeyHash` удалены. При применении схемы `prisma db push` удаляет эти legacy-данные из БД.
-- Основная чистая логика покрывается Vitest; frontend typecheck, ESLint и тесты запускаются из `frontend/`, backend ESLint/Prettier — из `backend/` (`npm run lint`, `npm run format`).
+- Основная чистая логика покрывается Vitest (`npm test --workspace frontend`). Для разовой UI-проверки используется проектный skill `.agents/skills/ui-inspection/SKILL.md`: временный сценарий создаётся в `frontend/e2e/`, запускается видимо через `npm run ui:show --workspace frontend -- e2e/inspect.visual.ts` (или в headless-режиме через `ui:inspect`) и после проверки удаляется. Playwright запускает полный `server.ts` (Vite + Express + Prisma) с отдельной SQLite-БД `/tmp/opencode/blitzdeutsch-e2e.db`; `e2e/testSession.ts` создаёт настоящую локальную Telegram-сессию без обхода авторизации. Скриншоты и trace хранятся в `/tmp/opencode/blitzdeutsch-playwright`, вне репозитория. Порт полного dev-сервера по умолчанию 3000; `PORT` можно переопределить для изолированного запуска.
 - `prisma db push --accept-data-loss` выполняется при каждом старте (`entrypoint.sh`, `npm start`, `server.ts`) — делайте бэкап БД перед изменением схемы.
 - Метаданные вкладок централизованы в `frontend/src/config/tabs.ts`; отдельные списки в Navbar, routing и аналитике не создаются.
 - Вкладка «Время» не ведёт счёт.

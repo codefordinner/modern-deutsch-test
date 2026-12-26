@@ -56,7 +56,8 @@ async function startServer() {
     ensureDatabase();
 
     const app = createApp();
-    const PORT = 3000;
+    const PORT = Number(process.env.PORT ?? 3000);
+    const HOST = process.env.HOST ?? '0.0.0.0';
 
     // A single Cloudflare Tunnel proxy is the default in this entry point.
     const trustProxy = Number(process.env.TRUST_PROXY ?? 1);
@@ -79,8 +80,8 @@ async function startServer() {
       });
     }
 
-    app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Server running on http://0.0.0.0:${PORT}`);
+    app.listen(PORT, HOST, () => {
+      console.log(`Server running on http://${HOST}:${PORT}`);
       tuneSqlite()
         .catch((error) => console.error('[db] sqlite tuning failed:', error))
         .then(() => {
