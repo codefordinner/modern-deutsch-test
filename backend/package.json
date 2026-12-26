@@ -19,7 +19,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@prisma/client": "^5.22.0",
+    "@prisma/client": "^7.10.1",
     "@sprachfunke/shared": "1.0.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
