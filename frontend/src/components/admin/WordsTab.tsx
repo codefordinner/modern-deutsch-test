@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, Search, Sparkles, CheckCircle, Download } from 'lucide-react';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
-import { wordCategories } from '../../utils/wordCategories';
+import { categoryDisplayLabel, wordCategories } from '../../utils/wordCategories';
 import type { Word, Category, PartOfSpeech } from '../../types';
 import { useConfirm } from '../../hooks/useConfirm';
 
@@ -111,7 +111,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           >
             <option value="all">Все категории</option>
               {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>
+              <option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>
             ))}
           </select>
         </div>
@@ -155,7 +155,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <div className="bulk-group">
             <select className="text-input select-compact" aria-label="Новая категория" title="Слова окажутся только в этой категории" value={targetCategory} onChange={(e) => setTargetCategory(e.target.value)}>
               <option value="">Перенести в категорию…</option>
-              {categories.map((c) => (<option key={c.id} value={c.id}>{c.parentId ? `- ${c.name}` : `${c.icon || '📌'} ${c.name}`}</option>))}
+              {categories.map((c) => (<option key={c.id} value={c.id}>{categoryDisplayLabel(c, categories)}</option>))}
             </select>
             <button
               type="button"
@@ -254,8 +254,8 @@ export const WordsTab: React.FC<WordsTabProps> = ({
                   </td>
                   <td>
                     <div className="category-chips">
-                      {wordCategories(w).map((c) => (
-                        <span key={c.id} className="category-chip">{c.icon} {c.name}</span>
+                       {wordCategories(w).map((c) => (
+                         <span key={c.id} className="category-chip">{categoryDisplayLabel(c, categories)}</span>
                       ))}
                     </div>
                   </td>

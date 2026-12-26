@@ -82,6 +82,7 @@ export function ProgressPage() {
   }), { answers: 0, correct: 0, activeDays: 0 }), [history]);
   const chartScale = Math.max(1, dailyGoal, ...history.map((day) => day.answers));
   const peakAnswers = Math.max(0, ...history.map((day) => day.answers));
+  const showGoalLine = dailyGoal > 0 && historyRange !== 'all';
   const selectedHistoryDay = history.find((day) => day.date === selectedHistoryDate);
 
   useEffect(() => {
@@ -229,19 +230,21 @@ export function ProgressPage() {
             <figure className="progress-chart" aria-describedby="progress-chart-description">
               <figcaption id="progress-chart-description">
                 Высота столбца — число ответов, зелёная часть — правильные ответы, красная — ошибки.
-                {dailyGoal > 0 ? ` Линия отмечает дневную цель: ${dailyGoal} ответов.` : ' Дневная цель не настроена.'}
+                {showGoalLine ? ` Линия отмечает дневную цель: ${dailyGoal} ответов.` : historyRange === 'all' ? ' История сгруппирована по месяцам.' : ' Дневная цель не настроена.'}
               </figcaption>
               <div className="progress-chart-scroll" role="region" aria-label={`Статистика ${historyRange === 'all' ? 'по месяцам' : 'по дням'}`}>
                 <div
                   className="progress-chart-bars"
-                  style={{ gridTemplateColumns: `repeat(${Math.max(1, history.length)}, minmax(0, 1fr))`, '--goal-position': `${dailyGoal > 0 ? 100 - dailyGoal / chartScale * 100 : 0}%` } as CSSProperties}
+                  style={{ gridTemplateColumns: `repeat(${Math.max(1, history.length)}, minmax(0, 1fr))`, '--goal-position': `${showGoalLine ? 100 - dailyGoal / chartScale * 100 : 0}%` } as CSSProperties}
                   data-range={historyRange}
                 >
-                {dailyGoal > 0 && <span className="progress-chart-goal-line" aria-hidden="true"><span>Цель {dailyGoal}</span></span>}
+                <span className="progress-chart-plot-overlay" aria-hidden="true">
+                  {showGoalLine && <span className="progress-chart-goal-line"><span>Цель {dailyGoal}</span></span>}
+                </span>
                 {history.map((day) => {
                   const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
                   const periodLabel = historyRange === '7'
-                    ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { weekday: 'short' }).replace('.', '')
+                    ? `${new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { weekday: 'short' }).replace('.', '')} ${day.date.slice(8)}`
                     : historyRange === 'all'
                     ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' })
                     : day.date.slice(8);
@@ -256,7 +259,7 @@ export function ProgressPage() {
                       title={details}
                       aria-label={details}
                     >
-                      <span className="progress-chart-bar" style={{ height: `${day.answers ? Math.max(2, day.answers / chartScale * 100) : 0}%` }}>
+                      <span className={`progress-chart-bar${day.answers === 0 ? ' is-zero' : ''}`} style={{ height: `${day.answers ? Math.max(2, day.answers / chartScale * 100) : 2}%` }}>
                         {day.answers > 0 && <>
                           <span className="progress-chart-correct" style={{ height: `${day.correct / day.answers * 100}%` }} />
                           <span className="progress-chart-wrong" style={{ height: `${(day.answers - day.correct) / day.answers * 100}%` }} />
@@ -273,7 +276,7 @@ export function ProgressPage() {
                 })}
                 </div>
               </div>
-              {dailyGoal > 0 && peakAnswers > dailyGoal && (
+              {showGoalLine && peakAnswers > dailyGoal && (
                 <p className="progress-chart-goal-summary">Цель превышена: лучший день — {peakAnswers} ответов, на {peakAnswers - dailyGoal} {peakAnswers - dailyGoal === 1 ? 'ответ' : 'ответа'} выше цели.</p>
               )}
               {selectedHistoryDay && (() => {

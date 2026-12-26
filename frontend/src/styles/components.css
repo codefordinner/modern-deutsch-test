@@ -199,6 +199,23 @@
   margin-bottom: 0.2rem;
 }
 
+.mode-ui-settings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mode-ui-settings-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+}
+
+.mode-ui-settings-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .settings-disclosure .setting-toggle {
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-color);
@@ -234,15 +251,16 @@
 }
 
 .reminder-day-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.35rem;
 }
 
 .reminder-day {
   display: inline-grid;
   place-items: center;
-  min-width: 2.75rem;
+  min-width: 0;
+  width: 100%;
   min-height: 2.75rem;
   padding: 0.25rem;
   border: 1px solid var(--border-color);

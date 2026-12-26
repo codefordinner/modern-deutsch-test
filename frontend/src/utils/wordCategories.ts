@@ -15,6 +15,17 @@ export function wordCategories(word: Word): Category[] {
   return word.category ? [word.category] : [];
 }
 
+/** A child category is always shown with its parent to avoid ambiguous labels in flat lists. */
+export function categoryDisplayName(category: Category, categories: readonly Category[]): string {
+  const parent = category.parentId ? categories.find((item) => item.id === category.parentId) : undefined;
+  return parent ? `${parent.name} › ${category.name}` : category.name;
+}
+
+export function categoryDisplayLabel(category: Category, categories: readonly Category[]): string {
+  const parent = category.parentId ? categories.find((item) => item.id === category.parentId) : undefined;
+  return `${category.icon || parent?.icon || '📌'} ${categoryDisplayName(category, categories)}`;
+}
+
 export const wordInCategory = (word: Word, categoryId: string, categories: readonly Category[] = []): boolean =>
   wordInAnyCategory(word, [categoryId], categories);
 

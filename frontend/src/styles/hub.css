@@ -341,13 +341,19 @@
   border-bottom: 1px solid var(--border-color);
 }
 
-.progress-chart-goal-line {
+.progress-chart-plot-overlay {
   position: absolute;
   z-index: 1;
   inset-inline: 0;
+  inset-block: 0 22px;
+  pointer-events: none;
+}
+
+.progress-chart-goal-line {
+  position: absolute;
+  inset-inline: 0;
   top: var(--goal-position);
   border-top: 2px dashed var(--warning-color, #e6a23c);
-  pointer-events: none;
 }
 
 .progress-chart-goal-line > span {
@@ -394,6 +400,11 @@
   overflow: hidden;
   border-radius: 3px 3px 0 0;
   background: var(--bg-primary);
+}
+
+.progress-chart-bar.is-zero {
+  background: var(--border-color);
+  opacity: 0.65;
 }
 
 .progress-chart-correct {

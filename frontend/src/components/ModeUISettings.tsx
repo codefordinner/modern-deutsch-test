@@ -5,11 +5,11 @@ export function ModeUISettings() {
   const [settings, updateSettings] = useUISettings();
 
   return (
-    <details className="settings-card settings-disclosure">
-      <summary>
-        <span>Удобство и отображение</span>
+    <section className="settings-card mode-ui-settings">
+      <header className="mode-ui-settings-heading">
+        <h3>Удобство и отображение</h3>
         <span className="settings-local-badge">Только на этом устройстве</span>
-      </summary>
+      </header>
       <label className="setting-toggle">
         <input type="checkbox" checked={settings.highlightArticles} onChange={(event) => updateSettings({ highlightArticles: event.target.checked })} />
         <span><span className="setting-toggle-title"><Palette size={15} /> Подсвечивать артикли</span><span className="setting-toggle-desc">der — синий, die — красный, das — зелёный.</span></span>
@@ -49,6 +49,6 @@ export function ModeUISettings() {
         <input type="checkbox" checked={settings.collapseKeyboardAfterAnswer} onChange={(event) => updateSettings({ collapseKeyboardAfterAnswer: event.target.checked })} />
         <span><span className="setting-toggle-title"><Keyboard size={15} /> Сворачивать клавиатуру после ответа</span></span>
       </label>
-    </details>
+    </section>
   );
 }
