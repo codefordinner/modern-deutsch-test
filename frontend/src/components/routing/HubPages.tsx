@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Bell, LogOut, RotateCcw, Settings, SunMoon, Target } from 'lucide-react';
+import { ArrowRight, LogOut, RotateCcw, SunMoon, Target } from 'lucide-react';
 import { APP_TABS, SCORED_TABS } from '../../config/tabs';
 import type { AppTab } from '../../config/tabs';
 import type { Scores } from '../../hooks/useScores';
@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../api/request';
 import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
 import { ModeSwitch } from '../ModeSwitch';
 import { useConfirm } from '../../hooks/useConfirm';
+import { ReminderSettingsSection } from '../ReminderSettingsSection';
 
 const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
@@ -60,11 +61,7 @@ export function TrainerCatalog() {
   );
 }
 
-interface ProgressPageProps {
-  onOpenReminders: () => void;
-}
-
-export function ProgressPage({ onOpenReminders }: ProgressPageProps) {
+export function ProgressPage() {
   const [{ dailyGoal }, setPrefs] = useStudyPrefs();
   const answeredToday = useDailyCount();
   const [isEditingGoal, setIsEditingGoal] = useState(false);
@@ -187,9 +184,7 @@ export function ProgressPage({ onOpenReminders }: ProgressPageProps) {
           {goalStatus && <p className="status-msg status-msg--success" role="status">{goalStatus}</p>}
         </div>
        </section>
-       <button className="progress-settings-link" type="button" onClick={onOpenReminders}>
-         Настроить график напоминаний <ArrowRight size={16} aria-hidden="true" />
-       </button>
+        <ReminderSettingsSection />
       <div className="progress-overview">
         <article className="progress-stat"><span>Ответов за выбранный период</span><strong>{historyLoading || historyError ? '—' : historySummary.answers}</strong></article>
         <article className="progress-stat"><span>Точность за выбранный период</span><strong>{historyLoading || historyError ? '—' : `${historySummary.answers ? Math.round(historySummary.correct / historySummary.answers * 100) : 0}%`}</strong></article>
@@ -288,15 +283,13 @@ interface ProfilePageProps {
   scores: Scores;
   resetScore: (tab: keyof Scores) => void;
   isAdmin: boolean;
-  onOpenSettings: () => void;
-  onOpenReminders: () => void;
   onToggleTheme: () => void;
   isDark: boolean;
   onLogout: () => void;
   hideLogout: boolean;
 }
 
-export function ProfilePage({ scores, resetScore, isAdmin, onOpenSettings, onOpenReminders, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
+export function ProfilePage({ scores, resetScore, isAdmin, onToggleTheme, isDark, onLogout, hideLogout }: ProfilePageProps) {
   const confirm = useConfirm();
   return (
     <section className="hub-page" aria-labelledby="profile-title">
@@ -304,21 +297,11 @@ export function ProfilePage({ scores, resetScore, isAdmin, onOpenSettings, onOpe
         <div className="hub-heading">
           <span className="hub-eyebrow">BlitzDeutsch</span>
           <h2 id="profile-title">Профиль</h2>
-          <p>Аккаунт и настройки приложения.</p>
+          <p>Аккаунт и данные обучения.</p>
         </div>
         {isAdmin && <span className="profile-admin-badge">Администратор</span>}
       </div>
       <div className="profile-actions">
-        <button className="profile-action" type="button" onClick={onOpenSettings}>
-          <span className="profile-action-icon"><Settings size={19} aria-hidden="true" /></span>
-          <span><strong>Настройки приложения</strong><small>Звук, клавиатура и внешний вид тренажёров</small></span>
-          <ArrowRight size={17} aria-hidden="true" />
-        </button>
-        <button className="profile-action" type="button" onClick={onOpenReminders}>
-          <span className="profile-action-icon"><Bell size={19} aria-hidden="true" /></span>
-          <span><strong>Напоминания</strong><small>Настроить дни и время уведомлений в Telegram</small></span>
-          <ArrowRight size={17} aria-hidden="true" />
-        </button>
         <button className="profile-action" type="button" onClick={onToggleTheme}>
           <span className="profile-action-icon"><SunMoon size={19} aria-hidden="true" /></span>
           <span><strong>Оформление</strong><small>Только на этом устройстве · Сейчас включена {isDark ? 'тёмная' : 'светлая'} тема</small></span>

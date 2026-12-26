@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../Modal';
 import type { NumberRangeSettings } from '../../types';
+import { ModeUISettings } from '../ModeUISettings';
 
 interface NumbersRangeModalProps {
   settings: NumberRangeSettings;
@@ -115,6 +116,7 @@ export const NumbersRangeModal: React.FC<NumbersRangeModalProps> = ({ settings, 
             {maxError && <p id="numbers-range-max-error" className="field-error">{maxError}</p>}
           </div>
         </div>
+        <ModeUISettings />
       </div>
 
       <div className="modal-footer">

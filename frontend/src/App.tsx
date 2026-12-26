@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navbar } from './components/Navbar';
-import { GeneralSettingsPage } from './components/GeneralSettingsPage';
 import { TrainerContent } from './components/routing/TrainerContent';
 import { ToastHost } from './components/ToastHost';
 import { trackEvent } from './api/analytics';
-import { isSettingsRoute, settingsRouteHref, tabHref, useHashRoute } from './hooks/useHashRoute';
+import { tabHref, useHashRoute } from './hooks/useHashRoute';
 import { useServiceWorkerUpdates } from './hooks/useServiceWorkerUpdates';
 import { useScores } from './hooks/useScores';
 import { useSrsWeightsSync } from './hooks/useSrsWeightsSync';
@@ -37,7 +36,6 @@ function AppContent() {
   const [authUnavailable, setAuthUnavailable] = useState(false);
   const [authError, setAuthError] = useState('');
   const [logoutError, setLogoutError] = useState('');
-  const [focusReminderSettings, setFocusReminderSettings] = useState(false);
   const isMiniApp = Boolean(typeof window !== 'undefined' && window.Telegram?.WebApp?.initData);
   const miniAppAttempted = useRef(false);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -52,9 +50,6 @@ function AppContent() {
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : true;
   });
-  const isSettingsOpen = activeTab === 'profile'
-    && typeof window !== 'undefined'
-    && isSettingsRoute(window.location.hash);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const clearSessionClientData = useCallback(async () => {
     await clearDictionaryCache();
@@ -72,25 +67,6 @@ function AppContent() {
     markLearnerOnboardingSeen();
     setIsOnboardingOpen(false);
     void syncNow();
-  };
-  const openSettings = (focusReminders = false) => {
-    setFocusReminderSettings(focusReminders);
-    const state = window.history.state;
-    window.history.pushState(
-      { ...(state && typeof state === 'object' ? state : {}), settingsRoute: true },
-      '',
-      settingsRouteHref(),
-    );
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-  };
-  const closeSettings = () => {
-    setFocusReminderSettings(false);
-    if (window.history.state?.settingsRoute) {
-      window.history.back();
-      return;
-    }
-    window.history.replaceState(window.history.state, '', tabHref('profile'));
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
   };
 
   const handleLearnerAuthenticated = useCallback(async (user: LearnerSession['user']) => {
@@ -308,31 +284,20 @@ function AppContent() {
       />
 
        <main className="app-container" id="main" tabIndex={-1}>
-         {activeTab === 'profile' && isSettingsOpen ? (
-            <GeneralSettingsPage
-              onClose={closeSettings}
-              isLearnerSignedIn={Boolean(learner)}
-              focusReminders={focusReminderSettings}
-            />
-         ) : (
             <TrainerContent
                 activeTab={activeTab}
                 learnerId={learner?.id ?? null}
                onAnswer={handleAnswer}
                 scores={scores}
                 resetScore={resetScore}
-                onOpenReminders={() => openSettings(true)}
                 profileProps={{
                   isAdmin: Boolean(learner?.isAdmin),
-                  onOpenSettings: () => openSettings(),
-                  onOpenReminders: () => openSettings(true),
                 onToggleTheme: () => setIsDark((value) => !value),
                 isDark,
                  onLogout: () => { void handleLearnerLogout(); },
                  hideLogout: isMiniApp,
               }}
             />
-         )}
        </main>
 
       {isOnboardingOpen && <OnboardingModal onClose={closeOnboarding} />}

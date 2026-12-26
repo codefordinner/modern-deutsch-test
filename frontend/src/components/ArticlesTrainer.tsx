@@ -18,6 +18,7 @@ import { speakGerman } from '../utils/audio';
 import { formatCategories, wordCategoryIds, wordInAnyCategory } from '../utils/wordCategories';
 import type { Word } from '../types';
 import { markSyncSettingsChanged } from '../utils/srsSync';
+import { ModeUISettings } from './ModeUISettings';
 
 const DEFAULT_CATEGORIES = ['all'];
 
@@ -272,6 +273,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
               onToggleUseSRS={setUseSRS}
               onResetSRS={resetSRS}
             />
+            <ModeUISettings />
           </div>
           <div className="modal-footer"><button type="button" className="btn-primary" onClick={() => setIsSrsOpen(false)}>Готово</button></div>
         </Modal>

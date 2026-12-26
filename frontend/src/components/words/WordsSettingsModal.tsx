@@ -4,6 +4,7 @@ import { Modal } from '../Modal';
 import type { Category, SRSRecord } from '../../types';
 import { SRSSettingsSection } from '../srs/SRSSettingsSection';
 import { CategoryPicker } from '../CategoryPicker';
+import { ModeUISettings } from '../ModeUISettings';
 
 interface WordsSettingsModalProps {
   categories: Category[];
@@ -119,6 +120,7 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
           onToggleUseSRS={onUseSRSChange}
           onResetSRS={onResetSRS}
         />
+        <ModeUISettings />
       </div>
 
       <div className="modal-footer">

@@ -45,11 +45,8 @@ interface TrainerContentProps {
   onAnswer: (isCorrect: boolean) => void;
   scores: Scores;
   resetScore: (tab: keyof Scores) => void;
-  onOpenReminders: () => void;
   profileProps: {
     isAdmin: boolean;
-    onOpenSettings: () => void;
-    onOpenReminders: () => void;
     onToggleTheme: () => void;
     isDark: boolean;
     onLogout: () => void;
@@ -58,9 +55,9 @@ interface TrainerContentProps {
 }
 
 /** Keeps the app shell independent from the growing list of trainer screens. */
-export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetScore, onOpenReminders, profileProps }: TrainerContentProps) {
+export function TrainerContent({ activeTab, learnerId, onAnswer, scores, resetScore, profileProps }: TrainerContentProps) {
   if (activeTab === 'trainers') return <TrainerCatalog />;
-  if (activeTab === 'progress') return <ProgressPage onOpenReminders={onOpenReminders} />;
+  if (activeTab === 'progress') return <ProgressPage />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} scores={scores} resetScore={resetScore} />;
   if (activeTab === 'numbers' || activeTab === 'words' || activeTab === 'articles' || activeTab === 'verbs' || activeTab === 'time' || activeTab === 'pictures') {
     const hasToolbar = activeTab !== 'pictures';

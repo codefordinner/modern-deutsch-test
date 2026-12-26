@@ -5,6 +5,7 @@ import { SRSSettingsSection } from '../srs/SRSSettingsSection';
 import { wordCategoryIds } from '../../utils/wordCategories';
 import type { Category, Word, SRSRecord } from '../../types';
 import { CategoryPicker } from '../CategoryPicker';
+import { ModeUISettings } from '../ModeUISettings';
 
 interface VerbsSettingsModalProps {
   verbs: Word[];
@@ -86,6 +87,7 @@ export const VerbsSettingsModal: React.FC<VerbsSettingsModalProps> = ({
           onToggleUseSRS={onToggleUseSRS}
           onResetSRS={onResetSRS}
         />
+        <ModeUISettings />
       </div>
       <div className="modal-footer">
         <button type="button" className="btn-primary" onClick={onClose}>Готово</button>

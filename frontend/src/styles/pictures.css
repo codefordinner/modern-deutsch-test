@@ -7,6 +7,7 @@
   margin: 0;
 }
 .picture-trainer-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.picture-trainer-actions { display: flex; align-items: center; gap: 8px; }
 .picture-trainer-heading h2 { margin: 0 0 4px; }
 .picture-trainer-heading p { margin: 0; color: var(--text-secondary); }
 .picture-timer { font: 700 28px var(--mono); color: var(--accent-primary); white-space: nowrap; }
@@ -185,7 +186,7 @@
 .ai-log-meta dd { margin: 3px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .ai-log-details { min-width: 0; max-width: 100%; }
 .ai-log-details pre { box-sizing: border-box; max-width: 100%; max-height: 420px; margin: 10px 0 0; padding: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); background: var(--bg-primary); border-radius: 6px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
-@media (max-width: 600px) { .picture-trainer-heading { align-items: flex-start; } .picture-history-button { flex-direction: column; min-width: 78px; padding: 8px; font-size: 13px; } .picture-history-badge { font-size: 11px; } .picture-timer { font-size: 22px; } .picture-stage { min-height: 280px; } .picture-stage--selection { min-height: 240px; } .picture-stage-timer { top: 8px; right: 8px; padding: 6px 9px; font-size: 19px; } }
+@media (max-width: 600px) { .picture-trainer-heading { align-items: flex-start; } .picture-trainer-actions { gap: 6px; } .picture-history-button { flex-direction: column; min-width: 78px; padding: 8px; font-size: 13px; } .picture-history-badge { font-size: 11px; } .picture-timer { font-size: 22px; } .picture-stage { min-height: 280px; } .picture-stage--selection { min-height: 240px; } .picture-stage-timer { top: 8px; right: 8px; padding: 6px 9px; font-size: 19px; } }
 @media (max-width: 600px) {
   .picture-progress { font-size: 13px; overflow-wrap: anywhere; }
   .picture-history-detail-head > img, .picture-history-image-placeholder { width: 82px; height: 70px; flex-basis: 82px; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Clock3, Send, SkipForward } from 'lucide-react';
+import { Check, Clock3, Send, Settings, SkipForward } from 'lucide-react';
 import { checkPictureAnswer, formatPictureAnswer, getLatestPictureAIJob, getPictureHistory, getPictureHistoryDetail, getPictures, markPictureHistoryViewed, waitForPictureAIJob, type Picture, type PictureCheckResult, type PictureHistoryDetail, type PictureHistoryItem } from '../api/pictures';
 import { ApiError } from '../api/request';
 import { reportError } from '../utils/toast';
@@ -8,6 +8,7 @@ import { getSpeechRecognition } from '../utils/dictation';
 import { addPictureAttempt, loadPictureProgress, savePictureProgress, type PictureProgress } from '../utils/pictureProgress';
 import { Modal } from './Modal';
 import { ModeSwitch } from './ModeSwitch';
+import { ModeUISettingsModal } from './ModeUISettingsModal';
 
 const pictureJobError = (code?: string) => new ApiError(code === 'AI_DAILY_CAP_REACHED'
   ? 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.'
@@ -34,6 +35,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const [jobStatus, setJobStatus] = useState<'queued' | 'running' | 'completed' | 'failed' | null>(null);
   const [jobError, setJobError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [historyItems, setHistoryItems] = useState<PictureHistoryItem[]>([]);
   const [historyCursor, setHistoryCursor] = useState<string | null>(null);
   const historyCursorRef = useRef<string | null>(null);
@@ -287,7 +289,22 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
 
   if (loading) return <div className="centered-message">Загрузка картинок…</div>;
   if (loadError) return <div className="centered-message">Не удалось загрузить картинки. Обновите страницу и попробуйте ещё раз.</div>;
-  if (!picture) return <section className="picture-trainer"><div className="picture-trainer-heading"><div><h2>Описание картинки</h2><p>Картинки пока не добавлены администратором.</p></div><button className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button></div>{historyOpen && renderPictureHistory()}</section>;
+  if (!picture) return (
+    <section className="picture-trainer">
+      <div className="picture-trainer-heading">
+        <div>
+          <h2>Описание картинки</h2>
+          <p>Картинки пока не добавлены администратором.</p>
+        </div>
+        <div className="picture-trainer-actions">
+          <button type="button" className="picture-history-button" onClick={() => setSettingsOpen(true)}><Settings size={18} aria-hidden="true" /> Настройки</button>
+          <button type="button" className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>
+        </div>
+      </div>
+      {historyOpen && renderPictureHistory()}
+      {settingsOpen && <ModeUISettingsModal onClose={() => setSettingsOpen(false)} />}
+    </section>
+  );
 
   function renderPictureHistory() {
     return <Modal title={historyDetail ? 'Результат проверки' : 'История проверок'} onClose={() => { setHistoryOpen(false); setHistoryDetail(null); }} size="xl">
@@ -327,7 +344,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     <section className="picture-trainer" aria-label="Описание картинки">
       <div className="picture-trainer-heading">
         <div><h2>Описание картинки</h2><p>Представьте, что вы сдаёте устную часть экзамена.</p></div>
-        <button className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }} aria-label={historyUnread ? `Открыть историю проверок, новых результатов: ${historyUnread}` : 'Открыть историю проверок'}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>
+        <div className="picture-trainer-actions">
+          <button type="button" className="picture-history-button" onClick={() => setSettingsOpen(true)}><Settings size={18} aria-hidden="true" /> Настройки</button>
+          <button type="button" className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }} aria-label={historyUnread ? `Открыть историю проверок, новых результатов: ${historyUnread}` : 'Открыть историю проверок'}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>
+        </div>
       </div>
       <div className="picture-step-indicator" aria-label={`Шаг ${trainerStep} из 3`}><strong>Шаг {trainerStep} из 3</strong><span>{trainerStep === 1 ? 'Выберите режим' : trainerStep === 2 ? 'Опишите картинку' : 'Результат'}</span></div>
       {trainerStep === 1 && <div className="picture-progress" aria-label="Ваш прогресс в описании картинок">
@@ -404,6 +424,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
        </div>}
       <div className="picture-counter">Случайная картинка · {pictures.length} доступно</div>
       {historyOpen && renderPictureHistory()}
+      {settingsOpen && <ModeUISettingsModal onClose={() => setSettingsOpen(false)} />}
     </section>
   );
 }

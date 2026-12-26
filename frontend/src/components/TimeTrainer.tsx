@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { HelpCircle, Clock, Sparkles } from 'lucide-react';
+import { HelpCircle, Clock, Settings, Sparkles } from 'lucide-react';
 import { TimeFlashCard } from './time/TimeFlashCard';
 import { TimeRulesModal } from './time/TimeRulesModal';
 import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { oneOf, usePersistentState } from '../hooks/usePersistentState';
 import { getGermanTime, generateRandomTime } from '../utils/time-generator';
+import { ModeUISettingsModal } from './ModeUISettingsModal';
 
 type DisplayMode = 'analog' | 'digital' | 'both';
 type StepMode = 'any' | '5min';
@@ -23,6 +24,7 @@ export const TimeTrainer: React.FC = () => {
   const isInitialQuestionEffect = useRef(true);
   const [isRevealed, setIsRevealed] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const nextQuestion = useCallback(() => {
     const nextT = generateRandomTime(stepMode);
@@ -90,6 +92,7 @@ export const TimeTrainer: React.FC = () => {
           />
         </div>
         <div className="time-trainer-actions">
+          <ToolbarButton icon={<Settings size={15} />} label="Настройки" onClick={() => setIsSettingsOpen(true)} />
           <ToolbarButton icon={<HelpCircle size={15} />} label="Справка и правила" onClick={() => setIsRulesOpen(true)} />
         </div>
       </div>
@@ -103,6 +106,7 @@ export const TimeTrainer: React.FC = () => {
       />
 
       {isRulesOpen && <TimeRulesModal onClose={() => setIsRulesOpen(false)} />}
+      {isSettingsOpen && <ModeUISettingsModal onClose={() => setIsSettingsOpen(false)} />}
     </div>
   );
 };
