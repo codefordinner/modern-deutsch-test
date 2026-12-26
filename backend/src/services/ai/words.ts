@@ -49,7 +49,7 @@ export async function generateWordFill(input: {
     items: {
       type: 'OBJECT',
       properties: {
-        ...Object.fromEntries(['de','ru','partOfSpeech','hint','plural','feminine','praeteritum','partizip2','hilfsverb','praesensIch','praesensDu','praesensErSieEs','praesensWir','praesensIhr','praesensSie'].map((key) => [key, { type: 'STRING' }])),
+        ...Object.fromEntries(['de','ru','partOfSpeech','hint','exampleDe','exampleRu','plural','feminine','praeteritum','partizip2','hilfsverb','praesensIch','praesensDu','praesensErSieEs','praesensWir','praesensIhr','praesensSie'].map((key) => [key, { type: 'STRING' }])),
         category: { anyOf: [{ type: 'STRING' }, { type: 'ARRAY', items: { type: 'STRING' } }] },
       },
       required: ['de', 'ru'],
@@ -324,6 +324,8 @@ const WORD_CHECK_FIELDS = new Set<WordCheckField>([
   'de',
   'ru',
   'hint',
+  'exampleDe',
+  'exampleRu',
   'partOfSpeech',
   'plural',
   'feminine',

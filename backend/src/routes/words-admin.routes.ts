@@ -203,7 +203,7 @@ router.post('/ai/check', requireAdmin, aiBulkLimiter, async (req: Request, res: 
       return { id: word.id, issues };
     });
     const job = startAIBulkJob(rows.length, async (state) => {
-      const ai = await checkWordsWithAI(rows.map((word) => ({ id: word.id, de: word.de, ru: word.ru, category: categoryNames.get(word.id), partOfSpeech: word.partOfSpeech, plural: word.plural, feminine: word.feminine, praeteritum: word.praeteritum, partizip2: word.partizip2, hilfsverb: word.hilfsverb, praesensIch: word.praesensIch, praesensDu: word.praesensDu, praesensErSieEs: word.praesensErSieEs, praesensWir: word.praesensWir, praesensIhr: word.praesensIhr, praesensSie: word.praesensSie, requiredCase: word.requiredCase }), async (completed: number) => { state.completed = completed; await persistAIBulkJob(state); }));
+        const ai = await checkWordsWithAI(rows.map((word) => ({ id: word.id, de: word.de, ru: word.ru, exampleDe: word.exampleDe, exampleRu: word.exampleRu, category: categoryNames.get(word.id), partOfSpeech: word.partOfSpeech, plural: word.plural, feminine: word.feminine, praeteritum: word.praeteritum, partizip2: word.partizip2, hilfsverb: word.hilfsverb, praesensIch: word.praesensIch, praesensDu: word.praesensDu, praesensErSieEs: word.praesensErSieEs, praesensWir: word.praesensWir, praesensIhr: word.praesensIhr, praesensSie: word.praesensSie, requiredCase: word.requiredCase }), async (completed: number) => { state.completed = completed; await persistAIBulkJob(state); }));
       const byId = new Map(ai.map((item) => [item.id, item]));
       const result = structural.map((item) => {
         const checked = byId.get(item.id);
@@ -227,7 +227,7 @@ router.post('/ai/check', requireAdmin, aiBulkLimiter, async (req: Request, res: 
           data.de = german;
           data.normalizedDe = duplicateKey(german);
         }
-        for (const field of ['ru', 'hint', 'plural', 'feminine', 'praeteritum', 'partizip2', 'praesensIch', 'praesensDu', 'praesensErSieEs', 'praesensWir', 'praesensIhr', 'praesensSie']) {
+        for (const field of ['ru', 'hint', 'exampleDe', 'exampleRu', 'plural', 'feminine', 'praeteritum', 'partizip2', 'praesensIch', 'praesensDu', 'praesensErSieEs', 'praesensWir', 'praesensIhr', 'praesensSie']) {
           if (typeof data[field] === 'string') data[field] = data[field].trim() || null;
         }
         updates.push(prisma.word.update({ where: { id: item.id }, data: data as Prisma.WordUpdateInput }));

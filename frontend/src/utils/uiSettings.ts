@@ -32,6 +32,8 @@ export interface UISettings {
    * words and articles trainers. On by default; the category can give the answer away.
    */
   showCategoryHint: boolean;
+  showWordExample: boolean;
+  showWordExampleTranslation: boolean;
   /**
    * Colour the article (der / die / das) of a German word by its gender in the
    * words trainer and the dictionary. On by default.
@@ -50,6 +52,8 @@ export const DEFAULT_UI_SETTINGS: UISettings = {
   acceptUmlautSubstitutes: false,
   autoFocus: true,
   showCategoryHint: true,
+  showWordExample: true,
+  showWordExampleTranslation: true,
   highlightArticles: true,
   audioVolume: 1,
 };
@@ -61,6 +65,8 @@ export function getUISettings(): UISettings {
     if (!raw) return DEFAULT_UI_SETTINGS;
     const parsed = JSON.parse(raw);
     const merged: UISettings = { ...DEFAULT_UI_SETTINGS, ...parsed };
+    if (typeof merged.showWordExample !== 'boolean') merged.showWordExample = true;
+    if (typeof merged.showWordExampleTranslation !== 'boolean') merged.showWordExampleTranslation = true;
     if (typeof merged.highlightArticles !== 'boolean') merged.highlightArticles = true;
     if (typeof merged.audioVolume !== 'number' || !Number.isFinite(merged.audioVolume)) merged.audioVolume = 1;
     merged.audioVolume = Math.min(1, Math.max(0, merged.audioVolume));

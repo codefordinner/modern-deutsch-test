@@ -42,7 +42,7 @@
 
 ## Модель данных
 - **Category** `{id, name, normalizedName, icon, color, isBuiltin, parentId?}` — основная связь 1:N с **Word** (`categoryId`) и дополнительная связь M:N через `extraCategories`; nullable `parentId` задаёт один уровень подкатегорий. Выбор основной категории в тренажёре включает слова из неё и подкатегорий; удалять/перемещать родителя с подкатегориями нельзя до их перемещения или удаления.
-- **Word** `{de, normalizedDe, ru, hint, partOfSpeech, plural, feminine, praeteritum, partizip2, hilfsverb ('haben'|'sein'), requiredCase, praesensIch, praesensDu, praesensErSieEs, praesensWir, praesensIhr, praesensSie, categoryId}`. `requiredCase` используется в режиме управления глаголов и принимает `nominativ|akkusativ|dativ|genitiv`. Формы Präsens хранятся отдельными полями, а не вложенным объектом.
+- **Word** `{de, normalizedDe, ru, hint, exampleDe, exampleRu, partOfSpeech, plural, feminine, praeteritum, partizip2, hilfsverb ('haben'|'sein'), requiredCase, praesensIch, praesensDu, praesensErSieEs, praesensWir, praesensIhr, praesensSie, categoryId}`. `exampleDe` и `exampleRu` — необязательные немецкий пример употребления и его русский перевод; `requiredCase` используется в режиме управления глаголов и принимает `nominativ|akkusativ|dativ|genitiv`. Формы Präsens хранятся отдельными полями, а не вложенным объектом.
   `partOfSpeech` ∈ noun|verb|adjective|adverb|other (валидируется в API; пусто → выводится `inferPartOfSpeech`).
 - **AnalyticsEvent** `{eventType: visit|tab_switch|quiz_answer, trainerType, isCorrect, learnerId, visitorId (legacy), ipAddress, userAgent, browser, os, device, timestamp}`; новые события требуют Telegram-сессию и используют внутренний ID ученика (не Telegram ID), публичная запись ограничена rate limit и принимает только известные типы событий. Админская аналитика исключает legacy-события без `learnerId`; поле `visitorId` оставлено только для чтения старых записей.
 - **Setting** `{key, value (JSON), updatedAt}` — общие настройки, редактируемые в админке. Ключи: `srsBoxWeights`, `srsPromotionThreshold`, `audioSettings` и `aiSettings` (провайдер Gemini, зашифрованный AES-256-GCM API-ключ, общий лимит запросов в минуту и registry профилей `{profileId: {model, prompt}}`). AI-ключ никогда не возвращается клиенту; старый открытый ключ мигрируется при первом чтении.
@@ -176,7 +176,7 @@
 | `words_srs_state`, `verbs_srs_state`, `articles_srs_state` | локальный кэш карточек SRS |
 | `app_srs_reset_at` | когда тренажёры сбрасывались (для синхронизации) |
 | `app_scores` | локальный кэш счёта по тренажёрам |
-| `app_ui_settings` | панель умлаутов, ae/oe, фокус, клавиатура, подсказка категории, цвета артиклей, громкость озвучки |
+| `app_ui_settings` | панель умлаутов, ae/oe, фокус, клавиатура, подсказка категории, пример слова и его перевод, цвета артиклей, громкость озвучки |
 | `theme` | тема |
 | `app_daily_progress` | ответов за сегодня |
 | `app_learner_profile_id` | Telegram-профиль, которому принадлежит локальный кэш синхронизируемого прогресса |

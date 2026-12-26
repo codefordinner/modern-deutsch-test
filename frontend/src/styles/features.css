@@ -40,6 +40,20 @@ html.light {
   overflow-wrap: anywhere;
 }
 
+.word-example {
+  width: 100%;
+  max-width: 540px;
+  margin: 10px auto 0;
+  padding: 9px 12px;
+  border-inline-start: 3px solid var(--accent-primary);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-tertiary);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.word-example-translation { margin-top: 2px; color: var(--text-secondary); }
+
 /* ---- Articles trainer ---- */
 .article-grid {
   display: grid;

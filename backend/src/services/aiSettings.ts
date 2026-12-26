@@ -56,6 +56,8 @@ export type WordCheckField =
   | 'de'
   | 'ru'
   | 'hint'
+  | 'exampleDe'
+  | 'exampleRu'
   | 'partOfSpeech'
   | 'plural'
   | 'feminine'
@@ -107,6 +109,7 @@ export const DEFAULT_WORD_FILL_PROMPT = [
   '"category" — название категории (выбирай из предложенных; если ничего не подходит — короткое новое название; если подходит несколько — массив, первая основная);',
   '"partOfSpeech" — ровно одно из "noun", "verb", "adjective", "adverb", "other";',
   '"hint" — короткая подсказка для различения омонимов, только если нужно;',
+  '"exampleDe" — короткое естественное немецкое предложение с этим словом/значением; "exampleRu" — точный русский перевод предложения. Добавляй оба поля вместе только если уверен в грамматике и смысле;',
   '"plural" — множественное число с артиклем ("die Tische"); "feminine" — женская форма ("die Ärztin"), только если существует;',
   'для глаголов: "praeteritum", "partizip2", "hilfsverb" (строго "haben" или "sein"), а также "praesensIch", "praesensDu", "praesensErSieEs", "praesensIhr" для сильных глаголов и глаголов с изменением корня.',
   'Правила: не добавляй других полей; не выдумывай формы — если не уверен, пропусти поле;',
@@ -116,7 +119,7 @@ export const DEFAULT_WORD_FILL_PROMPT = [
   'Обязательно верни ответ строго в таком виде:',
   '```json',
   '[',
-  '  {"de": "der Tisch", "ru": "стол", "category": "Повседневные слова", "partOfSpeech": "noun", "plural": "die Tische"},',
+  '  {"de": "der Tisch", "ru": "стол", "category": "Повседневные слова", "partOfSpeech": "noun", "plural": "die Tische", "exampleDe": "Der Tisch steht am Fenster.", "exampleRu": "Стол стоит у окна."},',
   '  {"de": "der Arzt", "ru": "врач", "category": ["Профессии", "Семья и люди"], "partOfSpeech": "noun", "plural": "die Ärzte", "feminine": "die Ärztin"},',
   '  {"de": "gehen", "ru": "идти, ходить", "category": "Глаголы", "partOfSpeech": "verb", "praeteritum": "ging", "partizip2": "gegangen", "hilfsverb": "sein", "praesensIch": "gehe", "praesensDu": "gehst", "praesensErSieEs": "geht", "praesensIhr": "geht"}',
   ']',
@@ -127,7 +130,7 @@ export const DEFAULT_CATEGORY_REDISTRIBUTION_PROMPT =
 export const DEFAULT_REQUIRED_CASE_PROMPT =
   'Ты определяешь управление немецких глаголов. Верни только JSON-массив объектов {"id":"...","requiredCase":"nominativ|akkusativ|dativ|genitiv|null"}. Выбери падеж, который требует глагол в типичном значении; если глагол не требует объекта или уверенности нет, верни null. Не угадывай, не меняй id и не пропускай слова.';
 export const DEFAULT_WORD_CHECK_PROMPT =
-  'Ты проверяешь и аккуратно исправляешь записи немецкого учебного словаря. Проверь именно переданные данные, не выдумывай отсутствующие формы. Для глаголов проверь Infinitiv, Präteritum, Partizip II, Hilfsverb, все Präsens-формы и управление (падеж). Проверь перевод и часть речи. Верни только JSON-массив объектов {"id":"...","issues":[{"field":"...","severity":"error|warning","message":"...","suggestion":"..."}],"corrections":[{"field":"...","value":"..."}]}. В corrections добавляй только исправления, в которых уверен: value — готовое новое значение поля; null разрешён только для необязательного поля, которое действительно нужно очистить. Никогда не исправляй наугад и не добавляй отсутствующие немецкие формы. Допустимые поля corrections: de, ru, hint, partOfSpeech, plural, feminine, praeteritum, partizip2, hilfsverb, praesensIch, praesensDu, praesensErSieEs, praesensWir, praesensIhr, praesensSie, requiredCase. Для partOfSpeech используй noun|verb|adjective|adverb|other|null, для hilfsverb — haben|sein|null, для requiredCase — nominativ|akkusativ|dativ|genitiv|null. Если проблем нет, issues=[] и corrections=[]; не меняй id и не пропускай записи. Сообщения на русском, немецкие формы — только если уверен.';
+  'Ты проверяешь и аккуратно исправляешь записи немецкого учебного словаря. Проверь именно переданные данные, не выдумывай отсутствующие формы. Для глаголов проверь Infinitiv, Präteritum, Partizip II, Hilfsverb, все Präsens-формы и управление (падеж). Проверь перевод, часть речи и соответствие немецкого примера exampleDe его русского перевода exampleRu. Верни только JSON-массив объектов {"id":"...","issues":[{"field":"...","severity":"error|warning","message":"...","suggestion":"..."}],"corrections":[{"field":"...","value":"..."}]}. В corrections добавляй только исправления, в которых уверен: value — готовое новое значение поля; null разрешён только для необязательного поля, которое действительно нужно очистить. Никогда не исправляй наугад и не добавляй отсутствующие немецкие формы. Допустимые поля corrections: de, ru, hint, exampleDe, exampleRu, partOfSpeech, plural, feminine, praeteritum, partizip2, hilfsverb, praesensIch, praesensDu, praesensErSieEs, praesensWir, praesensIhr, praesensSie, requiredCase. Для partOfSpeech используй noun|verb|adjective|adverb|other|null, для hilfsverb — haben|sein|null, для requiredCase — nominativ|akkusativ|dativ|genitiv|null. Если проблем нет, issues=[] и corrections=[]; не меняй id и не пропускай записи. Сообщения на русском, немецкие формы — только если уверен.';
 export const MAX_PICTURE_ANSWER_LENGTH = 10_000;
 export const MAX_WORD_FILL_CHARS = 50_000;
 export const MAX_WORD_FILL_WORDS = 75;

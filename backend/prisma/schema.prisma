@@ -34,6 +34,8 @@ model Word {
   normalizedDe    String?
   ru              String
   hint            String?
+  exampleDe       String?
+  exampleRu       String?
   /// noun | verb | adjective | adverb | other. Validated in the API (SQLite has no enums in Prisma 5).
   /// null = not specified; the API infers it on save, see src/services/partOfSpeech.ts.
   partOfSpeech    String?

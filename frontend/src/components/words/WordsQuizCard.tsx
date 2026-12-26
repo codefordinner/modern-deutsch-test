@@ -136,6 +136,12 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
 
       <EmptySubmitHint show={!feedback && emptySubmitHint} />
       <FeedbackSlot feedback={feedback} />
+      {feedback && (settings.showWordExample || settings.showWordExampleTranslation) && (currentWord.exampleDe || currentWord.exampleRu) && (
+        <div className="word-example" aria-label="Пример употребления">
+          {settings.showWordExample && currentWord.exampleDe && <div lang="de">{currentWord.exampleDe}</div>}
+          {settings.showWordExampleTranslation && currentWord.exampleRu && <div className="word-example-translation">{currentWord.exampleRu}</div>}
+        </div>
+      )}
 
       {!feedback && (
         <>

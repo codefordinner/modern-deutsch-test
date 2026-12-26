@@ -21,6 +21,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const [de, setDe] = useState(() => word?.de ?? '');
   const [ru, setRu] = useState(() => word?.ru ?? '');
   const [hint, setHint] = useState(() => word?.hint || '');
+  const [exampleDe, setExampleDe] = useState(() => word?.exampleDe || '');
+  const [exampleRu, setExampleRu] = useState(() => word?.exampleRu || '');
   const [partOfSpeech, setPartOfSpeech] = useState<PartOfSpeech | typeof AUTO>(() => word?.partOfSpeech ?? AUTO);
   const [plural, setPlural] = useState(() => word?.plural || '');
   const [feminine, setFeminine] = useState(() => word?.feminine || '');
@@ -79,6 +81,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       de,
       ru,
       hint: hint || null,
+      exampleDe: exampleDe || null,
+      exampleRu: exampleRu || null,
       partOfSpeech: partOfSpeech || null,
       plural: plural || null,
       feminine: feminine || null,
@@ -124,6 +128,16 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
           <div>
             <label className="field-label" htmlFor="word-hint">Подсказка (чтобы отличать похожие переводы)</label>
             <input id="word-hint" type="text" className="text-input w-full" placeholder="напр. «коса (причёска)» или «замок (здание)»" value={hint} onChange={(e) => setHint(e.target.value)} />
+          </div>
+          <div className="form-grid-2">
+            <div>
+              <label className="field-label" htmlFor="word-example-de">Пример на немецком</label>
+              <textarea id="word-example-de" className="text-input w-full" rows={2} lang="de" placeholder="Der Tisch steht am Fenster." value={exampleDe} onChange={(e) => setExampleDe(e.target.value)} />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="word-example-ru">Перевод примера</label>
+              <textarea id="word-example-ru" className="text-input w-full" rows={2} placeholder="Стол стоит у окна." value={exampleRu} onChange={(e) => setExampleRu(e.target.value)} />
+            </div>
           </div>
 
           <div role="group" aria-labelledby="word-categories-label">

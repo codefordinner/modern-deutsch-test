@@ -43,6 +43,8 @@ export const ADMIN_TABS = Object.freeze([
 export type SharedAdminTab = (typeof ADMIN_TABS)[number];
 export const WORD_TEXT_FIELDS = Object.freeze([
   "hint",
+  "exampleDe",
+  "exampleRu",
   "plural",
   "feminine",
   "praeteritum",
@@ -71,6 +73,8 @@ export interface SharedWord {
   de: string;
   ru: string;
   hint?: string | null;
+  exampleDe?: string | null;
+  exampleRu?: string | null;
   partOfSpeech?: SharedPartOfSpeech | null;
   plural?: string | null;
   feminine?: string | null;

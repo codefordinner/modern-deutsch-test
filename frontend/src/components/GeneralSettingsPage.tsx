@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, Focus, Keyboard, Languages, Palette, Plus, RefreshCw, Tag, Type, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Bell, BookOpen, Focus, Keyboard, Languages, Palette, Plus, RefreshCw, Tag, Type, Volume2, X } from 'lucide-react';
 import { useUISettings } from '../hooks/useUISettings';
 import { useSyncStatus } from '../hooks/useSrsSync';
 import { getErrorMessage } from '../api/request';
@@ -247,6 +247,14 @@ export const GeneralSettingsPage: React.FC<GeneralSettingsPageProps> = ({ onClos
           <label className="setting-toggle">
             <input type="checkbox" checked={settings.showCategoryHint} onChange={(event) => updateSettings({ showCategoryHint: event.target.checked })} />
             <span><span className="setting-toggle-title"><Tag size={15} /> Показывать категорию слова</span><span className="setting-toggle-desc">В тренажёрах «Слова» и «Артикли».</span></span>
+          </label>
+          <label className="setting-toggle">
+            <input type="checkbox" checked={settings.showWordExample} onChange={(event) => updateSettings({ showWordExample: event.target.checked })} />
+            <span><span className="setting-toggle-title"><BookOpen size={15} /> Показывать пример слова</span><span className="setting-toggle-desc">В тренажёре «Слова», только после ответа.</span></span>
+          </label>
+          <label className="setting-toggle">
+            <input type="checkbox" checked={settings.showWordExampleTranslation} onChange={(event) => updateSettings({ showWordExampleTranslation: event.target.checked })} />
+            <span><span className="setting-toggle-title"><Languages size={15} /> Показывать перевод примера</span><span className="setting-toggle-desc">Отдельно от немецкого предложения, после ответа.</span></span>
           </label>
         </details>
 
