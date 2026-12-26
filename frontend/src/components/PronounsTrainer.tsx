@@ -11,6 +11,8 @@ import { Modal } from './Modal';
 import { SRSIdleCard } from './srs/SRSIdleCard';
 import { SRSSettingsSection } from './srs/SRSSettingsSection';
 import { ModeUISettings } from './ModeUISettings';
+import { EmptySubmitHint, FeedbackSlot } from './FeedbackBox';
+import type { Feedback } from '../types';
 
 const CASE_OPTIONS = [
   { value: 'mixed', label: 'Все падежи', short: 'Все' },
@@ -31,7 +33,8 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [current, setCurrent] = useState(() => nextPronounCard(pronounCardsFor(caseMode)));
   const [answer, setAnswer] = useState('');
-  const [checked, setChecked] = useState<boolean | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [emptySubmitCount, setEmptySubmitCount] = useState(0);
 
   const cards = useMemo(() => pronounCardsFor(caseMode), [caseMode]);
   const cardKeys = useMemo(() => cards.map((card) => card.key), [cards]);
@@ -39,7 +42,8 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
     const next = pickCard(cards, (item) => item.key);
     setCurrent(next);
     setAnswer('');
-    setChecked(null);
+    setFeedback(null);
+    setEmptySubmitCount(0);
   }, [cards, pickCard]);
 
   useEffect(() => {
@@ -49,20 +53,35 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
       const next = pickCard(cards, (item) => item.key);
       setCurrent(next);
       setAnswer('');
-      setChecked(null);
+      setFeedback(null);
+      setEmptySubmitCount(0);
     });
     return () => { active = false; };
   }, [cards, pickCard]);
 
   const submitAnswer = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!current || checked !== null || !answer.trim()) return;
-    const isCorrect = pronounAnswerMatches(current, answer);
-    setChecked(isCorrect);
+    if (!current || feedback) return;
+    if (!answer.trim() && emptySubmitCount === 0) {
+      setEmptySubmitCount(1);
+      return;
+    }
+
+    const isCorrect = !!answer.trim() && pronounAnswerMatches(current, answer);
+    setEmptySubmitCount(0);
+    setFeedback({
+      isCorrect,
+      message: `${current.answer} — правильная форма для «${current.hint}».`,
+      checks: [{ user: answer, expected: current.answer, isCorrect }],
+    });
     recordAnswer(current.key, isCorrect);
     onAnswer(isCorrect);
   };
-  useEnterToContinue(checked !== null, nextCard);
+  const handleInputChange = (value: string) => {
+    setAnswer(value);
+    setEmptySubmitCount(0);
+  };
+  useEnterToContinue(feedback !== null, nextCard);
 
   const caseLabel = current ? PRONOUN_CASE_LABELS[current.case] : '';
   const caseGuidance = current ? PRONOUN_CASE_GUIDANCE[current.case] : null;
@@ -95,10 +114,6 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
                         💡 Genitiv личных местоимений встречается редко; чаще его заменяют другими конструкциями.
                       </div>
                     )}
-                    <div className="word-example pronouns-example">
-                      <span>Например: </span><b lang="de">{caseGuidance.exampleDe}</b>
-                      <div className="word-example-translation">{caseGuidance.exampleRu}</div>
-                    </div>
                   </>
                 )}
                 <form className="pronouns-answer-form" onSubmit={submitAnswer}>
@@ -112,19 +127,23 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
                     autoCapitalize="none"
                     spellCheck={false}
                     value={answer}
-                    disabled={checked !== null}
-                    onChange={(event) => setAnswer(event.target.value)}
+                    disabled={feedback !== null}
+                    onChange={(event) => handleInputChange(event.target.value)}
                   />
-                  {checked === null ? (
-                    <button className="btn-primary" type="submit" disabled={!answer.trim()}>Проверить</button>
+                  {feedback === null ? (
+                    <button className="btn-primary" type="submit">Проверить</button>
                   ) : (
-                    <div className={`pronouns-result ${checked ? 'pronouns-result--correct' : 'pronouns-result--wrong'}`} role={checked ? 'status' : 'alert'}>
-                      <strong>{checked ? 'Верно!' : 'Пока неверно'}</strong>
-                      {!checked && <span>Правильный ответ: <b>{current.answer}</b></span>}
-                      <button className="btn-primary" type="button" onClick={nextCard}>Дальше</button>
-                    </div>
+                    <button className="btn-primary" type="button" onClick={nextCard}>Дальше (Enter)</button>
                   )}
                 </form>
+                <EmptySubmitHint show={feedback === null && emptySubmitCount > 0} />
+                <FeedbackSlot feedback={feedback} />
+                {feedback && caseGuidance && (
+                  <div className="word-example pronouns-example" aria-label="Пример употребления">
+                    <div lang="de">{caseGuidance.exampleDe}</div>
+                    <div className="word-example-translation">{caseGuidance.exampleRu}</div>
+                  </div>
+                )}
               </>
             )}
           </div>

@@ -54,20 +54,6 @@
   text-align: center;
 }
 
-.pronouns-result {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 14px;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: var(--bg-tertiary);
-}
-
-.pronouns-result--correct { color: var(--success); }
-.pronouns-result--wrong { color: var(--error); }
-.pronouns-result span { color: var(--text-primary); }
 
 .pronouns-note {
   max-width: 560px;
