@@ -61,4 +61,3 @@ export function nextPronounCard(cards: readonly PronounCard[], previousKey?: str
   const candidates = cards.length > 1 ? cards.filter((card) => card.key !== previousKey) : [...cards];
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
-
