@@ -68,7 +68,7 @@ router.delete('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
   const userId = req.params.id as string;
   const resetAt = Date.now();
   const data = emptySyncData();
-  data.resetAt = { words: resetAt, verbs: resetAt, articles: resetAt };
+  data.resetAt = { words: resetAt, verbs: resetAt, articles: resetAt, pronouns: resetAt };
   for (const score of Object.values(data.scores)) score.updatedAt = resetAt;
   const progress = await prisma.learnerProgress.upsert({
     where: { userId },
