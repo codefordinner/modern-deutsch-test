@@ -21,7 +21,7 @@ export function createApp() {
   app.use('/api/words/import', requireAdmin, express.json({ limit: '6mb' }));
   app.use('/api/words/bulk', requireAdmin, express.json({ limit: '1mb' }));
   app.use('/api/words/duplicates/merge', requireAdmin, express.json({ limit: '1mb' }));
-  app.use('/api/words/ai/check', requireAdmin, express.json({ limit: '1mb' }));
+  app.use('/api/words/ai', requireAdmin, express.json({ limit: '1mb' }));
   app.use('/api/internal/word-import', requireHermesToken, express.json({ limit: '6mb' }));
   app.use('/api/pictures', requireLearner, express.json({ limit: '6mb' }));
   // SRS sync sends a complete snapshot when a device's revision is stale;

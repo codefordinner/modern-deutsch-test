@@ -64,7 +64,8 @@ npm run dev
 | `STATS_TIMEZONE` | часовой пояс статистики | часовой пояс сервера |
 | `PIPER_URL` | адрес сервиса Piper TTS | `http://piper-tts:5000` |
 | `AI_QUEUE_CONCURRENCY` | максимальное число одновременных запросов Gemini | `2` |
-| `AI_DAILY_CHECK_CAP` | дневной лимит платных проверок ответов ИИ | `500` |
+| `AI_DAILY_LEARNER_CAP` | дневной лимит платных AI-запросов на одного ученика | `50` |
+| `AI_DAILY_GLOBAL_CAP` | общий дневной лимит платных AI-запросов | `500` |
 | `AUDIO_REGEN_CONCURRENCY` | параллельность массовой регенерации аудио | `2` |
 
 Полный список параметров — в [`.env.example`](./.env.example).
