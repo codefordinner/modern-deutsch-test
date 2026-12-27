@@ -46,7 +46,9 @@ export function removeUnknownWordProgress(rawData: unknown, validWordIds: Readon
   const data = rawData;
   if (!isRecord(data.srs)) return [];
   const removedIds = new Set<string>();
-  for (const trainer of SYNC_TRAINERS) {
+  // Pronoun keys are `case:pronoun` (for example `dativ:ich`), not word IDs.
+  // They must not be checked against the dictionary's valid word IDs.
+  for (const trainer of ['words', 'verbs', 'articles'] as const) {
     const records: JsonRecord | undefined = data.srs[trainer] as JsonRecord | undefined;
     if (!isRecord(records)) continue;
     for (const key of Object.keys(records)) {

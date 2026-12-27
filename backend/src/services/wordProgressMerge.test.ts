@@ -43,3 +43,17 @@ test('drops cached progress for deleted word ids', () => {
   assert.deepEqual(Object.keys(data.srs.words), ['active:ru_to_de:base']);
   assert.deepEqual(removedIds, ['deleted']);
 });
+
+test('preserves pronoun SRS keys while removing unknown dictionary word progress', () => {
+  const data = emptySyncData();
+  data.srs.pronouns['dativ:ich'] = {
+    box: 2, streak: 1, mistakes: 0,
+    lastReviewed: '2026-06-01T10:00:00.000Z',
+    nextReview: '2026-06-03T10:00:00.000Z',
+  };
+
+  const removedIds = removeUnknownWordProgress(data, new Set());
+
+  assert.deepEqual(removedIds, []);
+  assert.ok(data.srs.pronouns['dativ:ich']);
+});

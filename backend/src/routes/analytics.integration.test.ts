@@ -33,14 +33,14 @@ test('analytics events require Telegram auth and are attributed to the learner a
       'content-type': 'application/json',
       cookie: `${USER_SESSION_COOKIE}=${sessionToken}`,
     },
-    body: JSON.stringify({ eventType: 'quiz_answer', trainerType: 'words', isCorrect: true }),
+    body: JSON.stringify({ eventType: 'quiz_answer', trainerType: 'pronouns', isCorrect: true }),
   });
   assert.equal(eventResponse.status, 200);
 
   const event = await prisma.analyticsEvent.findFirst({
     where: { learnerId: user.id, eventType: 'quiz_answer' },
   });
-  assert.equal(event?.trainerType, 'words');
+  assert.equal(event?.trainerType, 'pronouns');
   assert.equal(event?.isCorrect, true);
   assert.equal(event?.visitorId, null);
 

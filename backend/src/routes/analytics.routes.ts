@@ -4,6 +4,7 @@ import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
 import { describeUserAgent } from '../services/userAgent';
 import { rateLimit } from 'express-rate-limit';
+import { ANALYTICS_TRAINER_TYPES } from '@sprachfunke/shared';
 
 const router = Router();
 const analyticsLimiter = rateLimit({
@@ -14,7 +15,7 @@ const analyticsLimiter = rateLimit({
   handler: (_req, res) => res.status(429).json({ error: 'Слишком много событий. Попробуйте позже.' }),
 });
 const EVENT_TYPES = new Set(['visit', 'tab_switch', 'quiz_answer']);
-const TRAINER_TYPES = new Set(['numbers', 'words', 'articles', 'verbs', 'time', 'pictures', 'admin']);
+const TRAINER_TYPES = new Set<string>(ANALYTICS_TRAINER_TYPES);
 
 /**
  * "A day" in the statistics is a calendar day in ONE fixed time zone

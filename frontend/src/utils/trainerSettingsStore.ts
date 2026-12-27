@@ -3,7 +3,7 @@ import type { SyncSettings, SrsTrainer } from '../types';
 const ACCOUNT_KEYS = [
   'words_settings', 'articles_category', 'verbs_category', 'numbers_direction', 'numbers_range',
   'verbs_mode', 'verbs_praesens_submode', 'time_display_mode', 'time_step_mode',
-  'words_use_srs', 'verbs_use_srs', 'articles_use_srs',
+  'words_use_srs', 'verbs_use_srs', 'articles_use_srs', 'pronouns_use_srs', 'pronouns_case_mode',
 ] as const;
 const deviceSettings = new Map<string, unknown>();
 
@@ -67,6 +67,8 @@ export function getAccountSettingValue(key: string): unknown {
     case 'words_use_srs': return prefs.srs.words;
     case 'verbs_use_srs': return prefs.srs.verbs;
     case 'articles_use_srs': return prefs.srs.articles;
+    case 'pronouns_use_srs': return prefs.srs.pronouns;
+    case 'pronouns_case_mode': return prefs.pronouns.caseMode;
     default: return undefined;
   }
 }

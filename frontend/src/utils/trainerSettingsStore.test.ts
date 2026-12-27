@@ -21,6 +21,7 @@ describe('account trainer settings store', () => {
     settings.trainerPrefs.words.directionMode = 'de_to_ru';
     settings.trainerPrefs.numbers.range = { min: 20, max: 500 };
     settings.trainerPrefs.srs.words = false;
+    settings.trainerPrefs.srs.pronouns = false;
     setAccountTrainerSettings(settings, 'learner-1');
 
     expect(getAccountSettingValue('words_settings')).toMatchObject({
@@ -30,9 +31,11 @@ describe('account trainer settings store', () => {
     expect(getAccountSettingValue('verbs_category')).toEqual(['verb-cat-1']);
     expect(getAccountSettingValue('numbers_range')).toEqual({ min: 20, max: 500 });
     expect(getAccountSettingValue('words_use_srs')).toBe(false);
+    expect(getAccountSettingValue('pronouns_use_srs')).toBe(false);
     expect(settings.trainerPrefs.pronouns.caseMode).toBe('mixed');
     updateAccountSetting('pronouns_case_mode', 'dativ');
     expect(getAccountTrainerSettings()?.trainerPrefs.pronouns.caseMode).toBe('dativ');
+    expect(getAccountSettingValue('pronouns_case_mode')).toBe('dativ');
   });
 
   it('updates and timestamps account settings in memory', () => {

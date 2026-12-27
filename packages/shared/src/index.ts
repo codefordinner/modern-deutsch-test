@@ -11,6 +11,16 @@ export const SCORE_TRAINERS = Object.freeze([
   "verbs",
   "pronouns",
 ] as const);
+export const ANALYTICS_TRAINER_TYPES = Object.freeze([
+  "numbers",
+  "words",
+  "articles",
+  "verbs",
+  "time",
+  "pictures",
+  "pronouns",
+  "admin",
+] as const);
 export const DEFAULT_SRS_WEIGHTS = Object.freeze([60, 15, 10, 5, 10] as const);
 export const SRS_BOX_COUNT = 5;
 export const MAX_BOX_WEIGHT = 1000;
