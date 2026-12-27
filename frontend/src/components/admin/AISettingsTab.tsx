@@ -3,7 +3,6 @@ import type { KeyboardEvent } from "react";
 import {
   Bot,
   CheckCircle,
-  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
@@ -14,7 +13,6 @@ import {
   fetchAIErrorLogs,
   fetchAIErrorLog,
   fetchAIModels,
-  fetchAIQueue,
   fetchAISettings,
   resetAIPrompt,
   saveAISettings,
@@ -22,11 +20,14 @@ import {
   type AIErrorLogDetail,
   type AIModel,
   type AISettingsResponse,
-  type AIQueueSnapshot,
 } from "../../api/settings";
 import { reportError, showToast } from "../../utils/toast";
 import { useConfirm } from "../../hooks/useConfirm";
-import { getAIBulkJobs, type AIBulkJob } from "../../api/adminWords";
+import { useAIQueueMonitor } from "./useAIQueueMonitor";
+import {
+  AIProfileEditor,
+  type AIProfileEditorValue,
+} from "./AIProfileEditor";
 
 const PICTURE_PROFILE = "pictureDescription";
 const PICTURE_FORMAT_PROFILE = "pictureAnswerFormat";
@@ -116,13 +117,6 @@ const mergeConfiguredModels = (
   return result;
 };
 
-interface ProfileEditors {
-  model: string;
-  prompt: string;
-  severity: number;
-  batchSize?: number;
-}
-
 export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   const confirm = useConfirm();
   const showSettings = view === "settings";
@@ -140,13 +134,11 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   const logsRequestInFlight = useRef(false);
   const logsRevision = useRef(0);
   const [logCounts, setLogCounts] = useState({ completed: 0, errors: 0 });
-  const [queue, setQueue] = useState<AIQueueSnapshot | null>(null);
-  const [bulkJobs, setBulkJobs] = useState<AIBulkJob[]>([]);
-  const [clock, setClock] = useState(0);
+  const { queue, bulkJobs, clock } = useAIQueueMonitor(!showSettings);
   const [logFilter, setLogFilter] = useState("all");
   const [logSubtab, setLogSubtab] = useState<LogSubtab>("errors");
   const [hasChosenLogTab, setHasChosenLogTab] = useState(false);
-  const [profiles, setProfiles] = useState<Record<string, ProfileEditors>>({
+  const [profiles, setProfiles] = useState<Record<string, AIProfileEditorValue>>({
     [PICTURE_PROFILE]: { model: "", prompt: "", severity: 3 },
     [PICTURE_FORMAT_PROFILE]: { model: "", prompt: "", severity: 3 },
     [CHECK_PROFILE]: { model: "", prompt: "", severity: 3 },
@@ -166,7 +158,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     },
   });
 
-  const setProfile = (id: string, patch: Partial<ProfileEditors>) =>
+  const setProfile = (id: string, patch: Partial<AIProfileEditorValue>) =>
     setProfiles((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
 
   const load = async () => {
@@ -174,7 +166,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
       const result = await fetchAISettings();
       setSettings(result);
       setRequestsPerMinute(result.requestsPerMinute ?? 10);
-      const next: Record<string, ProfileEditors> = {};
+      const next: Record<string, AIProfileEditorValue> = {};
       for (const id of [
         PICTURE_PROFILE,
         PICTURE_FORMAT_PROFILE,
@@ -246,42 +238,6 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
       window.clearInterval(refresh);
     };
   }, [showSettings, loadLogs]);
-  useEffect(() => {
-    if (showSettings) return undefined;
-    const source = new EventSource("/api/settings/ai/queue");
-    source.onmessage = (event) => {
-      try {
-        setQueue(JSON.parse(event.data) as AIQueueSnapshot);
-      } catch {
-        /* ignore malformed event */
-      }
-    };
-    const refresh = () => {
-      void Promise.all([getAIBulkJobs(), fetchAIQueue()])
-        .then(([jobs, snapshot]) => {
-          setBulkJobs(
-              jobs.jobs.filter(
-              (job) =>
-                !job.operation ||
-                !["picture-description", "picture-format", "picture-check", "prompt-test"].includes(
-                  job.operation,
-                ),
-            ),
-          );
-          setQueue(snapshot);
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    const fallback = window.setInterval(refresh, 5000);
-    const ticker = window.setInterval(() => setClock(Date.now()), 1000);
-    return () => {
-      source.close();
-      window.clearInterval(fallback);
-      window.clearInterval(ticker);
-    };
-  }, [showSettings]);
-
   const save = async () => {
     setBusy(true);
     try {
@@ -372,114 +328,6 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     catch (error) { reportError(error, "Не удалось загрузить детали записи ИИ"); }
     finally { setLogDetailsBusy(null); }
   };
-
-  const profileBlock = (
-    id: string,
-    title: string,
-    label: string,
-    showSeverity: boolean,
-  ) => (
-    <details className="ai-profile-block">
-      <summary className="ai-profile-summary">
-        <span className="ai-profile-title">{title}</span>
-        <span className="ai-profile-open-hint">Открыть</span>
-      </summary>
-      <div className="ai-profile-content">
-        <label className="setting-toggle-title" htmlFor={`ai-model-${id}`}>
-          Модель для этого профиля
-        </label>
-        <select
-          id={`ai-model-${id}`}
-          className="text-input"
-          value={profiles[id].model}
-          onChange={(event) => setProfile(id, { model: event.target.value })}
-          disabled={!models.length && !profiles[id].model}
-        >
-          <option value="">
-            {models.length
-              ? "Выберите модель"
-              : profiles[id].model
-                ? "Текущая модель сохранена"
-                : "Сначала проверьте ключ"}
-          </option>
-          {profiles[id].model &&
-            !models.some((item) => item.name === profiles[id].model) && (
-              <option value={profiles[id].model}>
-                {profiles[id].model} (сохранённая модель)
-              </option>
-            )}
-          {models.map((item) => (
-            <option key={item.name} value={item.name}>
-              {item.displayName} ({item.name})
-            </option>
-          ))}
-        </select>
-        <div className="ai-prompt-label">
-          <label className="setting-toggle-title" htmlFor={`ai-prompt-${id}`}>
-            {label}
-          </label>
-          <button
-            type="button"
-            className="btn-secondary ai-reset-prompt"
-            disabled={busy}
-            onClick={() => void resetPrompt(id, label)}
-          >
-            <RotateCcw size={14} /> Сбросить промпт
-          </button>
-        </div>
-        <textarea
-          id={`ai-prompt-${id}`}
-          className="text-input ai-prompt-input"
-          value={profiles[id].prompt}
-          maxLength={10000}
-          rows={9}
-          onChange={(event) => setProfile(id, { prompt: event.target.value })}
-          placeholder="Инструкция для Gemini"
-        />
-        {showSeverity && (
-          <label className="setting-toggle-title" htmlFor="ai-severity">
-            Жёсткость проверки: {profiles[id].severity} из 5
-          </label>
-        )}
-        {showSeverity && (
-          <input
-            id="ai-severity"
-            type="range"
-            min="1"
-            max="5"
-            step="1"
-            value={profiles[id].severity}
-            onChange={(event) =>
-              setProfile(id, { severity: Number(event.target.value) })
-            }
-          />
-        )}
-        {(id === CATEGORY_PROFILE ||
-          id === REQUIRED_CASE_PROFILE ||
-          id === WORD_CHECK_PROFILE) && (
-          <>
-            <label
-              className="setting-toggle-title"
-              htmlFor={`ai-batch-size-${id}`}
-            >
-              Слов за один промпт: {profiles[id].batchSize}
-            </label>
-            <input
-              id={`ai-batch-size-${id}`}
-              type="range"
-              min="10"
-              max="75"
-              step="5"
-              value={profiles[id].batchSize ?? 40}
-              onChange={(event) =>
-                setProfile(id, { batchSize: Number(event.target.value) })
-              }
-            />
-          </>
-        )}
-      </div>
-    </details>
-  );
 
   const queueStatusOrder: Record<string, number> = {
     running: 0,
@@ -804,48 +652,93 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
           {settings?.hasApiKey ? "Ключ сохранён на сервере" : "Ключ не задан"}
         </div>
 
-        {profileBlock(
-          PICTURE_PROFILE,
-          "Профиль: описание картинок",
-          "Промпт для описания картинок",
-          false,
-        )}
-        {profileBlock(
-          PICTURE_FORMAT_PROFILE,
-          "Профиль: обработка голосового ответа",
-          "Промпт обработки голосового ответа",
-          false,
-        )}
-        {profileBlock(
-          CHECK_PROFILE,
-          "Профиль: проверка ответа пользователя",
-          "Промпт проверки ответа",
-          true,
-        )}
-        {profileBlock(
-          WORD_FILL_PROFILE,
-          "Профиль: заполнение слов",
-          "Промпт заполнения слов",
-          false,
-        )}
-        {profileBlock(
-          CATEGORY_PROFILE,
-          "Профиль: перераспределение категорий",
-          "Промпт перераспределения категорий",
-          false,
-        )}
-        {profileBlock(
-          REQUIRED_CASE_PROFILE,
-          "Профиль: определение падежей глаголов",
-          "Промпт определения падежей",
-          false,
-        )}
-        {profileBlock(
-          WORD_CHECK_PROFILE,
-          "Профиль: полная проверка слов",
-          "Промпт полной проверки слова",
-          false,
-        )}
+        <AIProfileEditor
+          id={PICTURE_PROFILE}
+          title="Профиль: описание картинок"
+          promptLabel="Промпт для описания картинок"
+          showSeverity={false}
+          value={profiles[PICTURE_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(PICTURE_PROFILE, patch)}
+          onReset={() =>
+            void resetPrompt(PICTURE_PROFILE, "описание картинок")
+          }
+        />
+        <AIProfileEditor
+          id={PICTURE_FORMAT_PROFILE}
+          title="Профиль: обработка голосового ответа"
+          promptLabel="Промпт обработки голосового ответа"
+          showSeverity={false}
+          value={profiles[PICTURE_FORMAT_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(PICTURE_FORMAT_PROFILE, patch)}
+          onReset={() =>
+            void resetPrompt(PICTURE_FORMAT_PROFILE, "обработка голосового ответа")
+          }
+        />
+        <AIProfileEditor
+          id={CHECK_PROFILE}
+          title="Профиль: проверка ответа пользователя"
+          promptLabel="Промпт проверки ответа"
+          showSeverity
+          value={profiles[CHECK_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(CHECK_PROFILE, patch)}
+          onReset={() => void resetPrompt(CHECK_PROFILE, "проверка ответа")}
+        />
+        <AIProfileEditor
+          id={WORD_FILL_PROFILE}
+          title="Профиль: заполнение слов"
+          promptLabel="Промпт заполнения слов"
+          showSeverity={false}
+          value={profiles[WORD_FILL_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(WORD_FILL_PROFILE, patch)}
+          onReset={() => void resetPrompt(WORD_FILL_PROFILE, "заполнение слов")}
+        />
+        <AIProfileEditor
+          id={CATEGORY_PROFILE}
+          title="Профиль: перераспределение категорий"
+          promptLabel="Промпт перераспределения категорий"
+          showSeverity={false}
+          value={profiles[CATEGORY_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(CATEGORY_PROFILE, patch)}
+          onReset={() =>
+            void resetPrompt(CATEGORY_PROFILE, "перераспределение категорий")
+          }
+        />
+        <AIProfileEditor
+          id={REQUIRED_CASE_PROFILE}
+          title="Профиль: определение падежей глаголов"
+          promptLabel="Промпт определения падежей"
+          showSeverity={false}
+          value={profiles[REQUIRED_CASE_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(REQUIRED_CASE_PROFILE, patch)}
+          onReset={() =>
+            void resetPrompt(REQUIRED_CASE_PROFILE, "определение падежей")
+          }
+        />
+        <AIProfileEditor
+          id={WORD_CHECK_PROFILE}
+          title="Профиль: полная проверка слов"
+          promptLabel="Промпт полной проверки слова"
+          showSeverity={false}
+          value={profiles[WORD_CHECK_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(WORD_CHECK_PROFILE, patch)}
+          onReset={() =>
+            void resetPrompt(WORD_CHECK_PROFILE, "полная проверка слова")
+          }
+        />
 
         <div className="backup-actions">
           <button
