@@ -22,10 +22,13 @@ import { installEnterScrollGuard } from './utils/scrollGuard'
 // The SDK failure is non-fatal: regular browser login remains available.
 const sdkScript = document.getElementById('telegram-web-app-sdk') as HTMLScriptElement | null;
 if (sdkScript && !window.Telegram?.WebApp && sdkScript.dataset.loaded !== 'true') {
-  await new Promise<void>((resolve) => {
-    sdkScript.addEventListener('load', () => resolve(), { once: true });
-    sdkScript.addEventListener('error', () => resolve(), { once: true });
-  });
+  await Promise.race([
+    new Promise<void>((resolve) => {
+      sdkScript.addEventListener('load', () => resolve(), { once: true });
+      sdkScript.addEventListener('error', () => resolve(), { once: true });
+    }),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
+  ]);
 }
 
 installEnterScrollGuard()

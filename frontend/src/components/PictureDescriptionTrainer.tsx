@@ -68,8 +68,9 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       const nextIndex = draftIndex >= 0 ? draftIndex : items.length > 1 ? Math.floor(Math.random() * items.length) : 0;
       setIndex(nextIndex);
        if (draft?.pictureId && items[nextIndex]?.id === draft.pictureId && draft.answer) {
-         setAnswer(draft.answer);
-         setDraftRestored(true);
+          setAnswer(draft.answer);
+          answerRef.current = draft.answer;
+          setDraftRestored(true);
        }
       setDraftLoaded(true);
     }).catch((error) => { setLoadError(true); reportError(error, 'Не удалось загрузить картинки'); }).finally(() => setLoading(false));
@@ -119,7 +120,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   };
 
   useEffect(() => {
-    if (!pictureId) return;
+    if (!pictureId || !draftLoaded) return;
     let active = true;
     const controller = new AbortController();
     void getLatestPictureAIJob().then(async (latest) => {
@@ -138,6 +139,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       }
       if (!active) return;
       if (job.status === 'completed' && job.result?.type === 'check' && job.result.pictureId === pictureId) {
+        const history = job.result.historyId
+          ? await getPictureHistoryDetail(job.result.historyId).catch(() => null)
+          : null;
+        if (!active || history?.viewedAt || answerRef.current.trim()) return;
         setIsRevealed(true);
         setAnswer(job.result.answer);
         answerRef.current = job.result.answer;
@@ -151,7 +156,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         }
       }
       if (job.status === 'completed' && job.result?.type === 'format') {
-        if (job.result.pictureId === pictureId) {
+        if (job.result.pictureId === pictureId && !answerRef.current.trim()) {
           setIsRevealed(true);
           setAnswer(job.result.answer);
           answerRef.current = job.result.answer;
@@ -170,7 +175,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       controller.abort();
       if (jobController.current === controller) jobController.current = null;
     };
-  }, [pictureId, refreshUnread]);
+  }, [draftLoaded, pictureId, refreshUnread]);
 
   useEffect(() => {
     if (startedAt === null) return;
@@ -184,7 +189,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     if (!draftLoaded || !pictureId) return;
     try { if (answer) localStorage.setItem('picture_draft', JSON.stringify({ pictureId, answer })); else localStorage.removeItem('picture_draft'); } catch { /* storage unavailable */ }
   }, [answer, draftLoaded, pictureId]);
-  const resetDescription = (keepAnswer = false) => { setStartedAt(Date.now()); setElapsed(0); setIsFinished(false); setHasTimedOut(false); if (!keepAnswer) setAnswer(''); setResult(null); setSelectedSegment(null); };
+  const resetDescription = (keepAnswer = false) => { setStartedAt(Date.now()); setElapsed(0); setIsFinished(false); setHasTimedOut(false); if (!keepAnswer) { setAnswer(''); answerRef.current = ''; } setResult(null); setSelectedSegment(null); };
   const skip = () => {
     stopSpeech();
     if (pictures.length > 1) {
@@ -192,7 +197,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       while (nextIndex === index) nextIndex = Math.floor(Math.random() * pictures.length);
       setIndex(nextIndex);
     }
-    setIsRevealed(false); setStartedAt(null); setElapsed(0); setIsFinished(false); setHasTimedOut(false); setAnswer(''); setResult(null); setSelectedSegment(null); setInputMode(null);
+    setIsRevealed(false); setStartedAt(null); setElapsed(0); setIsFinished(false); setHasTimedOut(false); setAnswer(''); answerRef.current = ''; setResult(null); setSelectedSegment(null); setInputMode(null);
     setJobStatus(null); setJobError(''); setChecking(false);
   };
   const selectAnotherPicture = () => {
@@ -201,6 +206,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     while (nextIndex === index) nextIndex = Math.floor(Math.random() * pictures.length);
     setIndex(nextIndex);
     setAnswer('');
+    answerRef.current = '';
     setDraftRestored(false);
     setJobStatus(null); setJobError('');
   };
@@ -266,7 +272,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     }
     setIndex(nextIndex);
     setIsRevealed(false); setStartedAt(null); setElapsed(0); setIsFinished(false); setHasTimedOut(false);
-    setAnswer(''); setResult(null); setSelectedSegment(null); setInputMode(null);
+    setAnswer(''); answerRef.current = ''; setResult(null); setSelectedSegment(null); setInputMode(null);
     setJobStatus(null); setJobError('');
   };
   const start = useCallback((mode: 'text' | 'voice') => {
@@ -380,7 +386,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
           </div>}
           {(startedAt !== null || isFinished) && <>
             <label className="picture-answer-label" htmlFor="picture-answer">Ваше описание</label>
-            <textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => setAnswer(event.target.value)} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" />
+            <textarea id="picture-answer" name="answer" className={`picture-answer ${formatting ? 'is-processing' : ''}`} value={answer} maxLength={10000} onChange={(event) => { setAnswer(event.target.value); answerRef.current = event.target.value; }} placeholder="Введите описание картинки на немецком…" rows={7} readOnly={answerReadOnly} aria-busy={formatting} aria-label="Описание картинки на немецком" />
             <div className="picture-answer-meta"><span>Максимум 10 000 символов</span><span>{answer.length} / 10 000</span></div>
             {formatting && <div className="picture-dictation-hint" role="status" aria-live="polite">Подождите немного — расставляем пробелы, запятые и точки…</div>}
             {inputMode === 'voice' && !formatting && <div className="picture-dictation-hint">После диктовки будут расставлены пробелы, запятые и точки. Затем текст можно исправить вручную.</div>}

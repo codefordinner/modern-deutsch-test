@@ -97,6 +97,7 @@ function AppContent() {
               if (window.Telegram?.WebApp) return resolve();
               script.addEventListener('load', () => resolve(), { once: true });
               script.addEventListener('error', () => resolve(), { once: true });
+              window.setTimeout(resolve, 2500);
             });
           }
         }

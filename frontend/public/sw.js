@@ -86,7 +86,7 @@ async function dictionaryRequest(event) {
   const cachedTag = cached?.headers.get('ETag');
   if (cachedTag) headers.set('If-None-Match', cachedTag);
   const network = fetch(new Request(request, { headers })).then((response) =>
-    response.status === 304 && cached ? cached.clone() : response
+    response.status === 304 && cachedCopy ? cachedCopy.clone() : response
   );
 
   const bookkeeping = network.then(async (response) => {
