@@ -1,0 +1,36 @@
+# Dependencies and generated output
+node_modules
+**/node_modules
+dist
+**/dist
+
+# Local configuration and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Local databases and runtime data
+*.db
+**/*.db
+*.db-journal
+**/*.db-journal
+*.db-wal
+**/*.db-wal
+*.db-shm
+**/*.db-shm
+*.sqlite
+**/*.sqlite
+*.sqlite3
+**/*.sqlite3
+data
+**/data
+
+# Local tooling artifacts
+.git
+.DS_Store
+**/.DS_Store
+*.log
+**/*.log
+npm-debug.log*
+**/npm-debug.log*

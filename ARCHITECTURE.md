@@ -6,6 +6,7 @@
 ├─ server.ts                 dev/prod-сервер «всё в одном»: БД (db push + seed) + API + (Vite middleware | статика frontend/dist), порт 3000
 ├─ package.json              корневые скрипты (dev/build/start/lint)
 ├─ .nvmrc, .env.example      Node 26.15.1; описание переменных окружения
+├─ .dockerignore             единый фильтр корневого Docker build context
 ├─ README.md, AGENTS.md      быстрый старт; правила разработки
 ├─ .github/workflows/        CI: сборка backend+frontend, push Docker-образов в GHCR
 ├─ backend/
