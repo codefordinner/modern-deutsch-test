@@ -6,9 +6,9 @@ import { reportError } from '../utils/toast';
 import { useSpeechDictation } from '../hooks/useSpeechDictation';
 import { getSpeechRecognition } from '../utils/dictation';
 import { addPictureAttempt, loadPictureProgress, savePictureProgress, type PictureProgress } from '../utils/pictureProgress';
-import { Modal } from './Modal';
 import { ModeSwitch } from './ModeSwitch';
 import { ModeUISettingsModal } from './ModeUISettingsModal';
+import { PictureHistoryDialog } from './PictureHistoryDialog';
 
 const pictureJobError = (code?: string) => new ApiError(code === 'AI_DAILY_CAP_REACHED'
   ? 'Дневной лимит проверок ИИ исчерпан. Попробуйте завтра.'
@@ -43,7 +43,6 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const [historyFilter, setHistoryFilter] = useState<'all' | 'unread'>('all');
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyDetail, setHistoryDetail] = useState<PictureHistoryDetail | null>(null);
-  const [historySegment, setHistorySegment] = useState<number | null>(null);
   const [formatting, setFormatting] = useState(false);
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [isExamMode, setIsExamMode] = useState(false);
@@ -111,7 +110,6 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     try {
       const detail = await getPictureHistoryDetail(item.id);
       setHistoryDetail(detail);
-      setHistorySegment(null);
       if (!detail.viewedAt) {
         const viewed = await markPictureHistoryViewed(item.id);
         setHistoryUnread(viewed.unreadCount);
@@ -286,6 +284,27 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   const average = (total: number) => progress?.attempts ? Math.round(total / progress.attempts) : 0;
   const isDescriptionStep = isRevealed || isFinished || checking || formatting || jobStatus !== null || jobError !== '';
   const trainerStep = result ? 3 : isDescriptionStep ? 2 : 1;
+  const historyDialog = (
+    <PictureHistoryDialog
+      detail={historyDetail}
+      items={historyItems}
+      cursor={historyCursor}
+      unreadCount={historyUnread}
+      filter={historyFilter}
+      loading={historyLoading}
+      onClose={() => {
+        setHistoryOpen(false);
+        setHistoryDetail(null);
+      }}
+      onFilterChange={(filter) => {
+        setHistoryFilter(filter);
+        void loadHistory(false, filter === "unread");
+      }}
+      onLoadMore={() => void loadHistory(true)}
+      onOpenDetail={(item) => void openHistoryDetail(item)}
+      onBack={() => setHistoryDetail(null)}
+    />
+  );
 
   if (loading) return <div className="centered-message">Загрузка картинок…</div>;
   if (loadError) return <div className="centered-message">Не удалось загрузить картинки. Обновите страницу и попробуйте ещё раз.</div>;
@@ -301,44 +320,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
           <button type="button" className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>
         </div>
       </div>
-      {historyOpen && renderPictureHistory()}
+      {historyOpen && historyDialog}
       {settingsOpen && <ModeUISettingsModal onClose={() => setSettingsOpen(false)} />}
     </section>
   );
-
-  function renderPictureHistory() {
-    return <Modal title={historyDetail ? 'Результат проверки' : 'История проверок'} onClose={() => { setHistoryOpen(false); setHistoryDetail(null); }} size="xl">
-      {historyDetail ? <div className="modal-body picture-history-detail">
-        <button className="btn-secondary picture-history-back" onClick={() => setHistoryDetail(null)}>← К истории</button>
-        <div className="picture-history-detail-head">
-          {historyDetail.imageUrl ? <img src={historyDetail.imageUrl} alt="" /> : <div className="picture-history-image-placeholder">Изображение больше недоступно</div>}
-          <div><strong>{historyDetail.pictureTitle}</strong><time>{new Date(historyDetail.createdAt).toLocaleString('ru-RU')}</time><span>Оценка: <b>{historyDetail.score} / 100</b></span></div>
-        </div>
-        <section><h4>Ваш ответ</h4><p className="picture-history-answer">{historyDetail.answer}</p></section>
-        <div className="picture-score">Оценка: <strong>{historyDetail.result.score} / {historyDetail.result.maxScore}</strong></div>
-        <div className="picture-categories">Содержание: {historyDetail.result.categories.content}/25 · Грамматика: {historyDetail.result.categories.grammar}/25 · Лексика: {historyDetail.result.categories.vocabulary}/25 · Связность: {historyDetail.result.categories.fluency}/25 · Уровень: {historyDetail.result.level}</div>
-        <div className="picture-report">{historyDetail.result.report}</div>
-        <div className="picture-marked-text" aria-label="Проверенный текст">{historyDetail.result.segments.map((segment, i) => <button type="button" key={`${i}-${segment.text}`} className={`picture-segment picture-segment--${segment.severity} ${historySegment === i ? 'is-selected' : ''}`} onClick={() => setHistorySegment(historySegment === i ? null : i)} title={segment.note}>{segment.text}</button>)}</div>
-        {historySegment !== null && (historyDetail.result.segments[historySegment]?.note || historyDetail.result.segments[historySegment]?.correction) && <div className="picture-segment-note">{historyDetail.result.segments[historySegment].note}{historyDetail.result.segments[historySegment].correction && <span className="picture-segment-correction">Правильно: <strong>{historyDetail.result.segments[historySegment].correction}</strong></span>}</div>}
-        {historyDetail.result.correctedText && historyDetail.result.correctedText !== historyDetail.answer && <div className="picture-corrected"><strong>Исправленный вариант:</strong><br />{historyDetail.result.correctedText}</div>}
-        {historyDetail.result.usefulExpressions.length > 0 && <details><summary>Полезные выражения</summary><ul>{historyDetail.result.usefulExpressions.map((item) => <li key={item}>{item}</li>)}</ul></details>}
-      </div> : <div className="modal-body picture-history">
-        <p className="picture-history-away-hint">Задача продолжит работу на сервере, даже если вы закроете это окно или уйдёте. Результат появится здесь после завершения.</p>
-        <div className="picture-history-filters" role="group" aria-label="Фильтр истории">
-          <button type="button" aria-pressed={historyFilter === 'all'} className={historyFilter === 'all' ? 'is-active' : ''} onClick={() => { setHistoryFilter('all'); void loadHistory(false, false); }}>Все</button>
-          <button type="button" aria-pressed={historyFilter === 'unread'} className={historyFilter === 'unread' ? 'is-active' : ''} onClick={() => { setHistoryFilter('unread'); void loadHistory(false, true); }}>Новые{historyUnread > 0 ? ` · ${historyUnread}` : ''}</button>
-        </div>
-        {historyLoading && !historyItems.length ? <p role="status">Загружаем историю…</p> : historyItems.length === 0 ? <div className="picture-history-empty"><Clock3 size={34} aria-hidden="true" /><strong>Здесь появятся ваши проверенные описания</strong><span>Завершите упражнение, чтобы сохранить результат.</span><button className="btn-primary" onClick={() => setHistoryOpen(false)}>К упражнению</button></div> : <>
-          <div className="picture-history-list">{historyItems.map((item) => <button className="picture-history-item" key={item.id} onClick={() => void openHistoryDetail(item)}>
-            <span className="picture-history-item-top"><strong>{item.pictureTitle}</strong>{item.viewedAt === null && <span className="picture-history-new">Новое</span>}</span>
-            <span>{new Date(item.createdAt).toLocaleString('ru-RU')} · Оценка {item.score}/100</span>
-            <span className="picture-history-excerpt">{item.answer}</span>
-          </button>)}</div>
-          {historyCursor && <button className="btn-secondary picture-history-more" disabled={historyLoading} onClick={() => void loadHistory(true)}>{historyLoading ? 'Загружаем…' : 'Загрузить ещё'}</button>}
-        </>}
-      </div>}
-    </Modal>;
-  }
 
   return (
     <section className="picture-trainer" aria-label="Описание картинки">
@@ -423,7 +408,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
            <button className="btn-secondary" disabled={checking} onClick={next}><SkipForward size={17} /> Следующая картинка</button>
        </div>}
       <div className="picture-counter">Случайная картинка · {pictures.length} доступно</div>
-      {historyOpen && renderPictureHistory()}
+       {historyOpen && historyDialog}
       {settingsOpen && <ModeUISettingsModal onClose={() => setSettingsOpen(false)} />}
     </section>
   );
