@@ -18,6 +18,16 @@ import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { installEnterScrollGuard } from './utils/scrollGuard'
 
+// Mini App initData can be lost if the app initializes before Telegram's SDK.
+// The SDK failure is non-fatal: regular browser login remains available.
+const sdkScript = document.getElementById('telegram-web-app-sdk') as HTMLScriptElement | null;
+if (sdkScript && !window.Telegram?.WebApp && sdkScript.dataset.loaded !== 'true') {
+  await new Promise<void>((resolve) => {
+    sdkScript.addEventListener('load', () => resolve(), { once: true });
+    sdkScript.addEventListener('error', () => resolve(), { once: true });
+  });
+}
+
 installEnterScrollGuard()
 
 // Ask the browser not to evict our localStorage (settings, SRS progress) under storage pressure or after

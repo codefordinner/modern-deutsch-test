@@ -10,6 +10,7 @@ export const DEFAULT_TAB: AppTab = 'trainers';
 
 export const tabHref = (tab: AppTab): string => `#/${tab}`;
 export const settingsRouteHref = (): string => `${tabHref('profile')}/settings`;
+export const isTelegramMiniAppHash = (hash: string): boolean => hash.includes('tgWebAppData=');
 
 export function isSettingsRoute(hash: string): boolean {
   return /^#\/?profile\/settings\/?$/.test(hash);
@@ -35,7 +36,9 @@ export function useHashRoute(): AppTab {
 
   // Tidy up a garbled hash (`#/nope`) without adding a history entry.
   useEffect(() => {
-    if (hash !== '' && tab === null) window.history.replaceState(null, '', tabHref(DEFAULT_TAB));
+    if (hash !== '' && tab === null && !isTelegramMiniAppHash(hash)) {
+      window.history.replaceState(null, '', tabHref(DEFAULT_TAB));
+    }
   }, [hash, tab]);
 
   return tab ?? DEFAULT_TAB;

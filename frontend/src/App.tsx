@@ -3,7 +3,7 @@ import { Navbar } from './components/Navbar';
 import { TrainerContent } from './components/routing/TrainerContent';
 import { ToastHost } from './components/ToastHost';
 import { trackEvent } from './api/analytics';
-import { tabHref, useHashRoute } from './hooks/useHashRoute';
+import { isTelegramMiniAppHash, tabHref, useHashRoute } from './hooks/useHashRoute';
 import { useServiceWorkerUpdates } from './hooks/useServiceWorkerUpdates';
 import { useScores } from './hooks/useScores';
 import { useSrsWeightsSync } from './hooks/useSrsWeightsSync';
@@ -36,7 +36,8 @@ function AppContent() {
   const [authUnavailable, setAuthUnavailable] = useState(false);
   const [authError, setAuthError] = useState('');
   const [logoutError, setLogoutError] = useState('');
-  const isMiniApp = Boolean(typeof window !== 'undefined' && window.Telegram?.WebApp?.initData);
+  const isMiniApp = Boolean(typeof window !== 'undefined'
+    && (window.Telegram?.WebApp?.initData || isTelegramMiniAppHash(window.location.hash)));
   const miniAppAttempted = useRef(false);
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
@@ -89,7 +90,7 @@ function AppContent() {
     let active = true;
     const authenticate = async () => {
       try {
-        if (/Telegram/i.test(navigator.userAgent) && !window.Telegram?.WebApp) {
+        if (!window.Telegram?.WebApp) {
           const script = document.getElementById('telegram-web-app-sdk') as HTMLScriptElement | null;
           if (script && script.dataset.loaded !== 'true') {
             await new Promise<void>((resolve) => {
