@@ -38,15 +38,21 @@ const wait = (ms: number, signal: AbortSignal): Promise<void> => new Promise((re
 });
 
 const telegramRequest = async <T>(method: string, body: unknown, signal?: AbortSignal): Promise<T> => {
-  const response = await fetch(`${apiUrl}/${method}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: signal ?? AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error(`Telegram API returned ${response.status}`);
-  const result = await response.json() as { ok?: boolean; result?: T };
-  if (!result.ok) throw new Error('Telegram API request failed');
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl}/${method}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: signal ?? AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error(`Telegram API ${method} transport failed`);
+  }
+  const result = await response.json() as { ok?: boolean; result?: T; description?: string };
+  if (!response.ok || !result.ok) {
+    throw new Error(`Telegram API ${method} failed (${response.status}): ${result.description ?? 'unknown error'}`);
+  }
   return result.result as T;
 };
 
@@ -171,9 +177,9 @@ const poll = async () => {
           }
         }
       }
-    } catch {
+    } catch (error) {
       if (stopping) break;
-      console.error('[telegram-bot] Poll failed; retrying');
+      logTelegramError('[telegram-bot] Poll failed; retrying', error);
       await wait(retryDelayMs, shutdownController.signal);
       retryDelayMs = Math.min(retryDelayMs * 2, 30_000);
     }
@@ -198,6 +204,20 @@ const stop = () => {
 process.once('SIGTERM', stop);
 process.once('SIGINT', stop);
 
-console.log('[telegram-bot] Long polling started');
-void poll();
+const logTelegramError = (prefix: string, error: unknown) => {
+  const message = error instanceof Error ? error.message : '';
+  console.error(message.startsWith('Telegram API ') ? `${prefix}: ${message}` : prefix);
+};
+
+const start = async () => {
+  // This bot uses long polling; Telegram ignores getUpdates while a webhook is configured.
+  await telegramRequest('deleteWebhook', { drop_pending_updates: false });
+  console.log('[telegram-bot] Long polling started');
+  await poll();
+};
+
+void start().catch((error: unknown) => {
+  logTelegramError('[telegram-bot] Failed to initialize Telegram polling', error);
+  process.exitCode = 1;
+});
 void reminderLoop();
