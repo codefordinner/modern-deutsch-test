@@ -13,10 +13,8 @@ import { reportError, showToast } from "../../utils/toast";
 import { useConfirm } from "../../hooks/useConfirm";
 import { UserFacingError } from "../../api/request";
 
-// The API limits the resulting Base64 Data URL to 5 MiB. Base64 is larger
-// than the source file, so the practical source-file limit is lower.
+// The API limits the resulting Base64 Data URL to 5 MiB.
 const MAX_DATA_URL_LENGTH = 5 * 1024 * 1024;
-const MAX_FILE_SIZE = Math.floor(MAX_DATA_URL_LENGTH * 0.72);
 const ALLOWED_FILE_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -183,6 +181,9 @@ export function PicturesTab() {
     try {
       for (const file of files) {
         const dataUrl = await prepareImage(file);
+        if (dataUrl.length > MAX_DATA_URL_LENGTH) {
+          throw new UserFacingError(`Файл «${file.name}» слишком большой после обработки`);
+        }
         const picture = await createPicture({ dataUrl, isActive: true });
         added += 1;
         if (autoDescribe) {
@@ -306,7 +307,7 @@ export function PicturesTab() {
       </div>
       <div className="picture-upload card">
         <label className="picture-file-label" htmlFor="picture-file">
-          <ImagePlus size={18} /> Выбрать изображения (до 3,7 МБ каждое)
+          <ImagePlus size={18} /> Выбрать изображения (до 5 МБ после сжатия)
         </label>
         <input
           ref={fileInputRef}
@@ -318,12 +319,12 @@ export function PicturesTab() {
             const selected = Array.from(event.target.files ?? []);
             const invalid = selected.find(
               (file) =>
-                file.size > MAX_FILE_SIZE || !ALLOWED_FILE_TYPES.has(file.type),
+                !ALLOWED_FILE_TYPES.has(file.type),
             );
             if (invalid) {
               event.target.value = "";
               showToast(
-                `Файл «${invalid.name}» имеет неподдерживаемый формат или превышает 3,7 МБ`,
+                `Файл «${invalid.name}» имеет неподдерживаемый формат`,
               );
               return;
             }

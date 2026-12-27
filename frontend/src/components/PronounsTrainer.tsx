@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Sliders } from 'lucide-react';
 import { usePersistentState } from '../hooks/usePersistentState';
 import { useSRSProgress } from '../hooks/useSRSProgress';
@@ -35,6 +35,7 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
   const [answer, setAnswer] = useState('');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
+  const answerInputRef = useRef<HTMLInputElement>(null);
 
   const cards = useMemo(() => pronounCardsFor(caseMode), [caseMode]);
   const cardKeys = useMemo(() => cards.map((card) => card.key), [cards]);
@@ -58,6 +59,10 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
     });
     return () => { active = false; };
   }, [cards, pickCard]);
+
+  useEffect(() => {
+    if (current && feedback === null) answerInputRef.current?.focus();
+  }, [current, feedback]);
 
   const submitAnswer = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -119,6 +124,7 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
                 <form className="pronouns-answer-form" onSubmit={submitAnswer}>
                   <label htmlFor="pronouns-answer">Введите форму по-немецки</label>
                   <input
+                    ref={answerInputRef}
                     id="pronouns-answer"
                     name="answer"
                     className="text-input pronouns-answer-input"
@@ -127,7 +133,7 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
                     autoCapitalize="none"
                     spellCheck={false}
                     value={answer}
-                    disabled={feedback !== null}
+                    readOnly={feedback !== null}
                     onChange={(event) => handleInputChange(event.target.value)}
                   />
                   {feedback === null ? (
