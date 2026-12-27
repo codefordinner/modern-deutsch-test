@@ -111,7 +111,6 @@ export async function readAIBulkJob(id: string): Promise<AIBulkJob | null> {
     ...(row.error ? { error: row.error } : {}),
     createdAt: row.createdAt.toISOString(),
     ...(row.startedAt ? { startedAt: row.startedAt.toISOString() } : {}),
-    ...(row.startedAt ? { startedAt: row.startedAt.toISOString() } : {}),
     ...(row.finishedAt ? { finishedAt: row.finishedAt.toISOString() } : {}),
   };
   return job;

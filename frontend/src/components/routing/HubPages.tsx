@@ -11,6 +11,18 @@ import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics
 import { ModeSwitch } from '../ModeSwitch';
 import { ReminderSettingsSection } from '../ReminderSettingsSection';
 
+const answerPlural = new Intl.PluralRules('ru-RU');
+const answerForms: Record<Intl.LDMLPluralRule, string> = {
+  zero: 'ответов',
+  one: 'ответ',
+  two: 'ответа',
+  few: 'ответа',
+  many: 'ответов',
+  other: 'ответа',
+};
+
+const formatAnswerCount = (count: number) => `${count} ${answerForms[answerPlural.select(count)]}`;
+
 const descriptions: Partial<Record<AppTab, string>> = {
   words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
   articles: 'Тренируйте der, die и das на существительных.',
@@ -278,7 +290,7 @@ export function ProgressPage() {
                 </div>
               </div>
               {showGoalLine && peakAnswers > dailyGoal && (
-                <p className="progress-chart-goal-summary">Цель превышена: лучший день — {peakAnswers} ответов, на {peakAnswers - dailyGoal} {peakAnswers - dailyGoal === 1 ? 'ответ' : 'ответа'} выше цели.</p>
+                <p className="progress-chart-goal-summary">Цель превышена: лучший день — {formatAnswerCount(peakAnswers)}, на {formatAnswerCount(peakAnswers - dailyGoal)} выше цели.</p>
               )}
               {selectedHistoryDay && (() => {
                 const day = selectedHistoryDay;

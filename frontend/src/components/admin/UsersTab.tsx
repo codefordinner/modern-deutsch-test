@@ -9,7 +9,13 @@ import { reportError, showToast } from '../../utils/toast';
 const dateTime = (value: string | null) => value
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '—';
-const titleByTrainer: Record<string, string> = { words: 'Слова', verbs: 'Глаголы', articles: 'Артикли' };
+const titleByTrainer: Record<string, string> = {
+  words: 'Слова',
+  verbs: 'Глаголы',
+  articles: 'Артикли',
+  pronouns: 'Местоимения',
+  numbers: 'Числа',
+};
 
 const UserActionsMenu: React.FC<{
   telegramId: string;
