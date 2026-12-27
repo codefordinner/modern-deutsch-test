@@ -22,6 +22,8 @@ export interface DiffOptions {
    * "zwei und vierzig" for "zweiundvierzig" — spaces are never an error there.
    */
   ignoreSpaces?: boolean;
+  /** Treat capitalization differences as changed characters. */
+  caseSensitive?: boolean;
 }
 
 export interface AnswerDiffResult {
@@ -34,8 +36,6 @@ export interface AnswerDiffResult {
 }
 
 const isSpace = (ch: string) => /\s/.test(ch);
-const sameChar = (a: string, b: string) => a === b || a.toLowerCase() === b.toLowerCase();
-
 function toSegments(chars: string[], changed: boolean[]): DiffSegment[] {
   const segments: DiffSegment[] = [];
   chars.forEach((ch, i) => {
@@ -69,7 +69,7 @@ export function diffAnswers(userRaw: string, expectedRaw: string, options: DiffO
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = sameChar(user[uIdx[i]], expected[eIdx[j]])
+      dp[i][j] = charsMatch(user[uIdx[i]], expected[eIdx[j]], options.caseSensitive)
         ? dp[i + 1][j + 1] + 1
         : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
@@ -82,7 +82,7 @@ export function diffAnswers(userRaw: string, expectedRaw: string, options: DiffO
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (sameChar(user[uIdx[i]], expected[eIdx[j]])) {
+    if (charsMatch(user[uIdx[i]], expected[eIdx[j]], options.caseSensitive)) {
       userChanged[uIdx[i]] = false;
       expectedChanged[eIdx[j]] = false;
       i++;
@@ -100,6 +100,9 @@ export function diffAnswers(userRaw: string, expectedRaw: string, options: DiffO
     matchLength: dp[0][0],
   };
 }
+
+const sameChar = (a: string, b: string) => a === b || a.toLowerCase() === b.toLowerCase();
+const charsMatch = (a: string, b: string, caseSensitive = false) => caseSensitive ? a === b : sameChar(a, b);
 
 /**
  * From several acceptable answers, picks the one the user's input is closest

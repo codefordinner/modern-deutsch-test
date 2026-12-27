@@ -21,7 +21,7 @@ const AnswerComparison: React.FC<{ check: AnswerCheck }> = ({ check }) => {
   const prefix =
     check.neutralPrefix && check.expected.startsWith(check.neutralPrefix) ? check.neutralPrefix : '';
   const core = check.expected.slice(prefix.length);
-  const diff = diffAnswers(check.user, core, { ignoreSpaces: check.ignoreSpaces });
+  const diff = diffAnswers(check.user, core, { ignoreSpaces: check.ignoreSpaces, caseSensitive: check.caseSensitive });
   const userText = check.user.trim();
 
   return (

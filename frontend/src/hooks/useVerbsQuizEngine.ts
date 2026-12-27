@@ -180,14 +180,20 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     }
     setEmptySubmitCount(0);
     const infinitive = card.verb.de.trim();
-    const ok = answersMatch(userInput, infinitive, currentMatchOptions());
+    const matchingInfinitives = pool
+      .filter((candidate) => candidate.kind === card.kind
+        && candidate.form === card.form
+        && candidate.pronoun === card.pronoun)
+      .map((candidate) => candidate.verb.de.trim());
+    const acceptedInfinitives = matchingInfinitives.length > 0 ? matchingInfinitives : [infinitive];
+    const ok = answersMatch(userInput, acceptedInfinitives, currentMatchOptions());
     // Präsens-sourced forms are shown with their pronoun (ich/du/...);
     // Präteritum and Partizip II are a single fixed form with no pronoun.
     const shownForm = card.kind === 'infinitive_from_praesens' ? `${card.pronoun} ${card.form}` : card.form;
     setFeedback({
       isCorrect: ok,
       message: `Верно: ${shownForm} → ${card.verb.de}`,
-      checks: [{ user: userInput, expected: infinitive, isCorrect: ok }],
+      checks: [{ user: userInput, expected: infinitive, isCorrect: ok, alternatives: acceptedInfinitives.filter((answer) => answer !== infinitive) }],
     });
     recordResult(ok);
   };

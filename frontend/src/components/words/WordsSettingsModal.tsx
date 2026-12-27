@@ -111,7 +111,7 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
         </label>
 
         <SRSSettingsSection
-          description="Направление и каждая форма слова отслеживаются отдельно в пяти ящиках. Правильный ответ повышает ящик, ошибка возвращает карточку в первый."
+          description="Направление и каждая форма слова отслеживаются отдельно в пяти ящиках. Правильный ответ повышает ящик, ошибка опускает карточку на один ящик, но не ниже первого."
           keys={poolKeys}
           srsState={srsState}
           useSRS={useSRS}

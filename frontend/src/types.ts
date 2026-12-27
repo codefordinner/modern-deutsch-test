@@ -103,6 +103,8 @@ export interface AnswerCheck {
   neutralPrefix?: string;
   /** Ignore spaces when comparing (German number words). */
   ignoreSpaces?: boolean;
+  /** Highlight capitalization differences when capitalization is part of the answer. */
+  caseSensitive?: boolean;
   /** Further accepted answers, listed under the comparison. */
   alternatives?: string[];
 }

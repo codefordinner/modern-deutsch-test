@@ -77,7 +77,7 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
     setFeedback({
       isCorrect,
       message: `${current.answer} — правильная форма для «${current.hint}».`,
-      checks: [{ user: answer, expected: current.answer, isCorrect }],
+      checks: [{ user: answer, expected: current.answer, isCorrect, caseSensitive: current.key.endsWith(':Sie') }],
     });
     recordAnswer(current.key, isCorrect);
     onAnswer(isCorrect);
