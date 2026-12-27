@@ -33,9 +33,11 @@
       ├─ types.ts            общие типы
        ├─ api/                request.ts + доменные модули (telegramAuth, adminUsers, dictionary, adminWords, analytics, audio, settings, srs), client.ts (совместимый фасад), queryCache.ts
       ├─ hooks/              useDictionary, useSRSProgress, useSrsWeightsSync, useSrsSync, useScores, useHashRoute,
-      │                      useUISettings, usePersistentState, useServiceWorkerUpdates, use{Words,Verbs}QuizEngine
+      │                      useUISettings, usePersistentState, useServiceWorkerUpdates, useActiveAITaskCount,
+      │                      useAIQueueMonitor, use{Words,Verbs}QuizEngine
       ├─ utils/              чистая логика (см. «Утилиты»)
-         ├─ components/         Navbar, *Trainer (включая PictureDescriptionTrainer), admin/, words/, verbs/, numbers/, time/, articles/, srs/,
+         ├─ components/         Navbar, *Trainer (включая PictureDescriptionTrainer), PictureHistoryDialog,
+         │                      admin/ (включая AdminNavigation и AIProfileEditor), words/, verbs/, numbers/, time/, articles/, srs/,
        │                      Modal, ModeSwitch, ToolbarButton, FeedbackBox, GeneralSettingsPage,
        │                      ToastHost, ArticleText, UmlautBar, …
       └─ styles/             components.css, import-export.css, features.css, srs-settings.css, layout.css, mobile.css (последним)
@@ -203,7 +205,7 @@
 `useServiceWorkerUpdates` автоматически активирует ожидающий воркер и перезагружает страницу после передачи ему управления.
 
 ## Сборка и деплой
-- Docker: `backend/Dockerfile` (Node `22.12.0-alpine3.20`, порт 3001, процесс запускается от непривилегированного `node`), `frontend/Dockerfile` (nginx), `packages/telegram-bot/Dockerfile` (long polling, без опубликованных портов). Backend-образ сначала собирает `@sprachfunke/shared` из TypeScript в CJS и ESM, затем backend; production-образ получает обе сборки пакета, а CommonJS backend использует CJS export condition. Образы собирает GitHub Actions (`deploy.yml`): PR выполняет backend build/tests, frontend typecheck/lint/tests/build и bot build/tests; push в `main` публикует все образы в GHCR с тегами `latest` и SHA коммита. Сервер получает готовые образы; секреты не являются build args.
+- Docker: `backend/Dockerfile` (Node `26.15.1-alpine`, порт 3001, процесс запускается от непривилегированного `node`), `frontend/Dockerfile` (nginx), `packages/telegram-bot/Dockerfile` (long polling, без опубликованных портов). Backend-образ сначала собирает `@sprachfunke/shared` из TypeScript в CJS и ESM, затем backend; production-образ получает обе сборки пакета, а CommonJS backend использует CJS export condition. Образы собирает GitHub Actions (`deploy.yml`): PR выполняет backend build/tests, frontend typecheck/lint/tests/build и bot build/tests; push в `main` публикует все образы в GHCR с тегами `latest` и SHA коммита. Сервер получает готовые образы; секреты не являются build args.
 - nginx: `/api/` → `app-backend:3001`, `client_max_body_size 6m`, таймауты `proxy_connect_timeout 10s` / `proxy_send_timeout 120s` / `proxy_read_timeout 480s` (учитывает увеличенный таймаут проверки картинки; заполнение слов ИИ выполняется фоново), `sw.js`/manifest без кэша, `/assets/` — год и `immutable`, остальное — SPA-fallback.
 - Корневой `server.ts` — для dev и «одного процесса»: поднимает БД (`prisma db push` + seed в пустую), API, Vite или статику. SQLite-файл для проверки пустой БД ищется относительно `backend/prisma/schema.prisma`, как и в Prisma. Неизвестный `/api/*` в production возвращает JSON 404, а не SPA-shell. Все пакеты устанавливаются как npm workspaces из корня (`npm install`); корневой `package-lock.json` — единственный lock-файл. Prisma-клиент берётся из `backend/node_modules`; после изменения схемы выполните `npx prisma generate` из `backend/` (`npm run build` в `backend/` делает это сам).
 - Истёкшие Telegram `UserSession` и `TelegramChallenge` удаляются при старте и далее раз в час сервисом `telegramAuthCleanup`.

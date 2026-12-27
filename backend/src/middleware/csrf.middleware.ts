@@ -12,8 +12,9 @@ import { Request, Response, NextFunction } from 'express';
  *  - no `Origin` and no `Referer` means a non-browser client (curl, scripts).
  *    A browser never omits both on such a request, so this cannot be CSRF.
  *
- * Together with `SameSite=Strict` on the auth cookie this closes the CSRF hole
- * that appears once the JWT lives only in a cookie.
+ * The auth cookie's SameSite policy is defense in depth: it is `None` for
+ * secure cross-site Telegram WebViews and `Lax` in local HTTP development.
+ * Origin/Referer validation remains the explicit CSRF check for browser writes.
  */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
