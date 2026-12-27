@@ -312,7 +312,6 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     <section className="picture-trainer">
       <div className="picture-trainer-heading">
         <div>
-          <h2>Описание картинки</h2>
           <p>Картинки пока не добавлены администратором.</p>
         </div>
         <div className="picture-trainer-actions">
@@ -328,7 +327,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
   return (
     <section className="picture-trainer" aria-label="Описание картинки">
       <div className="picture-trainer-heading">
-        <div><h2>Описание картинки</h2><p>Представьте, что вы сдаёте устную часть экзамена.</p></div>
+       <div><p>Представьте, что вы сдаёте устную часть экзамена.</p></div>
         <div className="picture-trainer-actions">
           <button type="button" className="picture-history-button" onClick={() => setSettingsOpen(true)}><Settings size={18} aria-hidden="true" /> Настройки</button>
           <button type="button" className={`picture-history-button ${historyUnread ? 'has-unread' : ''}`} onClick={() => { setHistoryOpen(true); void loadHistory(false, historyFilter === 'unread'); }} aria-label={historyUnread ? `Открыть историю проверок, новых результатов: ${historyUnread}` : 'Открыть историю проверок'}><Clock3 size={18} aria-hidden="true" /> История{historyUnread > 0 && <span className="picture-history-badge">Новое · {historyUnread}</span>}</button>
