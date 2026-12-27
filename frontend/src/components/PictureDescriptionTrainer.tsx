@@ -355,7 +355,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
         />
       </div>}
        <div className={`picture-stage ${isRevealed ? 'is-visible' : ''} ${trainerStep === 1 ? 'picture-stage--selection' : ''}`}>
-          {isRevealed || trainerStep === 1 ? <img src={picture.imageUrl} alt={picture.title || 'Картинка для описания'} decoding="async" /> : <div className="picture-hidden"><span>Картинка пока скрыта</span><span>Выберите режим ввода, чтобы начать описание.</span></div>}
+           {isRevealed ? <img src={picture.imageUrl} alt={picture.title || 'Картинка для описания'} decoding="async" /> : <div className="picture-hidden"><span>Картинка пока скрыта</span><span>Выберите режим ввода, чтобы начать описание.</span></div>}
           {trainerStep === 2 && <div className={`picture-stage-timer ${startedAt !== null || isFinished ? 'is-active' : ''}`} role="timer" aria-label={isExamMode ? `Осталось ${formatTime(displayedTime)}` : `Прошло ${formatTime(displayedTime)}`}>{formatTime(displayedTime)}</div>}
         </div>
        {trainerStep === 1 && <>
