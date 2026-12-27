@@ -25,7 +25,6 @@ import { AudioCacheTab } from "./admin/AudioCacheTab";
 import { UsersTab } from "./admin/UsersTab";
 import { WordModal } from "./admin/WordModal";
 import { CategoryModal } from "./admin/CategoryModal";
-import { ModeSwitch } from "./ModeSwitch";
 import { ApiError } from "../api/request";
 import {
   bulkDeleteWords,
@@ -41,10 +40,8 @@ import {
   detectRequiredCasesViaAI,
   redistributeCategoriesViaAI,
   getAIBulkJob,
-  getAIBulkJobs,
   exportWords,
 } from "../api/adminWords";
-import { fetchAIQueue } from "../api/settings";
 import { invalidateQueries } from "../api/queryCache";
 import {
   CATEGORIES_KEY,
@@ -55,11 +52,14 @@ import {
 import { reportError, showToast } from "../utils/toast";
 import { wordInCategory } from "../utils/wordCategories";
 import type { Word, Category, PartOfSpeech } from "../types";
-import { ADMIN_TABS, type SharedAdminTab } from "@sprachfunke/shared";
+import { ADMIN_TABS } from "@sprachfunke/shared";
 import { useConfirm } from "../hooks/useConfirm";
-
-type AdminTab = SharedAdminTab;
-type AdminGroup = "dictionary" | "content" | "ai" | "system";
+import {
+  AdminNavigation,
+  type AdminGroup,
+  type AdminTab,
+} from "./admin/AdminNavigation";
+import { useActiveAITaskCount } from "./admin/useActiveAITaskCount";
 
 const ADMIN_GROUPS: ReadonlyArray<{
   value: AdminGroup;
@@ -131,7 +131,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const confirm = useConfirm();
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
-  const [activeAITasks, setActiveAITasks] = useState(0);
+  const activeAITasks = useActiveAITaskCount();
   const activeGroup =
     ADMIN_GROUPS.find((group) => group.tabs.some((item) => item.value === tab)) ??
     ADMIN_GROUPS[0];
@@ -152,36 +152,6 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
     isLoading: wordsLoading,
     hasData: wordsHaveData,
   } = useWords();
-
-  useEffect(() => {
-    let active = true;
-    let inFlight = false;
-    const refreshActiveAITasks = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const [bulkResult, queue] = await Promise.all([getAIBulkJobs(), fetchAIQueue()]);
-        if (!active) return;
-        const activeBulkJobs = bulkResult.jobs.filter(
-          (job) => job.status === "queued" || job.status === "running",
-        ).length;
-        const activeQueueItems = queue.items.filter(
-          (item) => item.status === "queued" || item.status === "running",
-        ).length;
-        setActiveAITasks(activeBulkJobs + activeQueueItems);
-      } catch {
-        // Keep the latest known count if a temporary refresh fails.
-      } finally {
-        inFlight = false;
-      }
-    };
-    void refreshActiveAITasks();
-    const interval = window.setInterval(() => void refreshActiveAITasks(), 5000);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-    };
-  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -508,29 +478,13 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
 
   return (
     <div>
-      <div className="admin-toolbar">
-        <div className="admin-navigation">
-          <ModeSwitch<AdminGroup>
-            ariaLabel="Группа разделов админки"
-            value={activeGroup.value}
-            onChange={(group) => {
-              const nextGroup = ADMIN_GROUPS.find((item) => item.value === group);
-              if (nextGroup) setTab(nextGroup.tabs[0].value);
-            }}
-            options={ADMIN_GROUPS.map(({ value, label }) => ({ value, label }))}
-          />
-          <ModeSwitch<AdminTab>
-            ariaLabel={`Раздел админки: ${activeGroup.label}`}
-            value={tab}
-            onChange={setTab}
-            options={activeGroup.tabs.map((item) =>
-              item.value === "ai-logs"
-                ? { ...item, badge: activeAITasks }
-                : item,
-            )}
-          />
-        </div>
-      </div>
+      <AdminNavigation
+        groups={ADMIN_GROUPS}
+        tab={tab}
+        activeGroup={activeGroup}
+        activeAITasks={activeAITasks}
+        onTabChange={setTab}
+      />
 
       {tab === "words" && (
         <WordsTab
