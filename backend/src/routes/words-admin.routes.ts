@@ -350,6 +350,7 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
             for (const row of rows) progressRows.set(row.userId, { data: row.data, revision: row.revision });
           }
 
+          await tx.word.deleteMany({ where: { id: { in: removeIds } } });
           await tx.word.update({
             where: { id: keepId },
             data: {
@@ -367,7 +368,6 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
             });
             if (updated.count !== 1) throw new Error('PROGRESS_CHANGED');
           }
-          await tx.word.deleteMany({ where: { id: { in: removeIds } } });
         }, { timeout: 30_000 });
         merged = true;
       } catch (error) {

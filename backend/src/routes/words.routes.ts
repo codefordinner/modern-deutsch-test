@@ -141,10 +141,11 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
     // No categories in the body = leave the word's categories as they are.
     const categoryIds = readCategoryIds(body);
     if (categoryIds && !(await allCategoriesExist(categoryIds))) return res.status(400).json({ error: 'Категория не найдена' });
+    let deChanged = false;
     if (typeof body.de === 'string') {
       const existing = await prisma.word.findUnique({ where: { id: req.params.id as string }, select: { de: true } });
       if (!existing) return res.status(404).json({ error: 'Слово не найдено' });
-      const deChanged = existing.de.trim() !== body.de.trim();
+      deChanged = existing.de.trim() !== body.de.trim();
       const duplicate = deChanged
         ? await prisma.word.findFirst({ where: { normalizedDe: duplicateKey(body.de), NOT: { id: req.params.id as string } } })
         : null;
@@ -164,7 +165,10 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
     const word = await prisma.word.update({
       where: { id: req.params.id as string },
       data: {
-        ...(typeof body.de === 'string' && { de: body.de.trim(), normalizedDe: duplicateKey(body.de) }),
+        ...(typeof body.de === 'string' && {
+          de: body.de.trim(),
+          ...(deChanged ? { normalizedDe: duplicateKey(body.de) } : {}),
+        }),
         ...(body.ru !== undefined && { ru: body.ru }),
         ...(body.hint !== undefined && { hint: body.hint || null }),
         ...(body.exampleDe !== undefined && { exampleDe: body.exampleDe || null }),
