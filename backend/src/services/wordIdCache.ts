@@ -1,22 +1,37 @@
 import { prisma } from '../db';
 
-export function createWordIdCache(load: () => Promise<Iterable<string>>) {
+export function createWordIdCache(load: () => Promise<Iterable<string>>, ttlMs = 60_000) {
   let cachedIds: Set<string> | undefined;
-  let pending: Promise<Set<string>> | undefined;
+  let cachedAt = 0;
+  let generation = 0;
+  let pending: { generation: number; promise: Promise<Set<string>> } | undefined;
 
   return {
     async get(): Promise<ReadonlySet<string>> {
-      if (cachedIds) return cachedIds;
-      pending ??= load()
+      if (cachedIds && Date.now() - cachedAt < ttlMs) return cachedIds;
+      const currentGeneration = generation;
+      if (pending?.generation !== currentGeneration) {
+        const request = load()
         .then((ids) => {
-          cachedIds = new Set(ids);
-          return cachedIds;
+          const result = new Set(ids);
+          if (generation === currentGeneration) {
+            cachedIds = result;
+            cachedAt = Date.now();
+          }
+          return result;
         })
-        .finally(() => { pending = undefined; });
-      return pending;
+        .finally(() => {
+          if (pending?.generation === currentGeneration) pending = undefined;
+        });
+        pending = { generation: currentGeneration, promise: request };
+      }
+      const result = await pending.promise;
+      return generation === currentGeneration ? result : this.get();
     },
     invalidate(): void {
+      generation += 1;
       cachedIds = undefined;
+      cachedAt = 0;
       pending = undefined;
     },
   };

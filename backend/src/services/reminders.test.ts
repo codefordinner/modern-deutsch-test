@@ -53,8 +53,11 @@ test('takeDueReminders retries until delivery is acknowledged and resets complet
   const snoozedUser = await prisma.telegramUser.create({
     data: { telegramId: `reminder-snoozed-${suffix}` },
   });
+  const bannedUser = await prisma.telegramUser.create({
+    data: { telegramId: `reminder-banned-${suffix}`, isBanned: true },
+  });
   t.after(async () => {
-    await prisma.telegramUser.deleteMany({ where: { id: { in: [completedUser.id, noGoalUser.id, snoozedUser.id] } } });
+    await prisma.telegramUser.deleteMany({ where: { id: { in: [completedUser.id, noGoalUser.id, snoozedUser.id, bannedUser.id] } } });
     await prisma.$disconnect();
   });
   const sharedProgress = (dailyGoal: number, count: number) => JSON.stringify({
@@ -69,7 +72,7 @@ test('takeDueReminders retries until delivery is acknowledged and resets complet
     ],
   });
   await prisma.reminderSettings.createMany({
-    data: [completedUser, noGoalUser].map(({ id }) => ({
+    data: [completedUser, noGoalUser, bannedUser].map(({ id }) => ({
       userId: id,
       mode: 'incomplete',
       times: '["09:00"]',

@@ -216,7 +216,7 @@ export async function takeDueReminders(now = new Date()) {
   // The SRS blob (LearnerProgress.data) can be large; the reminder poller must
   // never load it for every learner. Daily goal/count live in dedicated columns.
   const rows = await prisma.reminderSettings.findMany({
-    where: { mode: { not: 'off' } },
+    where: { mode: { not: 'off' }, user: { isBanned: false } },
     select: {
       userId: true,
       mode: true,
