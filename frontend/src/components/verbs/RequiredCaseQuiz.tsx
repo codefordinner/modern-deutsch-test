@@ -31,10 +31,10 @@ export const RequiredCaseQuiz: React.FC<RequiredCaseQuizProps> = ({ verb, model,
     <div className="question-card">
       <div className="question-header"><div className="question-prompt-label">Управление глагола</div><LeitnerBadge box={srsItem?.box ?? 1} useSRS={useSRS} /></div>
        <div className="question-title-row"><h2 className="question-text" lang="de">{verb.de}</h2><button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить"><Volume2 size={18} /></button></div>
-       <div className="question-subtext">{model && complement ? <>Конструкция: <span lang="de">{model.construction}</span><br /><span lang="de">{(() => {
-         const index = model.exampleDe.indexOf(complement.target);
-         return index < 0 ? model.exampleDe : <>{model.exampleDe.slice(0, index)}<mark lang="de">{complement.target}</mark>{model.exampleDe.slice(index + complement.target.length)}</>;
-        })()}</span> — {model.exampleRu}<br />Выберите падеж для выделенного дополнения{complement.preposition ? ` с предлогом ${complement.preposition}` : ''}.</> : 'Для этой карточки нет проверенной модели управления. Добавьте её в словаре.'}</div>
+        <div className="question-subtext">{model && complement ? (feedback ? <>Конструкция: <span lang="de">{model.construction}</span><br /><span lang="de">{(() => {
+          const index = model.exampleDe.indexOf(complement.target);
+          return index < 0 ? model.exampleDe : <>{model.exampleDe.slice(0, index)}<mark lang="de">{complement.target}</mark>{model.exampleDe.slice(index + complement.target.length)}</>;
+        })()}</span> — {model.exampleRu}</> : <>Выберите падеж для дополнения{complement.preposition ? ` с предлогом ${complement.preposition}` : ''}.</>) : 'Для этой карточки нет проверенной модели управления. Добавьте её в словаре.'}</div>
       <div className="case-answers">
         <div className="case-grid" role="group" aria-label="Выберите падеж">
           {options.map(([key, label]) => {
