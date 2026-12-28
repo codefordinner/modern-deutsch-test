@@ -34,7 +34,7 @@ export const RequiredCaseQuiz: React.FC<RequiredCaseQuizProps> = ({ verb, model,
        <div className="question-subtext">{model && complement ? <>Конструкция: <span lang="de">{model.construction}</span><br /><span lang="de">{(() => {
          const index = model.exampleDe.indexOf(complement.target);
          return index < 0 ? model.exampleDe : <>{model.exampleDe.slice(0, index)}<mark lang="de">{complement.target}</mark>{model.exampleDe.slice(index + complement.target.length)}</>;
-       })()}</span> — {model.exampleRu}<br />Выберите падеж для выделенного дополнения{complement.preposition ? ` с предлогом ${complement.preposition}` : ''}.</> : 'Старая запись: выберите сохранённый падеж. Заполните модель и пример в словаре для новых карточек.'}</div>
+        })()}</span> — {model.exampleRu}<br />Выберите падеж для выделенного дополнения{complement.preposition ? ` с предлогом ${complement.preposition}` : ''}.</> : 'Для этой карточки нет проверенной модели управления. Добавьте её в словаре.'}</div>
       <div className="case-answers">
         <div className="case-grid" role="group" aria-label="Выберите падеж">
           {options.map(([key, label]) => {

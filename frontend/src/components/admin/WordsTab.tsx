@@ -191,9 +191,6 @@ export const WordsTab: React.FC<WordsTabProps> = ({
               <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onAIAction('categories', selectedIds))}>
                 <Sparkles size={14} /> Категории через ИИ <span>≈ {estimatedAiRequests} запр.</span>
               </button>
-              <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onAIAction('cases', selectedIds))}>
-                <Sparkles size={14} /> Падежи через ИИ <span>≈ {estimatedAiRequests} запр.</span>
-              </button>
               <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run(() => onCheckWords(selectedIds))}>
                 <CheckCircle size={14} /> Проверить слова полностью <span>≈ {estimatedAiRequests} запр.</span>
               </button>
