@@ -207,10 +207,19 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
     let nextIndex = index;
     while (nextIndex === index) nextIndex = Math.floor(Math.random() * pictures.length);
     setIndex(nextIndex);
+    stopSpeech();
+    setIsRevealed(false);
+    setStartedAt(null);
+    setElapsed(0);
+    setIsFinished(false);
+    setHasTimedOut(false);
     setAnswer('');
     answerRef.current = '';
+    setResult(null);
+    setSelectedSegment(null);
+    setInputMode(null);
     setDraftRestored(false);
-    setJobStatus(null); setJobError('');
+    setJobStatus(null); setJobError(''); setChecking(false); setFormatting(false);
   };
   const finish = useCallback((timedOut = false) => {
     stopSpeech();
@@ -366,11 +375,8 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
            {isRevealed ? <img src={picture.imageUrl} alt={picture.title || 'Картинка для описания'} decoding="async" /> : <div className="picture-hidden"><span>Картинка пока скрыта</span><span>Выберите режим ввода, чтобы начать описание.</span></div>}
           {trainerStep === 2 && <div className={`picture-stage-timer ${startedAt !== null || isFinished ? 'is-active' : ''}`} role="timer" aria-label={isExamMode ? `Осталось ${formatTime(displayedTime)}` : `Прошло ${formatTime(displayedTime)}`}>{formatTime(displayedTime)}</div>}
         </div>
-       {trainerStep === 1 && <>
-         <div className="picture-selection-actions">
-           <button className="btn-secondary" type="button" disabled={pictures.length < 2} onClick={selectAnotherPicture}><SkipForward size={17} /> Другая картинка</button>
-         </div>
-         <div className="picture-input-mode-selector">
+        {trainerStep === 1 && <>
+          <div className="picture-input-mode-selector">
          <button className="picture-mode-button" onClick={() => start('text')}><span className="picture-mode-icon">✍️</span><span className="picture-mode-title">Текстом</span><span className="picture-mode-desc">Вводить описание с клавиатуры</span></button>
           {speechSupported && <button className="picture-mode-button" onClick={() => start('voice')}><span className="picture-mode-icon">🎤</span><span className="picture-mode-title">Голосом</span><span className="picture-mode-desc">Диктовать описание с микрофона</span></button>}
          </div>
@@ -400,7 +406,10 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
             {startedAt !== null
               ? <button className="btn-primary" onClick={() => finish()}><Check size={17} /> Завершить</button>
               : <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? (jobStatus === 'queued' ? 'В очереди…' : 'Проверяется…') : 'Отправить ответ'}</button>}
-            {!checking && <button className="btn-secondary" disabled={formatting} onClick={skip}><SkipForward size={17} /> Пропустить</button>}
+            {!checking && <>
+              <button className="btn-secondary" disabled={formatting || pictures.length < 2} onClick={selectAnotherPicture}><SkipForward size={17} /> Другая картинка</button>
+              <button className="btn-secondary" disabled={formatting} onClick={skip}><SkipForward size={17} /> Пропустить</button>
+            </>}
             {startedAt !== null && inputMode === 'voice' && speechState === 'listening' && <button className="btn-secondary" onClick={stopSpeech}>Остановить диктовку</button>}
             {startedAt !== null && inputMode === 'voice' && speechState === 'idle' && <button className="btn-secondary" onClick={() => { void startSpeech(); }}>Продолжить диктовку</button>}
           </div>
