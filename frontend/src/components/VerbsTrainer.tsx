@@ -20,7 +20,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
     isLoading, loadError, reload, isPoolEmpty, selectionReady,
     modeChoice, setModeChoice,
     useSRS, setUseSRS, srsMap, poolKeys, resetSRS,
-    currentVerb, currentPronoun, currentPraesensType, currentFormText, expectedPraesens, mcOptions, currentSrsItem,
+    currentVerb, currentCaseModel, currentCaseComplement, currentPronoun, currentPraesensType, currentFormText, expectedPraesens, mcOptions, currentSrsItem,
     userInput, setUserInput,
     praeteritumInput, setPraeteritumInput, partizip2Input, setPartizip2Input, hilfsverbInput, setHilfsverbInput, requiredCaseInput,
     feedback, emptySubmitHint,
@@ -142,7 +142,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
           onNext={nextQuestion}
         />
       ) : currentVerb && modeChoice === 'required_case' ? (
-        <RequiredCaseQuiz verb={currentVerb} srsItem={currentSrsItem} useSRS={useSRS} value={requiredCaseInput} feedback={feedback} onSelect={handleCaseSelect} onNext={nextQuestion} />
+    <RequiredCaseQuiz verb={currentVerb} model={currentCaseModel} complement={currentCaseComplement} srsItem={currentSrsItem} useSRS={useSRS} value={requiredCaseInput} feedback={feedback} onSelect={handleCaseSelect} onNext={nextQuestion} />
       ) : (
         <SRSIdleCard exhausted={selectionReady} />
       )}

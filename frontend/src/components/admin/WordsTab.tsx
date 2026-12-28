@@ -263,7 +263,8 @@ export const WordsTab: React.FC<WordsTabProps> = ({
                   <td className="cell-secondary">
                     {w.plural && <div>Pl: {w.plural}</div>}
                      {w.praeteritum && <div>{w.praeteritum} / {w.partizip2}{w.hilfsverb ? ` (${w.hilfsverb})` : ''}</div>}
-                     {w.requiredCase && <div>Падеж: {({ nominativ: 'Nominativ', akkusativ: 'Akkusativ', dativ: 'Dativ', genitiv: 'Genitiv' } as const)[w.requiredCase]}</div>}
+                      {w.caseModels?.map((model) => <div key={model.id}>{model.construction} ({model.complements.map((item) => `${item.preposition ? `${item.preposition} + ` : ''}${item.grammaticalCase}`).join(', ')})</div>)}
+                      {w.requiredCase && !w.caseModels?.length && <div>Старый падеж: {({ nominativ: 'Nominativ', akkusativ: 'Akkusativ', dativ: 'Dativ', genitiv: 'Genitiv' } as const)[w.requiredCase]}</div>}
                   </td>
                   <td className="td-actions">
                     <div className="row-actions">

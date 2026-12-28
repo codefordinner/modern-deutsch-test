@@ -11,6 +11,19 @@ const hilfsverbSchema = z.union([z.literal('haben'), z.literal('sein'), z.litera
 const requiredCaseSchema = z.union([
   z.enum(REQUIRED_CASES), z.literal(''), z.null(),
 ]).optional();
+const verbCaseModelSchema = z.object({
+  id: z.string().trim().min(1).max(100),
+  construction: z.string().trim().min(1).max(500),
+  exampleDe: z.string().trim().min(1).max(2000),
+  exampleRu: z.string().trim().min(1).max(2000),
+  complements: z.array(z.object({
+    id: z.string().trim().min(1).max(100),
+    target: z.string().trim().min(1).max(200),
+    grammaticalCase: z.enum(REQUIRED_CASES),
+    preposition: z.string().trim().max(100).nullable().optional(),
+  }).strict()).min(1).max(10),
+}).strict();
+export const caseModelsSchema = z.array(verbCaseModelSchema).max(50).optional();
 
 // A word's text fields are all optional strings; the API normalises '' to null.
 export const wordFieldsSchema = {
@@ -31,6 +44,7 @@ export const wordFieldsSchema = {
   praesensIhr: nullableString,
   praesensSie: nullableString,
   requiredCase: requiredCaseSchema,
+  caseModels: caseModelsSchema,
 };
 
 // `partOfSpeech` accepts the five known values plus null/'' for "auto".
@@ -60,6 +74,7 @@ export const createWordSchema = z.object({
   praesensIhr: wordFieldsSchema.praesensIhr,
   praesensSie: wordFieldsSchema.praesensSie,
   requiredCase: wordFieldsSchema.requiredCase,
+  caseModels: wordFieldsSchema.caseModels,
   categoryIds: categoryIdsSchema,
   categoryId: categoryIdSchema,
 });
@@ -85,6 +100,7 @@ export const updateWordSchema = z.object({
   praesensIhr: nullableString,
   praesensSie: nullableString,
   requiredCase: requiredCaseSchema,
+  caseModels: caseModelsSchema,
   categoryIds: categoryIdsSchema,
   categoryId: categoryIdSchema,
 });

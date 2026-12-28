@@ -39,6 +39,19 @@ export const REQUIRED_CASES = Object.freeze([
   "genitiv",
 ] as const);
 export type SharedRequiredCase = (typeof REQUIRED_CASES)[number];
+export interface SharedVerbComplement {
+  id: string;
+  target: string;
+  grammaticalCase: SharedRequiredCase;
+  preposition?: string | null;
+}
+export interface SharedVerbCaseModel {
+  id: string;
+  construction: string;
+  exampleDe: string;
+  exampleRu: string;
+  complements: SharedVerbComplement[];
+}
 export const ADMIN_TABS = Object.freeze([
   "words",
   "categories",
@@ -100,6 +113,7 @@ export interface SharedWord {
   praesensIhr?: string | null;
   praesensSie?: string | null;
   requiredCase?: SharedRequiredCase | null;
+  caseModels?: SharedVerbCaseModel[];
   categoryId: string;
   category?: SharedCategory;
   categories?: SharedCategory[];

@@ -22,7 +22,14 @@ type WordWithCategories = Word & { category: Category; extraCategories: Category
 export function serializeWord<T extends WordWithCategories>(word: T) {
   const { extraCategories, ...rest } = word;
   const categories = [word.category, ...extraCategories.filter((c) => c.id !== word.category.id)];
-  return { ...rest, categories, categoryIds: categories.map((c) => c.id) };
+  let caseModels: import('@sprachfunke/shared').SharedVerbCaseModel[] = [];
+  try {
+    const parsed: unknown = rest.caseModels ? JSON.parse(rest.caseModels) : [];
+    if (Array.isArray(parsed)) caseModels = parsed;
+  } catch {
+    // Keep malformed historical payloads out of the client; the legacy field remains intact.
+  }
+  return { ...rest, caseModels, categories, categoryIds: categories.map((c) => c.id) };
 }
 
 /**

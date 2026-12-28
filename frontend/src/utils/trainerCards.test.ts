@@ -9,6 +9,7 @@ import {
   verbPrefsFromPracticeMode,
 } from './verbCards';
 import { buildWordCards } from './wordCards';
+import { srsKeys } from './srs';
 
 const word = (values: Partial<Word> & Pick<Word, 'id' | 'de' | 'ru'>): Word => ({
   categoryId: 'daily',
@@ -68,15 +69,41 @@ describe('dictionary entries represented in trainer card pools', () => {
     expect(new Set(cards).size).toBe(cards.length);
   });
 
-  it('puts only verbs with a required case into the case quiz', () => {
+  it('keeps legacy single-case records out of training until a verified model is entered', () => {
     const cards = buildVerbCards([
       word({ id: 'helfen', de: 'helfen', ru: 'помогать', partOfSpeech: 'verb', requiredCase: 'dativ' }),
       word({ id: 'lernen-no-case', de: 'lernen', ru: 'учить', partOfSpeech: 'verb' }),
     ]);
 
     const caseCards = selectVerbCards(cards, 'required_case', 'both');
-    expect(caseCards.map(({ verb }) => verb.id)).toEqual(['helfen']);
-    expect(caseCards[0]?.key).toBe('helfen:required_case');
+    expect(caseCards).toEqual([]);
+    expect(srsKeys.verb.requiredCase('helfen')).toBe('helfen:required_case');
+  });
+
+  it('creates one stable question per complement across multiple verified models', () => {
+    const verb = word({
+      id: 'erklaeren', de: 'erklären', ru: 'объяснять', partOfSpeech: 'verb',
+      caseModels: [
+        { id: 'double', construction: 'jemandem etwas erklären', exampleDe: 'Ich erkläre dir die Regel.', exampleRu: 'Я объясняю тебе правило.', complements: [
+          { id: 'recipient', target: 'dir', grammaticalCase: 'dativ' },
+          { id: 'thing', target: 'die Regel', grammaticalCase: 'akkusativ' },
+        ] },
+        { id: 'prep', construction: 'auf etwas warten', exampleDe: 'Ich warte auf den Bus.', exampleRu: 'Я жду автобус.', complements: [
+          { id: 'object', target: 'den Bus', preposition: 'auf', grammaticalCase: 'akkusativ' },
+        ] },
+      ],
+      requiredCase: 'dativ',
+    });
+    const cards = selectVerbCards(buildVerbCards([verb]), 'required_case', 'both');
+    expect(cards.map(({ caseModelId, complementId }) => [caseModelId, complementId])).toEqual([
+      ['double', 'recipient'], ['double', 'thing'], ['prep', 'object'],
+    ]);
+    expect(cards.map(({ key }) => key)).toEqual([
+      'erklaeren:required_case:double:recipient',
+      'erklaeren:required_case:double:thing',
+      'erklaeren:required_case:prep:object',
+    ]);
+    expect(new Set(cards.map(({ key }) => key)).size).toBe(3);
   });
 
   it('filters verbs by selected categories and keeps a multi-category verb once', () => {

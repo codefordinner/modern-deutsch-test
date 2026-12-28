@@ -118,6 +118,7 @@ router.post('/', requireAdmin, validate(createWordSchema), async (req: Request, 
         praesensIhr: body.praesensIhr || null,
         praesensSie: body.praesensSie || null,
         requiredCase: body.requiredCase || null,
+        caseModels: body.caseModels ? JSON.stringify(body.caseModels) : null,
         category: { connect: { id: primaryId } },
         extraCategories: { connect: extraIds.map((id) => ({ id })) },
       },
@@ -186,6 +187,7 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
         ...(body.praesensIhr !== undefined && { praesensIhr: body.praesensIhr || null }),
         ...(body.praesensSie !== undefined && { praesensSie: body.praesensSie || null }),
         ...(body.requiredCase !== undefined && { requiredCase: body.requiredCase || null }),
+        ...(body.caseModels !== undefined && { caseModels: JSON.stringify(body.caseModels) }),
         ...(categoryIds && {
           category: { connect: { id: categoryIds[0] } },
           extraCategories: { set: categoryIds.slice(1).map((id) => ({ id })) },
@@ -254,12 +256,14 @@ router.get('/export', requireAdmin, async (_req: Request, res: Response) => {
       words: words.map((w) => {
         const names = serializeWord(w).categories.map((c) => c.name);
         // One category stays a plain string (as in older exports); several become an array.
-        const entry: Record<string, string | string[]> = { de: w.de, ru: w.ru, category: names.length === 1 ? names[0] : names };
+        const entry: Record<string, unknown> = { de: w.de, ru: w.ru, category: names.length === 1 ? names[0] : names };
         if (w.partOfSpeech) entry.partOfSpeech = w.partOfSpeech;
         for (const field of TEXT_FIELDS) {
           const value = w[field];
           if (value) entry[field] = value;
         }
+        const serialized = serializeWord(w);
+        if (serialized.caseModels.length) entry.caseModels = serialized.caseModels;
         return entry;
       }),
     });

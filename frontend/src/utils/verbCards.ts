@@ -74,6 +74,8 @@ export interface VerbCard {
   pronoun?: PraesensPronoun;
   /** The Präsens form to produce ('praesens') or the form shown to the learner ('infinitive_from_*'). */
   form?: string;
+  caseModelId?: string;
+  complementId?: string;
 }
 
 /** A multiple-choice question needs at least one wrong option, i.e. a second Partizip II form. */
@@ -111,7 +113,14 @@ export function buildVerbCards(verbs: Word[]): VerbCard[] {
     }
   }
   for (const verb of verbs) {
-    if (verb.requiredCase) cards.push({ kind: 'required_case', verb, key: srsKeys.verb.requiredCase(verb.id) });
+    for (const model of verb.caseModels ?? []) {
+      for (const complement of model.complements) {
+        cards.push({
+          kind: 'required_case', verb, caseModelId: model.id, complementId: complement.id,
+          key: srsKeys.verb.caseComplement(verb.id, model.id, complement.id),
+        });
+      }
+    }
   }
   for (const verb of verbs) {
     if (hasPraeteritum(verb)) {

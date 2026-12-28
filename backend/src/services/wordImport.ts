@@ -2,6 +2,8 @@ import { inferPartOfSpeech, isPartOfSpeech } from './partOfSpeech';
 import type { PartOfSpeech } from './partOfSpeech';
 import { normalizeCategoryName } from './wordCategories';
 import { WORD_TEXT_FIELDS } from '@sprachfunke/shared';
+import type { SharedVerbCaseModel } from '@sprachfunke/shared';
+import { caseModelsSchema } from '../validation';
 import { REQUIRED_CASES } from '@sprachfunke/shared';
 
 /**
@@ -33,6 +35,7 @@ export interface ParsedRow {
   categories: string[];
   partOfSpeech: PartOfSpeech | null;
   fields: Partial<Record<TextField, string>>;
+  caseModels?: SharedVerbCaseModel[];
 }
 
 export interface RowError {
@@ -193,6 +196,19 @@ export function normalizeRows(raw: unknown[]): { rows: ParsedRow[]; errors: RowE
       const value = toText(item[field]);
       if (value) fields[field] = value;
     }
+    let caseModels: SharedVerbCaseModel[] | undefined;
+    if (item.caseModels !== undefined) {
+      if (!Array.isArray(item.caseModels)) {
+        errors.push({ row: index, de, message: 'caseModels должен быть массивом моделей управления' });
+        return;
+      }
+      const parsed = caseModelsSchema.safeParse(item.caseModels);
+      if (!parsed.success) {
+        errors.push({ row: index, de, message: 'Некорректные модели управления: проверьте ID, конструкцию, пример и дополнения' });
+        return;
+      }
+      caseModels = parsed.data as SharedVerbCaseModel[];
+    }
 
     if (fields.hilfsverb) {
       const normalized = normalizeHilfsverb(fields.hilfsverb);
@@ -218,6 +234,7 @@ export function normalizeRows(raw: unknown[]): { rows: ParsedRow[]; errors: RowE
       categories: toCategoryNames(item.category ?? item.categoryName ?? item.categories),
       partOfSpeech,
       fields,
+      caseModels,
     });
   });
 

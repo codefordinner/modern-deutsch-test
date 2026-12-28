@@ -139,6 +139,7 @@ export async function importWords(options: WordImportOptions): Promise<WordImpor
             ru: row.ru,
             partOfSpeech: resolvePartOfSpeech(row, [primary, ...extra].map((category) => category.name).join(' '), fallbackPos),
             ...row.fields,
+            ...(row.caseModels && { caseModels: JSON.stringify(row.caseModels) }),
             category: { connect: { id: primary.id } },
             extraCategories: { connect: extra.map((category) => ({ id: category.id })) },
           },

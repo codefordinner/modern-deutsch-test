@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../api/request';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import { wordCategoryIds } from '../../utils/wordCategories';
 import type { PartOfSpeech, Word, Category } from '../../types';
+import type { SharedVerbCaseModel, SharedVerbComplement } from '@sprachfunke/shared';
 import { CategoryPicker } from '../CategoryPicker';
 
 interface WordModalProps {
@@ -29,7 +30,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const [praeteritum, setPraeteritum] = useState(() => word?.praeteritum || '');
   const [partizip2, setPartizip2] = useState(() => word?.partizip2 || '');
   const [hilfsverb, setHilfsverb] = useState<'haben' | 'sein' | ''>(() => word?.hilfsverb ?? '');
-  const [requiredCase, setRequiredCase] = useState<NonNullable<Word['requiredCase']> | ''>(() => word?.requiredCase || '');
+  const requiredCase = word?.requiredCase ?? '';
+  const [caseModels, setCaseModels] = useState<SharedVerbCaseModel[]>(() => word?.caseModels ?? []);
   const [praesensIch, setPraesensIch] = useState(() => word?.praesensIch || '');
   const [praesensDu, setPraesensDu] = useState(() => word?.praesensDu || '');
   const [praesensErSieEs, setPraesensErSieEs] = useState(() => word?.praesensErSieEs || '');
@@ -90,6 +92,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       partizip2: partizip2 || null,
       ...(isVerb ? { hilfsverb: hilfsverb || null } : {}),
       requiredCase: requiredCase || null,
+      caseModels,
       praesensIch: praesensIch || null,
       praesensDu: praesensDu || null,
       praesensErSieEs: praesensErSieEs || null,
@@ -183,10 +186,37 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
           <div className="form-section">
             <div className="form-section-title">Основные формы глагола (для глаголов)</div>
             <div>
-              <label className="field-label field-label--sm" htmlFor="word-required-case">Падеж после глагола</label>
-              <select id="word-required-case" className="text-input w-full" value={requiredCase} onChange={(e) => setRequiredCase(e.target.value as NonNullable<Word['requiredCase']> | '')}>
-                <option value="">Не указан</option><option value="nominativ">Nominativ</option><option value="akkusativ">Akkusativ</option><option value="dativ">Dativ</option><option value="genitiv">Genitiv</option>
-              </select>
+              <span className="field-label field-label--sm">Модели управления (заполняются по проверенным источникам)</span>
+              {caseModels.map((model, modelIndex) => (
+                <div className="form-section" key={model.id}>
+                  <label className="field-label" htmlFor={`case-construction-${model.id}`}>Конструкция</label>
+                  <input id={`case-construction-${model.id}`} className="text-input w-full" value={model.construction} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, construction: e.target.value } : item))} />
+                  <label className="field-label" htmlFor={`case-example-de-${model.id}`}>Пример на немецком</label>
+                  <input id={`case-example-de-${model.id}`} className="text-input w-full" lang="de" value={model.exampleDe} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, exampleDe: e.target.value } : item))} />
+                  <label className="field-label" htmlFor={`case-example-ru-${model.id}`}>Перевод примера</label>
+                  <input id={`case-example-ru-${model.id}`} className="text-input w-full" value={model.exampleRu} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, exampleRu: e.target.value } : item))} />
+                  {model.complements.map((complement, complementIndex) => (
+                    <div className="form-grid-2" key={complement.id}>
+                      <label className="field-label" htmlFor={`case-target-${complement.id}`}>Дополнение в примере
+                        <input id={`case-target-${complement.id}`} className="text-input w-full" value={complement.target} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, complements: item.complements.map((part, i) => i === complementIndex ? { ...part, target: e.target.value } : part) } : item))} />
+                      </label>
+                      <label className="field-label" htmlFor={`case-prep-${complement.id}`}>Предлог (необязательно)
+                        <input id={`case-prep-${complement.id}`} className="text-input w-full" value={complement.preposition ?? ''} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, complements: item.complements.map((part, i) => i === complementIndex ? { ...part, preposition: e.target.value || null } : part) } : item))} />
+                      </label>
+                      <label className="field-label" htmlFor={`case-value-${complement.id}`}>Падеж
+                        <select id={`case-value-${complement.id}`} className="text-input w-full" value={complement.grammaticalCase} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, complements: item.complements.map((part, i) => i === complementIndex ? { ...part, grammaticalCase: e.target.value as SharedVerbComplement['grammaticalCase'] } : part) } : item))}>
+                          <option value="nominativ">Nominativ</option><option value="akkusativ">Akkusativ</option><option value="dativ">Dativ</option><option value="genitiv">Genitiv</option>
+                        </select>
+                      </label>
+                      <button type="button" className="btn-secondary" aria-label="Удалить дополнение" onClick={() => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, complements: item.complements.filter((_, i) => i !== complementIndex) } : item))}>Удалить дополнение</button>
+                    </div>
+                  ))}
+                  <button type="button" className="btn-secondary" onClick={() => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, complements: [...item.complements, { id: crypto.randomUUID(), target: '', grammaticalCase: 'akkusativ' }] } : item))}>Добавить дополнение</button>
+                  <button type="button" className="btn-secondary" aria-label={`Удалить модель ${modelIndex + 1}`} onClick={() => setCaseModels((items) => items.filter((_, index) => index !== modelIndex))}>Удалить модель</button>
+                </div>
+              ))}
+              <button type="button" className="btn-secondary" onClick={() => setCaseModels((items) => [...items, { id: crypto.randomUUID(), construction: '', exampleDe: '', exampleRu: '', complements: [{ id: crypto.randomUUID(), target: '', grammaticalCase: 'akkusativ' }] }])}>Добавить модель управления</button>
+              {requiredCase && <p className="field-label--xs">Старый падеж {requiredCase} сохранён отдельно; он не преобразован в модель без проверенного примера.</p>}
             </div>
             <div className="form-grid-3 form-row">
               <div>

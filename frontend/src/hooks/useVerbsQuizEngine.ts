@@ -236,14 +236,17 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
 
   const handleCaseSelect = (selectedCase: string) => {
     if (feedback) return;
-    if (!card || card.kind !== 'required_case' || !card.verb.requiredCase) return;
+    if (!card || card.kind !== 'required_case') return;
     const labels: Record<string, string> = { nominativ: 'Nominativ', akkusativ: 'Akkusativ', dativ: 'Dativ', genitiv: 'Genitiv' };
     const questions: Record<string, string> = { nominativ: 'кто? что?', akkusativ: 'кого? что?', dativ: 'кому? чему?', genitiv: 'кого? чего?' };
-    const expected = card.verb.requiredCase;
+    const model = card.verb.caseModels?.find((item) => item.id === card.caseModelId);
+    const complement = model?.complements.find((item) => item.id === card.complementId);
+    const expected = complement?.grammaticalCase ?? card.verb.requiredCase;
+    if (!expected) return;
     const ok = selectedCase === expected;
     setRequiredCaseInput(selectedCase);
     const expectedWithQuestions = `${labels[expected]} — вопросы: ${questions[expected]}`;
-    setFeedback({ isCorrect: ok, message: `${card.verb.de} → ${expectedWithQuestions}`, checks: [{ user: labels[selectedCase], expected: expectedWithQuestions, isCorrect: ok, label: 'case', kind: 'case' }] });
+    setFeedback({ isCorrect: ok, message: `${model?.construction ?? card.verb.de} → ${expectedWithQuestions}`, checks: [{ user: labels[selectedCase], expected: expectedWithQuestions, isCorrect: ok, label: 'case', kind: 'case' }] });
     recordResult(ok);
   };
 
@@ -275,6 +278,8 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     useSRS, setUseSRS, srsMap, poolKeys, resetSRS,
     // current question
     currentVerb,
+    currentCaseModel: card?.kind === 'required_case' ? card.verb.caseModels?.find((item) => item.id === card.caseModelId) : undefined,
+    currentCaseComplement: card?.kind === 'required_case' ? card.verb.caseModels?.find((item) => item.id === card.caseModelId)?.complements.find((item) => item.id === card.complementId) : undefined,
     currentPronoun: card?.pronoun ?? '',
     currentPraesensType: (card?.kind === 'praesens' ? 'praesens' : 'form_to_infinitive') as 'praesens' | 'form_to_infinitive',
     currentFormText: isReverse ? (card.form ?? '') : '',

@@ -100,6 +100,8 @@ export const srsKeys = {
     /** "Тест": pick the right Partizip II. */
     multipleChoice: (verbId: string) => `${verbId}:multiple_choice`,
     requiredCase: (verbId: string) => `${verbId}:required_case`,
+    caseComplement: (verbId: string, modelId: string, complementId: string) =>
+      `${verbId}:required_case:${encodeURIComponent(modelId)}:${encodeURIComponent(complementId)}`,
     /**
      * "Форма → Инфинитив". Präsens-sourced cards carry the pronoun (and keep
      * the original key format so old progress survives); Präteritum and
