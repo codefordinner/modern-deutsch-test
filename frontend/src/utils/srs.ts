@@ -156,7 +156,7 @@ export function updateSRS(
     streak: nextStreak,
     mistakes: (current?.mistakes || 0) + (isCorrect ? 0 : 1),
     lastReviewed: now.toISOString(),
-    nextReview: new Date(now.getTime() + daysUntilNext * DAY_MS).toISOString(),
+    nextReview: isCorrect ? new Date(now.getTime() + daysUntilNext * DAY_MS).toISOString() : now.toISOString(),
   };
   if (promotedOn) record.promotedOn = promotedOn;
 

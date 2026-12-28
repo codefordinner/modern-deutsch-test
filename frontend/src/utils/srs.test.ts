@@ -34,7 +34,7 @@ describe('Leitner SRS algorithm', () => {
 
     expect(failed.card).toMatchObject({ box: 3, streak: 0, mistakes: 2 });
     expect(original.card).toMatchObject({ box: 4, streak: 3, mistakes: 1 });
-    expect(failed.card.nextReview).toBe(new Date(now.getTime() + 7 * day).toISOString());
+    expect(failed.card.nextReview).toBe(now.toISOString());
   });
 
   it('never lowers a failed card below box one', () => {
@@ -42,7 +42,7 @@ describe('Leitner SRS algorithm', () => {
     const failed = updateSRS(records, 'card', false, now);
 
     expect(failed.card).toMatchObject({ box: 1, streak: 0, mistakes: 1 });
-    expect(failed.card.nextReview).toBe(new Date(now.getTime() + day).toISOString());
+    expect(failed.card.nextReview).toBe(now.toISOString());
   });
 
   it('marks new, failed, malformed-date and elapsed cards due, but respects future reviews', () => {
