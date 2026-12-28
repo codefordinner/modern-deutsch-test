@@ -397,11 +397,13 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
           );
           return;
         }
-        const rows = (result.result ?? []) as Array<{
+        const checkResult = result.result as { rows?: Array<{
           id: string;
           issues?: Array<{ field?: string; message?: string }>;
           correctionsApplied?: number;
-        }>;
+        }>; skippedIds?: string[] } | null;
+        const rows = checkResult?.rows ?? [];
+        const skipped = checkResult?.skippedIds ?? [];
         const corrections = rows.reduce(
           (sum, row) => sum + (row.correctionsApplied ?? 0),
           0,
@@ -427,13 +429,16 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
         const duplicateSummary = duplicateWords.length
           ? ` Конфликты немецких форм (${duplicateWords.length}): ${duplicateWords.slice(0, 6).join(", ")}${duplicateWords.length > 6 ? ", …" : ""}. Исправления конфликтующих форм не применены.`
           : "";
+        const skippedSummary = skipped.length
+          ? ` Не обработаны (${skipped.length}), ID: ${skipped.slice(0, 8).join(", ")}${skipped.length > 8 ? ", …" : ""}.`
+          : "";
         const summary =
           corrections > 0
-            ? `Проверка завершена: автоматически исправлено полей — ${corrections}. Найдено замечаний: ${problems}.${duplicateSummary}`
+            ? `Проверка завершена: автоматически исправлено полей — ${corrections}. Найдено замечаний: ${problems}.${duplicateSummary}${skippedSummary}`
             : problems > 0
-              ? `Проверка завершена: безопасных исправлений нет, найдено замечаний — ${problems}.${duplicateSummary}`
-              : "Проверка завершена: проблем не найдено.";
-        showToast(summary, duplicateWords.length ? "info" : "success");
+              ? `Проверка завершена: безопасных исправлений нет, найдено замечаний — ${problems}.${duplicateSummary}${skippedSummary}`
+              : `Проверка завершена: проблем не найдено.${skippedSummary}`;
+        showToast(summary, duplicateWords.length || skipped.length ? "info" : "success");
         refreshAll();
       });
       return true;

@@ -368,7 +368,7 @@ function parseWordCheckCorrections(value: unknown): WordCheckCorrection[] {
   });
 }
 
-export async function checkWordsWithAI(words: AiWordInput[], onProgress?: (completed: number) => Promise<void> | void): Promise<WordCheckResult[]> {
+export async function checkWordsWithAI(words: AiWordInput[], onProgress?: (completed: number) => Promise<void> | void): Promise<{ results: WordCheckResult[]; skippedIds: string[] }> {
   const generated = await generateBatchJson(
     AI_PROFILE_WORD_CHECK,
     words,
@@ -403,5 +403,6 @@ export async function checkWordsWithAI(words: AiWordInput[], onProgress?: (compl
     return [{ id: row.id, issues, corrections: parseWordCheckCorrections(row.corrections) }];
   });
   for (const trace of generated.traces) await recordGeminiSuccess(trace);
-  return checked;
+  const checkedIds = new Set(checked.map((item) => item.id));
+  return { results: checked, skippedIds: words.filter((word) => !checkedIds.has(word.id)).map((word) => word.id) };
 }
