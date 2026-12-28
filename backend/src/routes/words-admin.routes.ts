@@ -17,6 +17,7 @@ import { WORD_INCLUDE, serializeWord } from '../services/wordCategories';
 import { checkWordsWithAI, detectRequiredCases, redistributeCategories } from '../services/aiSettings';
 import type { WordCheckField } from '../services/aiSettings';
 import { REQUIRED_CASES } from '@sprachfunke/shared';
+import type { SharedVerbCaseModel } from '@sprachfunke/shared';
 import { recordAIError } from '../services/aiErrorLog';
 import { AIServiceError } from '../services/aiErrorLog';
 import { rateLimit } from 'express-rate-limit';
@@ -304,14 +305,16 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
       return res.status(400).json({ error: 'Нужны keepId и removeIds' });
     }
 
-    const keeper = await prisma.word.findUnique({ where: { id: keepId }, include: WORD_INCLUDE });
-    if (!keeper) return res.status(404).json({ error: 'Слово не найдено' });
+    const keeperRow = await prisma.word.findUnique({ where: { id: keepId }, include: WORD_INCLUDE });
+    if (!keeperRow) return res.status(404).json({ error: 'Слово не найдено' });
+    const keeper = serializeWord(keeperRow);
 
-    const removed = await prisma.word.findMany({
+    const removedRows = await prisma.word.findMany({
       where: { id: { in: removeIds } },
       include: WORD_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });
+    const removed = removedRows.map(serializeWord);
     if (removed.length !== removeIds.length) return res.status(404).json({ error: 'Некоторые слова не найдены' });
     const keeperKey = duplicateKey(keeper.de);
     if (removed.some((w) => duplicateKey(w.de) !== keeperKey)) {
@@ -324,12 +327,16 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
       const donor = removed.find((w) => w[field]);
       if (donor?.[field]) patch[field] = donor[field] as string;
     }
+    const caseModels = new Map<string, SharedVerbCaseModel>();
+    for (const model of [...(keeper.caseModels ?? []), ...removed.flatMap((word) => word.caseModels ?? [])]) {
+      if (!caseModels.has(model.id)) caseModels.set(model.id, model);
+    }
 
     // Union of the categories: the kept word's primary stays primary, everything else becomes additional.
     const allCategoryIds = new Set<string>([keeper.categoryId]);
     for (const w of [keeper, ...removed]) {
       allCategoryIds.add(w.categoryId);
-      w.extraCategories.forEach((c) => allCategoryIds.add(c.id));
+      w.categories.forEach((category) => allCategoryIds.add(category.id));
     }
     allCategoryIds.delete(keeper.categoryId);
 
@@ -356,6 +363,7 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
             data: {
               normalizedDe: keeperKey,
               ...(patch as Prisma.WordUpdateInput),
+              caseModels: JSON.stringify([...caseModels.values()]),
               extraCategories: { set: [...allCategoryIds].map((id) => ({ id })) },
             },
           });

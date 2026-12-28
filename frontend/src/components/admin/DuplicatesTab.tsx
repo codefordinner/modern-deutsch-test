@@ -15,9 +15,11 @@ interface DuplicatesTabProps {
 const FIELDS: (keyof Word)[] = [
   'hint', 'partOfSpeech', 'plural', 'feminine', 'praeteritum', 'partizip2', 'hilfsverb',
   'praesensIch', 'praesensDu', 'praesensErSieEs', 'praesensWir', 'praesensIhr', 'praesensSie',
+  'exampleDe', 'exampleRu',
 ];
 
-const filledCount = (word: Word) => FIELDS.filter((f) => Boolean(word[f])).length;
+const filledCount = (word: Word) =>
+  FIELDS.filter((field) => Boolean(word[field])).length + (word.caseModels?.length ? 1 : 0);
 
 /** The most complete entry; on a tie the oldest one (the server lists them oldest first). */
 function defaultKeeper(words: Word[]): string {
