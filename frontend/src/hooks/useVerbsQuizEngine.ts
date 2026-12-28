@@ -161,7 +161,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     }
     setEmptySubmitCount(0);
     const expected = card.form ?? '';
-    const ok = answersMatch(userInput, expected, currentMatchOptions());
+    const ok = answersMatch(userInput, [expected, `${card.pronoun} ${expected}`], currentMatchOptions());
     setFeedback({
       isCorrect: ok,
       message: `Верно: ${card.pronoun} ${expected}`,
