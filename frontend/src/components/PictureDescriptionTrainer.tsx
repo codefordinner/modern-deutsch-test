@@ -158,12 +158,14 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       if (job.status === 'completed' && job.result?.type === 'format') {
         if (job.result.pictureId === pictureId && !answerRef.current.trim()) {
           setIsRevealed(true);
+          setIsFinished(true);
           setAnswer(job.result.answer);
           answerRef.current = job.result.answer;
         }
       }
       if (job.status === 'failed') {
         setIsRevealed(true);
+        setIsFinished(true);
         setJobStatus('failed');
         setJobError(pictureJobError(job.error).message);
         if (job.operation === 'picture-format') reportError(pictureJobError(job.error), 'Не удалось восстановить обработку диктовки');
@@ -258,6 +260,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       }
     } catch (error) {
       if ((error as Error)?.name !== 'AbortError') {
+        setIsFinished(true);
         setJobStatus('failed');
         setJobError(error instanceof Error ? error.message : 'Проверка не завершилась. Текст ответа сохранён — попробуйте отправить его ещё раз.');
         reportError(error, 'Не удалось проверить описание');
