@@ -6,7 +6,7 @@ import type { ImportPreview, ImportResult } from '../../api/adminWords';
 import { invalidateQueries } from '../../api/queryCache';
 import { CATEGORIES_KEY, WORDS_KEY } from '../../hooks/useDictionary';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
-import type { Category, PartOfSpeech } from '../../types';
+import type { Category, PartOfSpeech, Word } from '../../types';
 import { categoryDisplayLabel, orderCategoriesHierarchically } from '../../utils/wordCategories';
 
 interface ImportReviewCardProps {
@@ -24,6 +24,7 @@ interface EditableRow {
   category: string;
   partOfSpeech: PartOfSpeech | '';
   fields: Record<string, string>;
+  caseModels: Word['caseModels'];
 }
 
 /** "Еда | Дом" → ["Еда", "Дом"] */
@@ -70,6 +71,7 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
           category: r.category,
           partOfSpeech: r.partOfSpeech ?? '',
           fields: r.fields,
+          caseModels: r.caseModels ?? [],
         }))
       );
     } catch (e) {
@@ -116,6 +118,7 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
             // One name stays a string; several go as an array (one word, several categories).
             category: names.length === 0 ? undefined : names.length === 1 ? names[0] : names,
             partOfSpeech: r.partOfSpeech || undefined,
+            caseModels: r.caseModels,
             ...r.fields,
           };
         }),

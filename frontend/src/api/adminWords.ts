@@ -27,7 +27,7 @@ export interface ImportOptions { data: string; defaultCategoryId?: string; partO
 export interface ImportRowError { row: number; de?: string; message: string }
 export interface ImportResult { success: boolean; dryRun: boolean; total: number; importedCount: number; duplicates: string[]; errors: ImportRowError[]; newCategories: string[] }
 export const importWords = (options: ImportOptions) => request<ImportResult>('/words/import', { method: 'POST', body: options, auth: true });
-export interface ImportPreviewRow { index: number; de: string; ru: string; category: string; partOfSpeech: PartOfSpeech | null; fields: Record<string, string>; status: 'ok' | 'duplicate' }
+export interface ImportPreviewRow { index: number; de: string; ru: string; category: string; partOfSpeech: PartOfSpeech | null; fields: Record<string, string>; caseModels: Word['caseModels']; status: 'ok' | 'duplicate' }
 export interface ImportPreview { rows: ImportPreviewRow[]; errors: ImportRowError[]; categories: { name: string; icon?: string; color?: string }[]; total: number }
 export const previewImport = (options: { data: string; defaultCategoryId?: string; partOfSpeech?: PartOfSpeech }) => request<ImportPreview>('/words/import/preview', { method: 'POST', body: options, auth: true });
 export interface WordsExport { version: number; exportedAt: string; categories: { name: string; icon?: string | null; color?: string | null }[]; words: Record<string, string>[] }

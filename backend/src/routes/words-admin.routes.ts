@@ -439,6 +439,7 @@ router.post('/import/preview', requireAdmin, async (req: Request, res: Response)
         category: names.join(' | '),
         partOfSpeech: resolvePartOfSpeech(row, names.join(' '), fallback),
         fields: row.fields,
+        caseModels: row.caseModels ?? [],
         status,
       };
     });
