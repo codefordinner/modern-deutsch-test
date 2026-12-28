@@ -123,13 +123,21 @@ describe('score and daily counter sync', () => {
 
   it('daily counter: same day keeps the maximum, a later day wins', () => {
     const a = emptySyncData();
-    a.daily = { day: '2026-03-10', count: 4 };
+    a.daily = { day: '2026-03-10', count: 4, updatedAt: 1 };
     const b = emptySyncData();
-    b.daily = { day: '2026-03-10', count: 7 };
+    b.daily = { day: '2026-03-10', count: 7, updatedAt: 1 };
     const next = emptySyncData();
-    next.daily = { day: '2026-03-11', count: 1 };
-    expect(mergeSyncData(a, b).daily).toEqual({ day: '2026-03-10', count: 7 });
-    expect(mergeSyncData(next, a).daily).toEqual({ day: '2026-03-11', count: 1 });
+    next.daily = { day: '2026-03-11', count: 1, updatedAt: 2 };
+    expect(mergeSyncData(a, b).daily).toEqual({ day: '2026-03-10', count: 7, updatedAt: 1 });
+    expect(mergeSyncData(next, a).daily).toEqual({ day: '2026-03-11', count: 1, updatedAt: 2 });
+  });
+
+  it('a newer daily reset beats an older snapshot from another device', () => {
+    const reset = emptySyncData();
+    reset.daily = { day: '', count: 0, updatedAt: 20 };
+    const stale = emptySyncData();
+    stale.daily = { day: '2026-03-10', count: 17, updatedAt: 10 };
+    expect(mergeSyncData(reset, stale).daily).toEqual(reset.daily);
   });
 
   it('clamps impossible scores and ignores junk', () => {
@@ -139,6 +147,6 @@ describe('score and daily counter sync', () => {
     });
     expect(data.scores.words).toEqual({ correct: 10, total: 10, streak: 7, bestStreak: 7, updatedAt: 5 });
     expect(data.scores.verbs).toEqual(emptySyncData().scores.verbs);
-    expect(data.daily).toEqual({ day: '', count: 0 });
+    expect(data.daily).toEqual({ day: '', count: 0, updatedAt: 0 });
   });
 });

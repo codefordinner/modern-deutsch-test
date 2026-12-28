@@ -135,8 +135,8 @@ function writeLocal(data: SrsSyncData, previous: SrsSyncData, force = false): bo
     }
   }
 
-  if (force || data.daily.day !== previous.daily.day || data.daily.count !== previous.daily.count) {
-    applySyncedDailyProgress(data.daily.day, data.daily.count, force);
+  if (force || data.daily.day !== previous.daily.day || data.daily.count !== previous.daily.count || data.daily.updatedAt !== previous.daily.updatedAt) {
+    applySyncedDailyProgress(data.daily.day, data.daily.count, data.daily.updatedAt, force);
   }
 
   try {
@@ -219,7 +219,7 @@ export function prepareLearnerSyncUser(userId: string): void {
   if (storedUserId && storedUserId !== userId) {
     clearAccountTrainerSettings(storedUserId);
     clearLocalSyncedData();
-    applySyncedDailyProgress('', 0, true);
+    applySyncedDailyProgress('', 0, 0, true);
     window.dispatchEvent(new Event(SRS_SYNCED_EVENT));
     forceReplaceForUserId = userId;
   }

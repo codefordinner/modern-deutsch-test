@@ -14,7 +14,7 @@ export type SyncScoreTrainer = (typeof SYNC_SCORE_TRAINERS)[number];
 export interface SyncRecord { box: number; streak: number; mistakes: number; lastReviewed: string; nextReview: string; promotedOn?: string }
 export type SyncMap = Record<string, SyncRecord>;
 export interface SyncScore { correct: number; total: number; streak: number; bestStreak: number; updatedAt: number }
-export interface SyncDaily { day: string; count: number }
+export interface SyncDaily { day: string; count: number; updatedAt: number }
 export interface SyncData {
   srs: Record<SyncTrainer, SyncMap>;
   resetAt: Record<SyncTrainer, number>;

@@ -174,7 +174,7 @@ export interface SharedSyncData {
     trainerPrefs: SharedTrainerPrefs;
   };
   scores: Record<ScoreTrainer, SharedScore>;
-  daily: { day: string; count: number };
+  daily: { day: string; count: number; updatedAt: number };
   onboardingSeen: boolean;
 }
 
@@ -233,7 +233,7 @@ export function emptySyncData(): SharedSyncData {
       verbs: emptyScore(),
       pronouns: emptyScore(),
     },
-    daily: { day: "", count: 0 },
+    daily: { day: "", count: 0, updatedAt: 0 },
     onboardingSeen: false,
   };
 }
@@ -303,8 +303,8 @@ function sanitizeDaily(raw: unknown): SharedSyncData["daily"] {
   return isRecord(raw) &&
     typeof raw.day === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(raw.day)
-    ? { day: raw.day, count: counter(raw.count) }
-    : { day: "", count: 0 };
+      ? { day: raw.day, count: counter(raw.count), updatedAt: count(raw.updatedAt) }
+      : { day: "", count: 0, updatedAt: 0 };
 }
 
 export function sanitizeSyncData(raw: unknown): SharedSyncData {
@@ -452,9 +452,11 @@ const mergeDaily = (
   a: SharedSyncData["daily"],
   b: SharedSyncData["daily"],
 ): SharedSyncData["daily"] =>
-  a.day === b.day
-    ? { day: a.day, count: Math.max(a.count, b.count) }
-    : { ...(a.day > b.day ? a : b) };
+  a.updatedAt !== b.updatedAt && Math.max(a.updatedAt, b.updatedAt) > 0
+    ? { ...(a.updatedAt > b.updatedAt ? a : b) }
+    : a.day === b.day
+      ? { ...a, count: Math.max(a.count, b.count) }
+      : { ...(a.day > b.day ? a : b) };
 
 export function mergeSyncData(
   a: SharedSyncData,

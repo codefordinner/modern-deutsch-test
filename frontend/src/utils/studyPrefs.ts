@@ -78,6 +78,7 @@ export function useStudyPrefs(): [StudyPrefs, typeof setStudyPrefs] {
 interface DailyProgress {
   day: string;
   count: number;
+  updatedAt: number;
 }
 
 function loadDaily(): DailyProgress {
@@ -87,13 +88,13 @@ function loadDaily(): DailyProgress {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<DailyProgress>;
       if (parsed.day === today && Number.isInteger(parsed.count) && (parsed.count as number) >= 0) {
-        return { day: today, count: parsed.count as number };
+        return { day: today, count: parsed.count as number, updatedAt: Number.isFinite(parsed.updatedAt) ? Number(parsed.updatedAt) : 0 };
       }
     }
   } catch {
     // fall through to a fresh day
   }
-  return { day: today, count: 0 };
+  return { day: today, count: 0, updatedAt: 0 };
 }
 
 let daily: DailyProgress = loadDaily();
@@ -113,15 +114,15 @@ export function getDailyCount(): number {
 }
 
 /** Today's counter together with its day, for the cross-device sync. */
-export function getDailyProgress(): { day: string; count: number } {
+export function getDailyProgress(): { day: string; count: number; updatedAt: number } {
   const today = localDayKey(new Date());
-  return daily.day === today ? { day: today, count: daily.count } : { day: today, count: 0 };
+  return daily.day === today ? { day: today, count: daily.count, updatedAt: daily.updatedAt ?? 0 } : { day: today, count: 0, updatedAt: 0 };
 }
 
 export function incrementDailyCount(): void {
   const today = localDayKey(new Date());
   const count = getDailyCount() + 1;
-  daily = { day: today, count };
+  daily = { day: today, count, updatedAt: Date.now() };
   persistDaily();
   notify();
 }
@@ -130,16 +131,16 @@ export function incrementDailyCount(): void {
  * Applies "answers today" received from another device: only for the current local day and only
  * upwards (the counter never decreases), so answers given here are never lost.
  */
-export function applySyncedDailyProgress(day: string, count: number, replace = false): void {
+export function applySyncedDailyProgress(day: string, count: number, updatedAt = 0, replace = false): void {
   if (replace) {
-    daily = { day, count };
+    daily = { day, count, updatedAt };
     persistDaily();
     notify();
     return;
   }
   if (day !== localDayKey(new Date())) return;
-  if (count <= getDailyCount()) return;
-  daily = { day, count };
+  if (updatedAt <= (daily.updatedAt ?? 0) && count <= getDailyCount()) return;
+  daily = { day, count: updatedAt > (daily.updatedAt ?? 0) ? count : Math.max(count, getDailyCount()), updatedAt: Math.max(updatedAt, daily.updatedAt ?? 0) };
   persistDaily();
   notify();
 }

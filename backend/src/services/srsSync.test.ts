@@ -27,15 +27,15 @@ test('on equal timestamps the score with more answers wins in either order', () 
 
 test('daily counter: same day keeps the maximum, a later day replaces an earlier one', () => {
   const a = emptySyncData();
-  a.daily = { day: '2026-03-10', count: 4 };
+  a.daily = { day: '2026-03-10', count: 4, updatedAt: 1 };
   const b = emptySyncData();
-  b.daily = { day: '2026-03-10', count: 7 };
+  b.daily = { day: '2026-03-10', count: 7, updatedAt: 1 };
   const next = emptySyncData();
-  next.daily = { day: '2026-03-11', count: 1 };
+  next.daily = { day: '2026-03-11', count: 1, updatedAt: 2 };
 
-  assert.deepEqual(mergeSyncData(a, b).daily, { day: '2026-03-10', count: 7 });
-  assert.deepEqual(mergeSyncData(a, next).daily, { day: '2026-03-11', count: 1 });
-  assert.deepEqual(mergeSyncData(next, a).daily, { day: '2026-03-11', count: 1 });
+  assert.deepEqual(mergeSyncData(a, b).daily, { day: '2026-03-10', count: 7, updatedAt: 1 });
+  assert.deepEqual(mergeSyncData(a, next).daily, { day: '2026-03-11', count: 1, updatedAt: 2 });
+  assert.deepEqual(mergeSyncData(next, a).daily, { day: '2026-03-11', count: 1, updatedAt: 2 });
 });
 
 test('sanitizing clamps impossible scores and ignores junk', () => {
@@ -45,5 +45,5 @@ test('sanitizing clamps impossible scores and ignores junk', () => {
   });
   assert.deepEqual(data.scores.words, { correct: 10, total: 10, streak: 7, bestStreak: 7, updatedAt: 5 });
   assert.deepEqual(data.scores.verbs, emptySyncData().scores.verbs);
-  assert.deepEqual(data.daily, { day: '', count: 0 });
+  assert.deepEqual(data.daily, { day: '', count: 0, updatedAt: 0 });
 });

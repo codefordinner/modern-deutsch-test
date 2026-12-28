@@ -36,6 +36,7 @@ export interface SyncScore {
 export interface SyncDaily {
   day: string;
   count: number;
+  updatedAt: number;
 }
 
 /** The SRS snapshot exchanged with the server: progress per trainer + the time of its last reset (ms, 0 = never). */

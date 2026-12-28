@@ -41,10 +41,16 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   });
   assert.equal(reset.status, 200);
   const resetProgress = await prisma.learnerProgress.findUniqueOrThrow({ where: { userId: learner.id } });
-  const resetData = JSON.parse(resetProgress.data) as { resetAt: Record<string, number>; scores: Record<string, { total: number; updatedAt: number }> };
+  const resetData = JSON.parse(resetProgress.data) as { resetAt: Record<string, number>; scores: Record<string, { total: number; updatedAt: number }>; settings: { dailyGoal: number; updatedAt: number; trainerPrefsUpdatedAt: number }; daily: { day: string; count: number; updatedAt: number } };
   assert.ok(resetProgress.revision > 0);
   assert.ok(Object.values(resetData.resetAt).every((value) => value > 0));
   assert.ok(Object.values(resetData.scores).every((score) => score.total === 0 && score.updatedAt > 0));
+  assert.equal(resetProgress.dailyGoal, 0);
+  assert.equal(resetProgress.dailyDay, null);
+  assert.equal(resetProgress.dailyCount, 0);
+  assert.equal(resetData.settings.dailyGoal, 0);
+  assert.ok(resetData.settings.updatedAt > 0 && resetData.settings.trainerPrefsUpdatedAt > 0);
+  assert.deepEqual(resetData.daily, { day: '', count: 0, updatedAt: resetData.settings.updatedAt });
 
   const banned = await fetch(`${base}/api/users/${learner.id}/ban`, {
     method: 'PATCH', headers: { ...originHeaders(base), Cookie: adminCookie }, body: JSON.stringify({ isBanned: true }),
