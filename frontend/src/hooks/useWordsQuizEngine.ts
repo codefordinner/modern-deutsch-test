@@ -43,7 +43,7 @@ const DEFAULT_SETTINGS: WordsSettings = {
   enablePlural: false,
   enableFeminine: false,
 };
-const sanitizeDirection = oneOf<DirectionMode>(['ru_to_de', 'de_to_ru', 'mixed'], DEFAULT_SETTINGS.directionMode);
+const sanitizeDirection = oneOf<DirectionMode>(['ru_to_de', 'de_to_ru', 'mixed', 'de_to_ru_audio'], DEFAULT_SETTINGS.directionMode);
 
 function sanitizeSettings(raw: unknown): WordsSettings {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;

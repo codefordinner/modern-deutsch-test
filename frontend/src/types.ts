@@ -58,7 +58,7 @@ export interface SyncSettings {
   updatedAt: number;
   trainerPrefsUpdatedAt: number;
   trainerPrefs: {
-    words: { directionMode: 'ru_to_de' | 'de_to_ru' | 'mixed'; requireArticle: boolean; enableBase: boolean; enablePlural: boolean; enableFeminine: boolean };
+    words: { directionMode: 'ru_to_de' | 'de_to_ru' | 'mixed' | 'de_to_ru_audio'; requireArticle: boolean; enableBase: boolean; enablePlural: boolean; enableFeminine: boolean };
     numbers: { directionMode: 'de_to_num' | 'num_to_de' | 'mixed'; range: NumberRangeSettings };
     verbs: { mode: 'praesens' | 'stammformen' | 'multiple_choice' | 'required_case'; praesensSubMode: 'praesens' | 'form_to_infinitive' | 'both' };
     time: { displayMode: 'analog' | 'digital' | 'both'; stepMode: 'any' | '5min' };
@@ -119,7 +119,7 @@ export interface Feedback {
 
 // ---- Trainer card dimensions (shared by the trainers and the SRS screens) ----
 
-export type WordDirection = 'ru_to_de' | 'de_to_ru';
+export type WordDirection = 'ru_to_de' | 'de_to_ru' | 'de_to_ru_audio';
 export type WordFormType = 'base' | 'plural' | 'feminine';
 
 /**

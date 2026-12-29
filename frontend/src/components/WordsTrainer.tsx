@@ -127,7 +127,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
       ) : currentWord ? (
         <WordsQuizCard
           key={cardRevision}
-          currentWord={currentWord} direction={activeDirection} formType={currentFormType}
+          currentWord={currentWord} direction={activeDirection === 'de_to_ru_audio' ? 'de_to_ru' : activeDirection} formType={currentFormType}
           audioMode={directionMode === 'de_to_ru_audio'}
           srsItem={currentSrsItem} useSRS={useSRS} emptySubmitHint={emptySubmitHint}
           userInput={userInput} feedback={feedback} hint={hint} onHint={requestHint} onInputChange={handleInputChange}

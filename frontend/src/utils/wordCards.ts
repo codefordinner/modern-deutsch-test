@@ -34,7 +34,7 @@ export function buildWordCards(words: Word[], f: WordCardFilters): WordCard[] {
   if (f.selectedCats.length === 0) return [];
   const directions: WordDirection[] = f.directionMode === 'mixed'
     ? ['ru_to_de', 'de_to_ru']
-    : [f.directionMode === 'de_to_ru_audio' ? 'de_to_ru' : f.directionMode];
+    : [f.directionMode];
 
   const cards: WordCard[] = [];
   for (const word of words) {

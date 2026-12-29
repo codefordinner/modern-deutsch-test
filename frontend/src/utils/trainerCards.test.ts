@@ -42,7 +42,7 @@ describe('dictionary entries represented in trainer card pools', () => {
       directionMode: 'de_to_ru_audio', selectedCats: ['all'], enableBase: true, enablePlural: false, enableFeminine: false,
     });
 
-    expect(cards.map(({ direction, key }) => [direction, key])).toEqual([['de_to_ru', 'book:de_to_ru:base']]);
+    expect(cards.map(({ direction, key }) => [direction, key])).toEqual([['de_to_ru_audio', 'book:de_to_ru_audio:base']]);
   });
 
   it('includes all available verb forms in their modes and does not fabricate missing conjugations', () => {
