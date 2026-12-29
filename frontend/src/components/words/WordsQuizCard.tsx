@@ -156,19 +156,24 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
       {feedback && settings.showWordExample && (currentWord.exampleDe || currentWord.exampleRu) && (
         <div className="word-example" aria-label="Пример употребления">
           {currentWord.exampleDe && (
-            settings.showWordExampleTranslation || !currentWord.exampleRu ? (
-              <div lang="de">{currentWord.exampleDe}</div>
-            ) : (
-              <button
-                type="button"
-                className="word-example-trigger"
-                lang="de"
-                aria-expanded={exampleTranslationRevealed}
-                onClick={() => setRevealedExampleWordId(exampleTranslationRevealed ? null : currentWord.id)}
-              >
-                {currentWord.exampleDe}
+            <div className="word-example-german">
+              {settings.showWordExampleTranslation || !currentWord.exampleRu ? (
+                <span lang="de">{currentWord.exampleDe}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="word-example-trigger"
+                  lang="de"
+                  aria-expanded={exampleTranslationRevealed}
+                  onClick={() => setRevealedExampleWordId(exampleTranslationRevealed ? null : currentWord.id)}
+                >
+                  {currentWord.exampleDe}
+                </button>
+              )}
+              <button type="button" className="icon-btn" onClick={() => speakGerman(currentWord.exampleDe!, 'sentence')} title="Озвучить пример" aria-label="Озвучить пример">
+                <Volume2 size={16} />
               </button>
-            )
+            </div>
           )}
           {currentWord.exampleRu && (settings.showWordExampleTranslation || exampleTranslationRevealed) && (
             <div className="word-example-translation">{currentWord.exampleRu}</div>

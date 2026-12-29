@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Volume2 } from 'lucide-react';
 import { Modal } from '../Modal';
 import { getErrorMessage } from '../../api/request';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
@@ -7,6 +7,7 @@ import { wordCategoryIds } from '../../utils/wordCategories';
 import type { PartOfSpeech, Word, Category } from '../../types';
 import type { SharedVerbCaseModel, SharedVerbComplement } from '@sprachfunke/shared';
 import { CategoryPicker } from '../CategoryPicker';
+import { speakGerman } from '../../utils/audio';
 
 interface WordModalProps {
   word: Word | null;
@@ -136,6 +137,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
             <div>
               <label className="field-label" htmlFor="word-example-de">Пример на немецком</label>
               <textarea id="word-example-de" className="text-input w-full" rows={2} lang="de" placeholder="Der Tisch steht am Fenster." value={exampleDe} onChange={(e) => setExampleDe(e.target.value)} />
+              {exampleDe.trim() && <button type="button" className="btn-secondary btn-xs" onClick={() => void speakGerman(exampleDe, 'sentence')}><Volume2 size={14} aria-hidden="true" /> Озвучить пример</button>}
             </div>
             <div>
               <label className="field-label" htmlFor="word-example-ru">Перевод примера</label>
@@ -193,6 +195,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
                   <input id={`case-construction-${model.id}`} className="text-input w-full" value={model.construction} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, construction: e.target.value } : item))} />
                   <label className="field-label" htmlFor={`case-example-de-${model.id}`}>Пример на немецком</label>
                   <input id={`case-example-de-${model.id}`} className="text-input w-full" lang="de" value={model.exampleDe} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, exampleDe: e.target.value } : item))} />
+                  {model.exampleDe.trim() && <button type="button" className="btn-secondary btn-xs" onClick={() => void speakGerman(model.exampleDe, 'sentence')}><Volume2 size={14} aria-hidden="true" /> Озвучить пример</button>}
                   <label className="field-label" htmlFor={`case-example-ru-${model.id}`}>Перевод примера</label>
                   <input id={`case-example-ru-${model.id}`} className="text-input w-full" value={model.exampleRu} onChange={(e) => setCaseModels((items) => items.map((item, index) => index === modelIndex ? { ...item, exampleRu: e.target.value } : item))} />
                   {model.complements.map((complement, complementIndex) => (

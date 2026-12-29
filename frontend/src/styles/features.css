@@ -52,9 +52,13 @@ html.light {
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.word-example-german {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.word-example-german > :first-child { flex: 1; }
 .word-example-trigger {
-  display: block;
-  width: 100%;
   padding: 0;
   border: 0;
   background: transparent;
