@@ -51,7 +51,7 @@ router.get('/admin/regenerate-words', requireAdmin, async (_req, res) => {
 });
 
 router.post('/admin/regenerate-words', requireAdmin, async (_req, res) => {
-  try { res.status(202).json(await startAudioRegeneration()); } catch { res.status(502).json({ error: 'Не удалось запустить генерацию озвучки слов' }); }
+  try { res.status(202).json(await startAudioRegeneration()); } catch { res.status(502).json({ error: 'Не удалось запустить генерацию озвучки' }); }
 });
 
 router.post('/admin/preview', requireAdmin, async (req: Request, res: Response) => {

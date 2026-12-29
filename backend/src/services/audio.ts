@@ -170,11 +170,11 @@ const serializeRegenerationJob = (job: {
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
-async function generateWordWithRetry(text: string): Promise<void> {
+async function generateAudioWithRetry(text: string, kind: AudioKind): Promise<void> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= WORD_ATTEMPTS; attempt++) {
     try {
-      await getOrCreateAudio(text, 'word');
+      await getOrCreateAudio(text, kind);
       return;
     } catch (error) {
       lastError = error;
@@ -186,16 +186,28 @@ async function generateWordWithRetry(text: string): Promise<void> {
 /**
  * `fresh` = a new job: the old word audio is dropped first. A resumed job (after a restart)
  * keeps what is already generated and only fills in the missing words.
- * A single word that fails does NOT abort the job: it is counted and reported at the end.
+ * A single audio item that fails does NOT abort the job: it is counted and reported at the end.
  */
 async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
-  const words = await prisma.word.findMany({ select: { de: true } });
-  const texts = [...new Set(words.map((w) => normalizeAudioText(w.de)).filter(Boolean))];
+  const words = await prisma.word.findMany({ select: { de: true, exampleDe: true } });
+  const entries = new Map<string, { text: string; kind: AudioKind }>();
+  for (const word of words) {
+    const text = normalizeAudioText(word.de);
+    if (text) entries.set(`word\0${text}`, { text, kind: 'word' });
+    const example = normalizeAudioText(word.exampleDe ?? '');
+    if (example) entries.set(`sentence\0${example}`, { text: example, kind: 'sentence' });
+  }
+  const items = [...entries.values()];
   const { settings } = await readAudioSettings();
 
-  if (fresh) await withAudioDbWriteLock(() => prisma.audioCache.deleteMany({ where: { kind: 'word' } }));
+  if (fresh) {
+    const exampleTexts = items.filter((item) => item.kind === 'sentence').map((item) => item.text);
+    await withAudioDbWriteLock(() => prisma.audioCache.deleteMany({
+      where: { OR: [{ kind: 'word' }, ...(exampleTexts.length ? [{ kind: 'sentence', text: { in: exampleTexts } }] : [])] },
+    }));
+  }
   const startedAt = Date.now();
-  await withAudioDbWriteLock(() => prisma.audioRegenerationJob.update({ where: { id: jobId }, data: { total: texts.length, generated: 0, durationMs: 0, status: 'running', error: null } }));
+  await withAudioDbWriteLock(() => prisma.audioRegenerationJob.update({ where: { id: jobId }, data: { total: items.length, generated: 0, durationMs: 0, status: 'running', error: null } }));
 
   let next = 0;
   let generated = 0;
@@ -218,10 +230,10 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
   const worker = async () => {
     while (true) {
       const index = next++;
-      if (index >= texts.length) return;
-      const text = texts[index];
+      if (index >= items.length) return;
+      const { text, kind } = items[index];
       try {
-        if (!(await audioExists(audioCacheKey(text, 'word', settings)))) await generateWordWithRetry(text);
+        if (!(await audioExists(audioCacheKey(text, kind, settings)))) await generateAudioWithRetry(text, kind);
       } catch (error) {
         failed++;
         if (!firstError) firstError = `«${text}»: ${errorText(error)}`;
@@ -231,16 +243,16 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
       await persistProgress();
     }
   };
-  await Promise.all(Array.from({ length: Math.min(REGEN_CONCURRENCY, texts.length || 1) }, worker));
+  await Promise.all(Array.from({ length: Math.min(REGEN_CONCURRENCY, items.length || 1) }, worker));
 
   await withAudioDbWriteLock(() => prisma.audioRegenerationJob.update({
     where: { id: jobId },
     data: {
       status: 'completed',
-      total: texts.length,
+      total: items.length,
       generated,
       durationMs: Math.max(0, Date.now() - startedAt),
-      error: failed > 0 ? `Не удалось озвучить слов: ${failed}. Первая ошибка: ${firstError}` : null,
+      error: failed > 0 ? `Не удалось озвучить записей: ${failed}. Первая ошибка: ${firstError}` : null,
     },
   }));
 }

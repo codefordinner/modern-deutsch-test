@@ -84,7 +84,7 @@ export const AudioCacheTab: React.FC = () => {
     <p className="card-note">Piper поддерживает модель и параметры просодии. Изменение настроек не запускает генерацию автоматически: новые WAV создаются при первом прослушивании. Полную регенерацию можно запустить отдельно.</p>
     <p>В кэше: <strong>{stats?.total ?? '—'}</strong> записей (слова: {stats?.words ?? '—'}, предложения: {stats?.sentences ?? '—'})</p>
     {regeneration && <div className="audio-regeneration-status" aria-live="polite">
-      <div className="settings-group-title">Фоновая генерация слов</div>
+      <div className="settings-group-title">Фоновая генерация слов и примеров</div>
       <div className="daily-goal-track" role="progressbar" aria-valuemin={0} aria-valuemax={regeneration.total} aria-valuenow={regeneration.generated}>
         <div className="daily-goal-fill" style={{ width: `${progress}%` }} />
       </div>
