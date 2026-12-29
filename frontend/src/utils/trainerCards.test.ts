@@ -37,6 +37,14 @@ describe('dictionary entries represented in trainer card pools', () => {
     })).toEqual([]);
   });
 
+  it('uses the German-to-Russian SRS cards for the audio direction', () => {
+    const cards = buildWordCards([word({ id: 'book', de: 'das Buch', ru: 'книга' })], {
+      directionMode: 'de_to_ru_audio', selectedCats: ['all'], enableBase: true, enablePlural: false, enableFeminine: false,
+    });
+
+    expect(cards.map(({ direction, key }) => [direction, key])).toEqual([['de_to_ru', 'book:de_to_ru:base']]);
+  });
+
   it('includes all available verb forms in their modes and does not fabricate missing conjugations', () => {
     const complete = word({
       id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb',

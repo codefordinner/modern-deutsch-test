@@ -2,7 +2,7 @@ import type { Category, Word, WordDirection, WordFormType } from '../types';
 import { srsKeys } from './srs';
 import { wordInAnyCategory } from './wordCategories';
 
-export type DirectionMode = WordDirection | 'mixed';
+export type DirectionMode = WordDirection | 'mixed' | 'de_to_ru_audio';
 
 export interface WordCard {
   word: Word;
@@ -32,7 +32,9 @@ export interface WordCardFilters {
  */
 export function buildWordCards(words: Word[], f: WordCardFilters): WordCard[] {
   if (f.selectedCats.length === 0) return [];
-  const directions: WordDirection[] = f.directionMode === 'mixed' ? ['ru_to_de', 'de_to_ru'] : [f.directionMode];
+  const directions: WordDirection[] = f.directionMode === 'mixed'
+    ? ['ru_to_de', 'de_to_ru']
+    : [f.directionMode === 'de_to_ru_audio' ? 'de_to_ru' : f.directionMode];
 
   const cards: WordCard[] = [];
   for (const word of words) {

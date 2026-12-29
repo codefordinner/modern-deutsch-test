@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Sliders, BookOpen, RefreshCw } from 'lucide-react';
 import { WordsQuizCard } from './words/WordsQuizCard';
 import { WordsDictionaryModal } from './words/WordsDictionaryModal';
@@ -9,6 +9,7 @@ import { ToolbarButton } from './ToolbarButton';
 import { useWordsQuizEngine } from '../hooks/useWordsQuizEngine';
 import type { DirectionMode } from '../hooks/useWordsQuizEngine';
 import { insertAtSelection } from '../utils/textInsertion';
+import { speakGerman } from '../utils/audio';
 
 export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> = ({ onAnswer }) => {
   const {
@@ -18,11 +19,37 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
     enablePlural, setEnablePlural, enableFeminine, setEnableFeminine,
     useSRS, setUseSRS, srsMap, resetSRS, poolKeys,
     currentWord, activeDirection, currentFormType, currentSrsItem,
-    userInput, setUserInput, handleInputChange, feedback, emptySubmitHint, hint, requestHint, nextWord, handleSubmit, selectionReady,
+    userInput, setUserInput, handleInputChange, feedback, emptySubmitHint, hint, requestHint, nextWord, handleSubmit, selectionReady, cardRevision,
   } = useWordsQuizEngine(onAnswer);
 
   const [isDictOpen, setIsDictOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const previousAudioMode = useRef(directionMode === 'de_to_ru_audio');
+  const previousCardRevision = useRef(cardRevision);
+  const hasSeenFirstCard = useRef(false);
+  const skipNextAudioCard = useRef(false);
+
+  useEffect(() => {
+    const enteredAudioMode = directionMode === 'de_to_ru_audio' && !previousAudioMode.current;
+    const newCard = cardRevision !== previousCardRevision.current;
+    previousAudioMode.current = directionMode === 'de_to_ru_audio';
+    previousCardRevision.current = cardRevision;
+    if (enteredAudioMode) skipNextAudioCard.current = true;
+    if (directionMode === 'de_to_ru_audio' && currentWord && !hasSeenFirstCard.current) {
+      hasSeenFirstCard.current = true;
+      skipNextAudioCard.current = false;
+      return;
+    }
+    if (directionMode === 'de_to_ru_audio' && newCard && skipNextAudioCard.current) {
+      skipNextAudioCard.current = false;
+      return;
+    }
+    if (directionMode === 'de_to_ru_audio' && newCard && !enteredAudioMode && currentWord) {
+      const target = currentFormType === 'plural' ? currentWord.plural || currentWord.de
+        : currentFormType === 'feminine' ? currentWord.feminine || currentWord.de : currentWord.de;
+      void speakGerman(target);
+    }
+  }, [directionMode, cardRevision, currentWord, currentFormType]);
   const insertChar = (char: string, input: HTMLInputElement | null) => {
     const { value, caret } = insertAtSelection(userInput, input?.selectionStart ?? null, input?.selectionEnd ?? null, char);
     setUserInput(value);
@@ -42,6 +69,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
             { value: 'ru_to_de', label: 'Русский → Немецкий', short: 'Рус → Нем' },
             { value: 'de_to_ru', label: 'Немецкий → Русский', short: 'Нем → Рус' },
             { value: 'mixed', label: 'Случайно (Оба)', short: 'Случайно' },
+            { value: 'de_to_ru_audio', label: 'Немецкий → Русский (аудио)', short: 'Нем → Рус (аудио)' },
           ]}
         />
         <div className="toolbar-actions">
@@ -98,7 +126,9 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
         </div>
       ) : currentWord ? (
         <WordsQuizCard
+          key={cardRevision}
           currentWord={currentWord} direction={activeDirection} formType={currentFormType}
+          audioMode={directionMode === 'de_to_ru_audio'}
           srsItem={currentSrsItem} useSRS={useSRS} emptySubmitHint={emptySubmitHint}
           userInput={userInput} feedback={feedback} hint={hint} onHint={requestHint} onInputChange={handleInputChange}
           onSubmit={handleSubmit} onNext={nextWord} onInsertChar={insertChar}

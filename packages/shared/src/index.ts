@@ -138,7 +138,7 @@ type SrsTrainer = (typeof SRS_TRAINERS)[number];
 type ScoreTrainer = (typeof SCORE_TRAINERS)[number];
 interface SharedTrainerPrefs {
   words: {
-    directionMode: "ru_to_de" | "de_to_ru" | "mixed";
+    directionMode: "ru_to_de" | "de_to_ru" | "mixed" | "de_to_ru_audio";
     requireArticle: boolean;
     enableBase: boolean;
     enablePlural: boolean;
@@ -391,7 +391,7 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
     words: {
       directionMode: select(
         words.directionMode,
-        ["ru_to_de", "de_to_ru", "mixed"],
+        ["ru_to_de", "de_to_ru", "mixed", "de_to_ru_audio"],
         "ru_to_de",
       ),
       requireArticle: bool(words.requireArticle, true),

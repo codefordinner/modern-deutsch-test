@@ -14,6 +14,7 @@ interface WordsQuizCardProps {
   currentWord: Word;
   direction: 'de_to_ru' | 'ru_to_de';
   formType: 'base' | 'plural' | 'feminine';
+  audioMode?: boolean;
   srsItem?: SRSRecord;
   useSRS?: boolean;
   userInput: string;
@@ -31,6 +32,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   currentWord,
   direction,
   formType,
+  audioMode = false,
   srsItem,
   useSRS = true,
   userInput,
@@ -46,23 +48,24 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   const [settings] = useUISettings();
   const inputRef = useRef<HTMLInputElement>(null);
   const [revealedExampleWordId, setRevealedExampleWordId] = useState<string | null>(null);
+  const [answerRevealed, setAnswerRevealed] = useState(false);
   useEnterToContinue(feedback !== null, onNext);
   const boxNum = srsItem?.box || 1;
   const exampleTranslationRevealed = revealedExampleWordId === currentWord.id;
 
-  let promptLabel = direction === 'de_to_ru' ? 'Переведите на русский' : 'Напишите по-немецки';
-  let mainText = direction === 'de_to_ru' ? currentWord.de : currentWord.ru;
+  let promptLabel = audioMode ? 'Прослушайте слово и переведите на русский' : direction === 'de_to_ru' ? 'Переведите на русский' : 'Напишите по-немецки';
+  let mainText = audioMode ? 'Нажмите «Прослушать»' : direction === 'de_to_ru' ? currentWord.de : currentWord.ru;
   // The category hint can be switched off in the settings (it may give the answer away).
   const subText = settings.showCategoryHint ? formatCategories(currentWord, '📁') : '';
 
-  if (formType === 'plural') {
+  if (!audioMode && formType === 'plural') {
     promptLabel = direction === 'de_to_ru' ? 'Переведите форму Plural' : 'Напишите форму множественного числа (Plural)';
     if (direction === 'de_to_ru') {
       mainText = currentWord.plural || currentWord.de;
     } else {
       mainText = `${currentWord.ru} (множ. число)`;
     }
-  } else if (formType === 'feminine') {
+  } else if (!audioMode && formType === 'feminine') {
     promptLabel = direction === 'de_to_ru' ? 'Переведите форму Feminin' : 'Напишите форму женского рода (Feminin)';
     if (direction === 'de_to_ru') {
       mainText = currentWord.feminine || currentWord.de;
@@ -86,13 +89,24 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
       </div>
 
       <div className="question-title-row">
-        <h2 className="question-text">{direction === 'de_to_ru' ? <ArticleText text={mainText} /> : <span lang="de">{mainText}</span>}</h2>
+        <h2 className="question-text">{audioMode ? mainText : direction === 'de_to_ru' ? <ArticleText text={mainText} /> : <span lang="de">{mainText}</span>}</h2>
         {(direction === 'de_to_ru' || feedback !== null) && (
             <button type="button" className="icon-btn" onClick={() => speakGerman(audioTarget)} title="Озвучить" aria-label="Озвучить">
             <Volume2 size={18} />
           </button>
         )}
       </div>
+      {audioMode && (
+        <div className="hint-row">
+          <button type="button" className="btn-secondary btn-xs" onClick={() => speakGerman(audioTarget)}>
+            <Volume2 size={14} aria-hidden="true" /> Прослушать
+          </button>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => setAnswerRevealed(true)} disabled={answerRevealed}>
+            Показать ответ
+          </button>
+          {answerRevealed && <span className="hint-text" lang="ru" aria-live="polite">{currentWord.ru}</span>}
+        </div>
+      )}
 
       {subText && <div className="question-subtext">{subText}</div>}
       {currentWord.hint && (
@@ -111,6 +125,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
             className="text-input"
             placeholder={direction === 'de_to_ru' ? 'Введите перевод...' : formType === 'plural' ? 'die Tische...' : formType === 'feminine' ? 'die Ärztin...' : 'der / die / das...'}
             value={userInput}
+            disabled={audioMode && answerRevealed}
             onChange={(e) => onInputChange(e.target.value)}
             autoComplete="off"
             autoCorrect="off"
@@ -119,7 +134,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
             autoFocus={settings.autoFocus}
             aria-label="Ваш ответ"
           />
-          {feedback ? (
+          {feedback || (audioMode && answerRevealed) ? (
             <button
               key="next"
               type="button"
