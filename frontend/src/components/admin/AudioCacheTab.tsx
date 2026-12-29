@@ -18,18 +18,23 @@ export const AudioCacheTab: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [regeneration, setRegeneration] = useState<AudioRegenerationJob | null>(null);
+  const [regenerationPollError, setRegenerationPollError] = useState(false);
 
   const refresh = () => getAudioCacheStats().then(setStats).catch((e) => reportError(e, 'Не удалось загрузить состояние кэша'));
   useEffect(() => {
     void refresh();
-    void getAudioRegenerationJob().then(setRegeneration).catch(() => {});
+    void getAudioRegenerationJob()
+      .then(setRegeneration)
+      .catch(() => setRegenerationPollError(true));
     fetchAudioSettings().then((result) => { setSettings(result.settings); setSaved(result.settings); }).catch((e) => reportError(e, 'Не удалось загрузить настройки озвучки'));
   }, []);
 
   useEffect(() => {
     if (regeneration?.status !== 'running') return;
     const timer = window.setInterval(() => {
-      void getAudioRegenerationJob().then((job) => { setRegeneration(job); if (job?.status !== 'running') refresh(); }).catch(() => {});
+      void getAudioRegenerationJob()
+        .then((job) => { setRegenerationPollError(false); setRegeneration(job); if (job?.status !== 'running') refresh(); })
+        .catch(() => setRegenerationPollError(true));
     }, 2000);
     return () => window.clearInterval(timer);
   }, [regeneration?.status]);
@@ -85,14 +90,15 @@ export const AudioCacheTab: React.FC = () => {
     <p>В кэше: <strong>{stats?.total ?? '—'}</strong> записей (слова: {stats?.words ?? '—'}, предложения: {stats?.sentences ?? '—'})</p>
     {regeneration && <div className="audio-regeneration-status" aria-live="polite">
       <div className="settings-group-title">Фоновая генерация слов и примеров</div>
-      <div className="daily-goal-track" role="progressbar" aria-valuemin={0} aria-valuemax={regeneration.total} aria-valuenow={regeneration.generated}>
+      {regeneration.total > 0 && <div className="daily-goal-track" role="progressbar" aria-label="Прогресс генерации озвучки" aria-valuemin={0} aria-valuemax={regeneration.total} aria-valuenow={regeneration.generated}>
         <div className="daily-goal-fill" style={{ width: `${progress}%` }} />
-      </div>
+      </div>}
       <div className="audio-regeneration-meta">
-        <span>{regeneration.status === 'running' ? `Готово: ${regeneration.generated} из ${regeneration.total}` : finishedText}</span>
+        <span>{regeneration.status === 'running' ? (regeneration.total > 0 ? `Готово: ${regeneration.generated} из ${regeneration.total}` : 'Подготовка списка озвучки…') : finishedText}</span>
         <strong>{progress}%</strong>
       </div>
-      <div className="muted-note">Осталось: {regeneration.remaining}. Общее время: {formatDuration(regeneration.durationMs)}{regeneration.averageMs !== null && ` · в среднем ${formatDuration(regeneration.averageMs)} на слово`}</div>
+      <div className="muted-note">{regeneration.total > 0 && `Осталось: ${regeneration.remaining}. `}Общее время: {formatDuration(regeneration.durationMs)}{regeneration.averageMs !== null && ` · в среднем ${formatDuration(regeneration.averageMs)} на запись`}</div>
+      {regenerationPollError && <div className="muted-note" role="status">Не удалось обновить состояние генерации. Повторяем запрос…</div>}
       {regeneration.error && <div className="status-msg status-msg--error" role="alert">{regeneration.error}</div>}
     </div>}
     <div className="settings-divider">

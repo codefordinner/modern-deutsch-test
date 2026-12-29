@@ -184,8 +184,8 @@ async function generateAudioWithRetry(text: string, kind: AudioKind): Promise<vo
 }
 
 /**
- * `fresh` = a new job: the old word audio is dropped first. A resumed job (after a restart)
- * keeps what is already generated and only fills in the missing words.
+ * `fresh` = a new job: old dictionary-word and example audio is dropped first. A resumed
+ * job (after a restart) keeps what is already generated and only fills in missing audio.
  * A single audio item that fails does NOT abort the job: it is counted and reported at the end.
  */
 async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
@@ -216,7 +216,7 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
   let lastPersisted = 0;
   // Progress is best effort: a failed progress write must never abort the job.
   const persistProgress = async (force = false) => {
-    if (!force && generated - lastPersisted < 10) return;
+    if (!force && generated === lastPersisted) return;
     lastPersisted = generated;
     try {
       await withAudioDbWriteLock(() => prisma.audioRegenerationJob.update({
@@ -237,7 +237,7 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
       } catch (error) {
         failed++;
         if (!firstError) firstError = `«${text}»: ${errorText(error)}`;
-        console.error('[audio] word failed:', text, errorText(error));
+        console.error(`[audio] ${kind} failed:`, text, errorText(error));
       }
       generated++;
       await persistProgress();

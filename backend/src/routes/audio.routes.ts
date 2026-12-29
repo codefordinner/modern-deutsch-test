@@ -39,6 +39,7 @@ const redirectToCurrentAudioKey = async (req: Request, res: Response, next: () =
 };
 
 router.get('/admin/stats', requireAdmin, async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   try { res.json(await audioCacheStats()); } catch { res.status(500).json({ error: 'Не удалось прочитать кэш озвучки' }); }
 });
 
@@ -47,6 +48,7 @@ router.delete('/admin/cache', requireAdmin, async (_req, res) => {
 });
 
 router.get('/admin/regenerate-words', requireAdmin, async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   try { res.json({ job: await getAudioRegenerationJob() }); } catch { res.status(500).json({ error: 'Не удалось прочитать состояние генерации' }); }
 });
 
