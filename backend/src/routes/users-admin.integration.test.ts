@@ -40,6 +40,10 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
     method: 'DELETE', headers: { Origin: base, Cookie: adminCookie },
   });
   assert.equal(reset.status, 200);
+  const missingReset = await fetch(`${base}/api/users/does-not-exist/progress`, {
+    method: 'DELETE', headers: { Origin: base, Cookie: adminCookie },
+  });
+  assert.equal(missingReset.status, 404);
   const resetProgress = await prisma.learnerProgress.findUniqueOrThrow({ where: { userId: learner.id } });
   const resetData = JSON.parse(resetProgress.data) as { resetAt: Record<string, number>; scores: Record<string, { total: number; updatedAt: number }>; settings: { dailyGoal: number; updatedAt: number; trainerPrefsUpdatedAt: number }; daily: { day: string; count: number; updatedAt: number } };
   assert.ok(resetProgress.revision > 0);

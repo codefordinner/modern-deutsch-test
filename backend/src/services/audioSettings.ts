@@ -78,6 +78,6 @@ export async function writeAudioSettings(settings: AudioSettings): Promise<void>
 }
 
 export async function resetAudioSettings(): Promise<void> {
-  await prisma.setting.deleteMany({ where: { key: AUDIO_SETTINGS_KEY, } });
+  await prisma.setting.deleteMany({ where: { key: { in: [AUDIO_SETTINGS_KEY, 'audioVoice'] } } });
   settingsCache = null;
 }

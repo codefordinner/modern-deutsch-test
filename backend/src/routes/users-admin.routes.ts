@@ -66,6 +66,8 @@ router.patch('/:id/ban', requireAdmin, asyncRoute(async (req, res) => {
 
 router.delete('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
   const userId = req.params.id as string;
+  const user = await prisma.telegramUser.findUnique({ where: { id: userId }, select: { id: true } });
+  if (!user) return res.status(404).json({ error: 'Пользователь не найден.' });
   const resetAt = Date.now();
   const data = emptySyncData();
   data.settings.dailyGoal = 0;
