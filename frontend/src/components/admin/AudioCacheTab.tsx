@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AudioLines, Play, RefreshCw, Trash2 } from 'lucide-react';
-import { clearAudioCache, getAudioCacheStats, getAudioRegenerationJob, previewAudioSettings, regenerateWordAudio } from '../../api/audio';
+import { AudioLines, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { clearAudioCache, fillMissingAudioCache, getAudioCacheStats, getAudioRegenerationJob, previewAudioSettings, regenerateWordAudio } from '../../api/audio';
 import { fetchAudioSettings, resetAudioSettings, saveAudioSettings } from '../../api/settings';
 import type { AudioCacheStats, AudioRegenerationJob } from '../../api/audio';
 import type { AudioSettings } from '../../api/settings';
@@ -72,6 +72,12 @@ export const AudioCacheTab: React.FC = () => {
     catch (e) { reportError(e, 'Не удалось запустить генерацию озвучки'); }
     finally { setBusy(false); }
   };
+  const fillCache = async () => {
+    setBusy(true);
+    try { setRegeneration(await fillMissingAudioCache()); showToast('Дополнение кэша озвучки запущено', 'success'); }
+    catch (e) { reportError(e, 'Не удалось дополнить кэш озвучки'); }
+    finally { setBusy(false); }
+  };
   const formatDuration = (ms: number): string => {
     if (ms < 1000) return `${ms} мс`;
     const seconds = Math.round(ms / 100) / 10;
@@ -122,6 +128,6 @@ export const AudioCacheTab: React.FC = () => {
       <label className="setting-toggle-title" htmlFor="audio-preview-text">Проверить настройки</label>
       <div className="backup-actions"><input id="audio-preview-text" className="text-input w-full" value={sample} maxLength={10_000} onChange={(e) => setSample(e.target.value)} placeholder="Введите немецкое слово или фразу" /><button type="button" className="btn-primary" disabled={playing || !sample.trim()} onClick={() => void preview()}><Play size={14} /> {playing ? 'Воспроизведение…' : 'Прослушать'}</button></div>
     </div>
-    <div className="import-actions"><button type="button" className="btn-secondary" disabled={busy || regeneration?.status === 'running'} onClick={() => void confirm('Удалить весь кэш озвучки у всех слов и фраз?', { title: 'Очистить кэш озвучки', confirmLabel: 'Очистить', danger: true }).then((ok) => { if (ok) void runCache(async () => { await clearAudioCache(); setRegeneration(null); }, 'Кэш озвучки очищен'); })}><Trash2 size={16} /> Очистить весь кэш</button><button type="button" className="btn-primary" disabled={busy || regeneration?.status === 'running'} onClick={() => void startRegeneration()}><RefreshCw size={16} /> {regeneration?.status === 'running' ? 'Генерация выполняется…' : 'Заново сгенерировать слова'}</button></div>
+    <div className="import-actions"><button type="button" className="btn-secondary" disabled={busy || regeneration?.status === 'running'} onClick={() => void confirm('Удалить весь кэш озвучки у всех слов и фраз?', { title: 'Очистить кэш озвучки', confirmLabel: 'Очистить', danger: true }).then((ok) => { if (ok) void runCache(async () => { await clearAudioCache(); setRegeneration(null); }, 'Кэш озвучки очищен'); })}><Trash2 size={16} /> Очистить весь кэш</button><button type="button" className="btn-secondary" disabled={busy || regeneration?.status === 'running'} onClick={() => void fillCache()}><Plus size={16} /> Дополнить кэш</button><button type="button" className="btn-primary" disabled={busy || regeneration?.status === 'running'} onClick={() => void startRegeneration()}><RefreshCw size={16} /> {regeneration?.status === 'running' ? 'Генерация выполняется…' : 'Заново сгенерировать слова и примеры'}</button></div>
   </div>;
 };

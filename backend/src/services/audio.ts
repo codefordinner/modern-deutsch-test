@@ -271,7 +271,7 @@ function launch(jobId: string, fresh: boolean): void {
   }).finally(() => { activeRegeneration = null; });
 }
 
-export async function startAudioRegeneration(): Promise<AudioRegenerationJob> {
+async function startAudioJob(fresh: boolean): Promise<AudioRegenerationJob> {
   return withRegenerationLock(async () => {
     const existing = await prisma.audioRegenerationJob.findFirst({ where: { status: 'running' }, orderBy: { createdAt: 'desc' } });
     if (existing) {
@@ -280,9 +280,19 @@ export async function startAudioRegeneration(): Promise<AudioRegenerationJob> {
     }
 
     const job = await prisma.audioRegenerationJob.create({ data: { status: 'running' } });
-    launch(job.id, true);
+    launch(job.id, fresh);
     return serializeRegenerationJob(job);
   });
+}
+
+/** Drop existing dictionary audio and regenerate words and examples from scratch. */
+export function startAudioRegeneration(): Promise<AudioRegenerationJob> {
+  return startAudioJob(true);
+}
+
+/** Preserve existing audio and generate only missing current dictionary entries. */
+export function fillMissingAudioCache(): Promise<AudioRegenerationJob> {
+  return startAudioJob(false);
 }
 
 // A double-click on "regenerate" must not create two jobs / two run loops. The

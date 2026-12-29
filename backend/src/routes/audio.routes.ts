@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { rateLimit } from 'express-rate-limit';
-import { audioCacheStats, clearAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudioWithKey, resolveAudioCacheKey, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
+import { audioCacheStats, clearAudioCache, fillMissingAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudioWithKey, resolveAudioCacheKey, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
 import { sanitizeAudioSettings } from '../services/audioSettings';
 
 const router = Router();
@@ -54,6 +54,10 @@ router.get('/admin/regenerate-words', requireAdmin, async (_req, res) => {
 
 router.post('/admin/regenerate-words', requireAdmin, async (_req, res) => {
   try { res.status(202).json(await startAudioRegeneration()); } catch { res.status(502).json({ error: 'Не удалось запустить генерацию озвучки' }); }
+});
+
+router.post('/admin/fill-missing', requireAdmin, async (_req, res) => {
+  try { res.status(202).json(await fillMissingAudioCache()); } catch { res.status(502).json({ error: 'Не удалось дополнить кэш озвучки' }); }
 });
 
 router.post('/admin/preview', requireAdmin, async (req: Request, res: Response) => {
