@@ -210,8 +210,19 @@ const logTelegramError = (prefix: string, error: unknown) => {
 };
 
 const start = async () => {
-  // This bot uses long polling; Telegram ignores getUpdates while a webhook is configured.
-  await telegramRequest('deleteWebhook', { drop_pending_updates: false });
+  let delay = 1_000;
+  while (!stopping) {
+    try {
+      // Long polling: Telegram ignores getUpdates while a webhook is configured.
+      await telegramRequest('deleteWebhook', { drop_pending_updates: false });
+      break;
+    } catch (error) {
+      logTelegramError('[telegram-bot] Initialization failed; retrying', error);
+      await wait(delay, shutdownController.signal);
+      delay = Math.min(delay * 2, 30_000);
+    }
+  }
+  if (stopping) return;
   console.log('[telegram-bot] Long polling started');
   await poll();
 };
