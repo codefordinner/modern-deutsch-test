@@ -13,6 +13,7 @@ import { SRSSettingsSection } from './srs/SRSSettingsSection';
 import { ModeUISettings } from './ModeUISettings';
 import { EmptySubmitHint, FeedbackSlot } from './FeedbackBox';
 import type { Feedback } from '../types';
+import { useUISettings } from '../hooks/useUISettings';
 
 const CASE_OPTIONS = [
   { value: 'mixed', label: 'Все падежи', short: 'Все' },
@@ -36,6 +37,7 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
   const answerInputRef = useRef<HTMLInputElement>(null);
+  const [uiSettings] = useUISettings();
 
   const cards = useMemo(() => pronounCardsFor(caseMode), [caseMode]);
   const cardKeys = useMemo(() => cards.map((card) => card.key), [cards]);
@@ -61,8 +63,8 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
   }, [cards, pickCard]);
 
   useEffect(() => {
-    if (current && feedback === null) answerInputRef.current?.focus();
-  }, [current, feedback]);
+    if (current && feedback === null && uiSettings.autoFocus) answerInputRef.current?.focus();
+  }, [current, feedback, uiSettings.autoFocus]);
 
   const submitAnswer = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -137,9 +139,9 @@ export function PronounsTrainer({ onAnswer }: { onAnswer: (isCorrect: boolean) =
                     onChange={(event) => handleInputChange(event.target.value)}
                   />
                   {feedback === null ? (
-                    <button className="btn-primary" type="submit">Проверить</button>
+                    <button key="check" className="btn-primary" type="submit">Проверить</button>
                   ) : (
-                    <button className="btn-primary" type="button" onClick={nextCard}>Дальше (Enter)</button>
+                    <button key="next" className="btn-primary" type="button" onClick={nextCard} autoFocus={uiSettings.autoFocus}>Дальше (Enter)</button>
                   )}
                 </form>
                 <EmptySubmitHint show={feedback === null && emptySubmitCount > 0} />

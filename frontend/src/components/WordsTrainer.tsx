@@ -17,7 +17,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
     directionMode, setDirectionMode, selectedCats, setSelectedCats,
     requireArticle, setRequireArticle, enableBase, setEnableBase,
     enablePlural, setEnablePlural, enableFeminine, setEnableFeminine,
-    useSRS, setUseSRS, srsMap, resetSRS, poolKeys,
+    useSRS, setUseSRS, srsMap, resetSRS, poolKeys, recordReveal,
     currentWord, activeDirection, currentFormType, currentSrsItem,
     userInput, setUserInput, handleInputChange, feedback, emptySubmitHint, hint, requestHint, nextWord, handleSubmit, selectionReady, cardRevision,
   } = useWordsQuizEngine(onAnswer);
@@ -134,7 +134,7 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
           audioMode={directionMode === 'de_to_ru_audio'}
           srsItem={currentSrsItem} useSRS={useSRS} emptySubmitHint={emptySubmitHint}
           userInput={userInput} feedback={feedback} hint={hint} onHint={requestHint} onInputChange={handleInputChange}
-          onSubmit={handleSubmit} onNext={nextWord} onInsertChar={insertChar}
+          onSubmit={handleSubmit} onNext={nextWord} onReveal={recordReveal} onInsertChar={insertChar}
         />
       ) : (
         <SRSIdleCard exhausted={selectionReady} />

@@ -231,6 +231,11 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
   const currentSrsItem: SRSRecord | undefined = currentWord
     ? srsMap[srsKeys.word(currentWord.id, activeDirection, currentFormType)]
     : undefined;
+  const recordReveal = () => {
+    if (!currentWord || activeDirection !== 'de_to_ru_audio') return;
+    recordAnswer(srsKeys.word(currentWord.id, activeDirection, currentFormType), false);
+    onAnswer(false);
+  };
 
   return {
     // data
@@ -243,7 +248,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     enablePlural, setEnablePlural,
     enableFeminine, setEnableFeminine,
     // SRS
-    useSRS, setUseSRS, srsMap, resetSRS, poolKeys,
+    useSRS, setUseSRS, srsMap, resetSRS, poolKeys, recordReveal,
     // current card
     currentWord, activeDirection, currentFormType, currentSrsItem,
     userInput, setUserInput, handleInputChange, feedback,

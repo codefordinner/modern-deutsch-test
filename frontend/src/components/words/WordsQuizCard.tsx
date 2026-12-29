@@ -25,6 +25,7 @@ interface WordsQuizCardProps {
   onInputChange: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onNext: () => void;
+  onReveal: () => void;
   onInsertChar: (char: string, input: HTMLInputElement | null) => void;
 }
 
@@ -43,6 +44,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   onInputChange,
   onSubmit,
   onNext,
+  onReveal,
   onInsertChar,
 }) => {
   const [settings] = useUISettings();
@@ -101,7 +103,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
           <button type="button" className="btn-secondary btn-xs" onClick={() => speakGerman(audioTarget)}>
             <Volume2 size={14} aria-hidden="true" /> Прослушать
           </button>
-          <button type="button" className="btn-secondary btn-xs" onClick={() => setAnswerRevealed(true)} disabled={answerRevealed}>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => { setAnswerRevealed(true); onReveal(); }} disabled={answerRevealed}>
             Показать ответ
           </button>
           {answerRevealed && <span className="hint-text" lang="ru" aria-live="polite">{currentWord.ru}</span>}

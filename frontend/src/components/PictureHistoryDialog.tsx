@@ -33,7 +33,8 @@ export function PictureHistoryDialog({
   onOpenDetail,
   onBack,
 }: PictureHistoryDialogProps) {
-  const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ detailId: string; index: number } | null>(null);
+  const selectedSegment = selection && selection.detailId === detail?.id ? selection.index : null;
 
   return (
     <Modal
@@ -83,7 +84,7 @@ export function PictureHistoryDialog({
                 key={`${index}-${segment.text}`}
                 className={`picture-segment picture-segment--${segment.severity} ${selectedSegment === index ? "is-selected" : ""}`}
                 onClick={() =>
-                  setSelectedSegment(selectedSegment === index ? null : index)
+                  setSelection(selectedSegment === index ? null : { detailId: detail.id, index })
                 }
                 title={segment.note}
               >
