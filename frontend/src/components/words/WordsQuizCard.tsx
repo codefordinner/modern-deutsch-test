@@ -90,7 +90,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
 
       <div className="question-title-row">
         <h2 className="question-text">{audioMode ? mainText : direction === 'de_to_ru' ? <ArticleText text={mainText} /> : <span lang="de">{mainText}</span>}</h2>
-        {(direction === 'de_to_ru' || feedback !== null) && (
+        {!audioMode && (direction === 'de_to_ru' || feedback !== null) && (
             <button type="button" className="icon-btn" onClick={() => speakGerman(audioTarget)} title="Озвучить" aria-label="Озвучить">
             <Volume2 size={18} />
           </button>

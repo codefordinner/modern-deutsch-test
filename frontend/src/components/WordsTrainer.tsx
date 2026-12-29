@@ -26,25 +26,28 @@ export const WordsTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void }> 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const previousAudioMode = useRef(directionMode === 'de_to_ru_audio');
   const previousCardRevision = useRef(cardRevision);
-  const hasSeenFirstCard = useRef(false);
-  const skipNextAudioCard = useRef(false);
+  const skipNextAudioCard = useRef(directionMode === 'de_to_ru_audio');
 
   useEffect(() => {
-    const enteredAudioMode = directionMode === 'de_to_ru_audio' && !previousAudioMode.current;
+    const audioMode = directionMode === 'de_to_ru_audio';
+    const enteredAudioMode = audioMode && !previousAudioMode.current;
     const newCard = cardRevision !== previousCardRevision.current;
-    previousAudioMode.current = directionMode === 'de_to_ru_audio';
+    previousAudioMode.current = audioMode;
     previousCardRevision.current = cardRevision;
-    if (enteredAudioMode) skipNextAudioCard.current = true;
-    if (directionMode === 'de_to_ru_audio' && currentWord && !hasSeenFirstCard.current) {
-      hasSeenFirstCard.current = true;
+    if (!audioMode) {
       skipNextAudioCard.current = false;
       return;
     }
-    if (directionMode === 'de_to_ru_audio' && newCard && skipNextAudioCard.current) {
+    if (enteredAudioMode) {
+      skipNextAudioCard.current = !newCard;
+      return;
+    }
+    if (!newCard) return;
+    if (skipNextAudioCard.current) {
       skipNextAudioCard.current = false;
       return;
     }
-    if (directionMode === 'de_to_ru_audio' && newCard && !enteredAudioMode && currentWord) {
+    if (currentWord) {
       const target = currentFormType === 'plural' ? currentWord.plural || currentWord.de
         : currentFormType === 'feminine' ? currentWord.feminine || currentWord.de : currentWord.de;
       void speakGerman(target);
