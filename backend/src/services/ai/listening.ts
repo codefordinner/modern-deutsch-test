@@ -13,7 +13,7 @@ async function generate(profileId: typeof AI_PROFILE_LISTENING_TEXT | typeof AI_
     const prompt = `${profile.prompt}\n\n${context}`;
     const response = await callGemini({
       apiKey: stored.apiKey, profile, profileId, operation, prompt, parts: [{ text: prompt }],
-      schema, maxOutputTokens, timeout: 240_000,
+      schema, maxOutputTokens, timeout: 720_000,
     });
     const text = await readGeminiText(response);
     let result: unknown;
