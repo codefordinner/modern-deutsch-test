@@ -1,7 +1,7 @@
 import type { SyncSettings, SrsTrainer } from '../types';
 
 const ACCOUNT_KEYS = [
-  'words_settings', 'articles_category', 'verbs_category', 'numbers_direction', 'numbers_range',
+  'words_settings', 'articles_category', 'verbs_category', 'categories_sync', 'numbers_direction', 'numbers_range',
   'verbs_mode', 'verbs_praesens_submode', 'time_display_mode', 'time_step_mode',
   'words_use_srs', 'verbs_use_srs', 'articles_use_srs', 'pronouns_use_srs', 'pronouns_case_mode',
 ] as const;
@@ -58,6 +58,7 @@ export function getAccountSettingValue(key: string): unknown {
       };
     case 'articles_category': return settings.articlesCategories;
     case 'verbs_category': return settings.verbsCategories;
+    case 'categories_sync': return prefs.syncCategories;
     case 'numbers_direction': return prefs.numbers.directionMode;
     case 'numbers_range': return prefs.numbers.range;
     case 'verbs_mode': return prefs.verbs.mode;
@@ -115,6 +116,7 @@ export function updateAccountSetting(key: string, value: unknown): void {
   const original = settings;
   const prefs = settings.trainerPrefs;
   let next = settings;
+  let changedKeys = [key];
   switch (key) {
     case 'words_settings': {
       const raw = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
@@ -134,6 +136,9 @@ export function updateAccountSetting(key: string, value: unknown): void {
     case 'verbs_category':
       if (Array.isArray(value)) next = { ...next, verbsCategories: value.filter((item): item is string => typeof item === 'string') };
       break;
+    case 'categories_sync':
+      next = { ...next, trainerPrefs: { ...prefs, syncCategories: value === true } };
+      break;
     case 'numbers_direction': next = { ...next, trainerPrefs: { ...prefs, numbers: { ...prefs.numbers, directionMode: value as typeof prefs.numbers.directionMode } } }; break;
     case 'numbers_range': next = { ...next, trainerPrefs: { ...prefs, numbers: { ...prefs.numbers, range: value as typeof prefs.numbers.range } } }; break;
     case 'verbs_mode': next = { ...next, trainerPrefs: { ...prefs, verbs: { ...prefs.verbs, mode: value as typeof prefs.verbs.mode } } }; break;
@@ -151,6 +156,15 @@ export function updateAccountSetting(key: string, value: unknown): void {
     }
     default: return;
   }
+  const categoriesChanged = key !== 'words_settings'
+    || next.wordsCategories.length !== original.wordsCategories.length
+    || next.wordsCategories.some((category, index) => category !== original.wordsCategories[index]);
+  if (prefs.syncCategories && categoriesChanged && ['words_settings', 'articles_category', 'verbs_category'].includes(key)) {
+    const categories = key === 'words_settings' ? next.wordsCategories
+      : key === 'articles_category' ? next.articlesCategories : next.verbsCategories;
+    next = { ...next, wordsCategories: categories, articlesCategories: categories, verbsCategories: categories };
+    changedKeys = ['words_settings', 'articles_category', 'verbs_category'];
+  }
   const trainerPrefsChanged = JSON.stringify(next.trainerPrefs) !== JSON.stringify(original.trainerPrefs);
   const profileChanged = next.wordsCategories.some((category, index) => category !== original.wordsCategories[index])
     || next.wordsCategories.length !== original.wordsCategories.length
@@ -166,7 +180,23 @@ export function updateAccountSetting(key: string, value: unknown): void {
     ...(profileChanged ? { updatedAt: timestamp } : {}),
     ...(trainerPrefsChanged ? { trainerPrefsUpdatedAt: timestamp } : {}),
   };
-  window.dispatchEvent(new CustomEvent('app-storage-updated', { detail: { keys: [key] } }));
+  window.dispatchEvent(new CustomEvent('app-storage-updated', { detail: { keys: changedKeys } }));
+}
+
+export function updateAccountCategorySync(source: 'words' | 'verbs' | 'articles', enabled: boolean): void {
+  if (!settings || settings.trainerPrefs.syncCategories === enabled) return;
+  updateAccountSetting('categories_sync', enabled);
+  if (enabled && settings) {
+    const categories = settings[`${source}Categories`];
+    const timestamp = nextSettingsTimestamp(settings);
+    settings = {
+      ...settings, wordsCategories: categories, verbsCategories: categories, articlesCategories: categories,
+      updatedAt: timestamp,
+    };
+    window.dispatchEvent(new CustomEvent('app-storage-updated', {
+      detail: { keys: ['words_settings', 'articles_category', 'verbs_category'] },
+    }));
+  }
 }
 
 export function clearLocalAccountSettings(): void {

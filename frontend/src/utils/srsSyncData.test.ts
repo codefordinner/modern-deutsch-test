@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { emptySyncData, mergeSyncData, sanitizeSyncData } from './srsSyncData';
 
 describe('SRS sync data', () => {
+  it('defaults category sharing off for old profiles and preserves an enabled choice', () => {
+    expect(sanitizeSyncData({ settings: { trainerPrefs: {} } }).settings.trainerPrefs.syncCategories).toBe(false);
+    const enabled = sanitizeSyncData({
+      settings: { trainerPrefsUpdatedAt: 10, trainerPrefs: { syncCategories: true } },
+    });
+    expect(mergeSyncData(emptySyncData(), enabled).settings.trainerPrefs.syncCategories).toBe(true);
+  });
   it('persists onboarding completion across merged account snapshots', () => {
     const completed = sanitizeSyncData({ onboardingSeen: true });
     expect(completed.onboardingSeen).toBe(true);

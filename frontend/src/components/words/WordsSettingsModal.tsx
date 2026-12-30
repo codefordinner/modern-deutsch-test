@@ -4,6 +4,7 @@ import { Modal } from '../Modal';
 import type { Category, SRSRecord } from '../../types';
 import { SRSSettingsSection } from '../srs/SRSSettingsSection';
 import { CategoryPicker } from '../CategoryPicker';
+import { CategorySyncToggle } from '../CategorySyncToggle';
 import { ModeUISettings } from '../ModeUISettings';
 
 interface WordsSettingsModalProps {
@@ -81,6 +82,7 @@ export const WordsSettingsModal: React.FC<WordsSettingsModalProps> = ({
             allSelected={isAllSelected}
             counts={Object.fromEntries(categories.map((category) => [category.id, category._count?.words ?? 0]))}
           />
+          <CategorySyncToggle source="words" />
         </div>
 
         {/* Form Types */}

@@ -5,6 +5,7 @@ import { SRSSettingsSection } from '../srs/SRSSettingsSection';
 import { wordCategoryIds } from '../../utils/wordCategories';
 import type { Category, Word, SRSRecord } from '../../types';
 import { CategoryPicker } from '../CategoryPicker';
+import { CategorySyncToggle } from '../CategorySyncToggle';
 import { ModeUISettings } from '../ModeUISettings';
 
 interface VerbsSettingsModalProps {
@@ -71,6 +72,7 @@ export const VerbsSettingsModal: React.FC<VerbsSettingsModalProps> = ({
             allSelected={isAllSelected}
             counts={verbCounts}
           />
+          <CategorySyncToggle source="verbs" />
           <div className="muted-note category-primary-note">
             В скобках — количество глаголов в категории. Глагол из нескольких выбранных категорий задаётся один раз.
           </div>

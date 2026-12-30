@@ -5,6 +5,7 @@ import { SRSIdleCard } from './srs/SRSIdleCard';
 import { SRSSettingsSection } from './srs/SRSSettingsSection';
 import { Modal } from './Modal';
 import { CategoryPicker } from './CategoryPicker';
+import { CategorySyncToggle } from './CategorySyncToggle';
 import { ToolbarButton } from './ToolbarButton';
 import { getErrorMessage } from '../api/request';
 import { useCategories, useWords } from '../hooks/useDictionary';
@@ -260,6 +261,7 @@ export const ArticlesTrainer: React.FC<{ onAnswer: (isCorrect: boolean) => void 
                 allSelected={isAllCategories}
                 counts={nounCounts}
               />
+              <CategorySyncToggle source="articles" />
               <div className="muted-note category-primary-note">В скобках — существительные с артиклем. Слово из нескольких выбранных категорий задаётся один раз.</div>
             </div>
             <SRSSettingsSection

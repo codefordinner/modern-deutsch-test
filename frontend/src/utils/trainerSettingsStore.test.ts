@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptySyncData } from './srsSyncData';
-import { getAccountSettingValue, getAccountTrainerSettings, setAccountTrainerSettings, updateAccountDailyGoal, updateAccountDueOnly, updateAccountSetting } from './trainerSettingsStore';
+import { getAccountSettingValue, getAccountTrainerSettings, setAccountTrainerSettings, updateAccountCategorySync, updateAccountDailyGoal, updateAccountDueOnly, updateAccountSetting } from './trainerSettingsStore';
 
 describe('account trainer settings store', () => {
   afterEach(() => {
@@ -51,6 +51,35 @@ describe('account trainer settings store', () => {
     expect(getAccountSettingValue('time_display_mode')).toBe('digital');
     expect(getAccountSettingValue('verbs_praesens_submode')).toBe('form_to_infinitive');
     expect(getAccountSettingValue('verbs_category')).toEqual(['verbs-basic']);
+  });
+
+  it('shares category selection from the trainer that enables sync and stops sharing when disabled', () => {
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    const settings = emptySyncData().settings;
+    settings.wordsCategories = ['words'];
+    settings.verbsCategories = ['verbs'];
+    settings.articlesCategories = ['articles'];
+    setAccountTrainerSettings(settings, 'learner-1');
+
+    updateAccountCategorySync('verbs', true);
+    expect(getAccountSettingValue('categories_sync')).toBe(true);
+    expect(getAccountTrainerSettings()).toMatchObject({
+      wordsCategories: ['verbs'],
+      verbsCategories: ['verbs'],
+      articlesCategories: ['verbs'],
+    });
+    expect(getAccountTrainerSettings()?.updatedAt).toBeGreaterThan(settings.updatedAt);
+    expect(getAccountTrainerSettings()?.trainerPrefsUpdatedAt).toBeGreaterThan(settings.trainerPrefsUpdatedAt);
+
+    updateAccountSetting('words_settings', { ...getAccountSettingValue('words_settings') as object, selectedCats: [] });
+    expect(getAccountSettingValue('verbs_category')).toEqual([]);
+    expect(getAccountSettingValue('articles_category')).toEqual([]);
+
+    updateAccountCategorySync('articles', false);
+    updateAccountSetting('articles_category', ['article-only']);
+    expect(getAccountSettingValue('words_settings')).toMatchObject({ selectedCats: [] });
+    expect(getAccountSettingValue('verbs_category')).toEqual([]);
+    expect(getAccountSettingValue('articles_category')).toEqual(['article-only']);
   });
 
   it('updates only the profile timestamp for a daily goal change', () => {

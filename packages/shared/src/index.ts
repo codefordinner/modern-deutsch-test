@@ -149,6 +149,7 @@ export interface SharedRecord {
 type SrsTrainer = (typeof SRS_TRAINERS)[number];
 type ScoreTrainer = (typeof SCORE_TRAINERS)[number];
 interface SharedTrainerPrefs {
+  syncCategories: boolean;
   words: {
     directionMode: "ru_to_de" | "de_to_ru" | "mixed" | "de_to_ru_audio";
     requireArticle: boolean;
@@ -225,6 +226,7 @@ export function emptySyncData(): SharedSyncData {
       updatedAt: 0,
       trainerPrefsUpdatedAt: 0,
       trainerPrefs: {
+        syncCategories: false,
         words: {
           directionMode: "ru_to_de",
           requireArticle: true,
@@ -419,6 +421,7 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
   const bool = (rawValue: unknown, fallback: boolean): boolean =>
     typeof rawValue === "boolean" ? rawValue : fallback;
   return {
+    syncCategories: bool(value.syncCategories, false),
     words: {
       directionMode: select(
         words.directionMode,

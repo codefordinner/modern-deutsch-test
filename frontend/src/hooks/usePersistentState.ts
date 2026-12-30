@@ -4,7 +4,7 @@ import { markSyncSettingsChanged } from '../utils/srsSync';
 import { getAccountSettingValue, hasAccountTrainerSettings, readDeviceSetting, refreshDeviceSetting, updateAccountSetting, writeDeviceSetting } from '../utils/trainerSettingsStore';
 
 const ACCOUNT_SETTING_KEYS = new Set([
-  'words_settings', 'numbers_direction', 'numbers_range', 'verbs_mode',
+  'words_settings', 'categories_sync', 'numbers_direction', 'numbers_range', 'verbs_mode',
   'verbs_praesens_submode', 'verbs_category', 'time_display_mode', 'time_step_mode', 'articles_category',
   'words_use_srs', 'verbs_use_srs', 'articles_use_srs', 'pronouns_use_srs', 'pronouns_case_mode',
 ]);

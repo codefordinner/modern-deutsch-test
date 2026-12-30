@@ -59,6 +59,7 @@ export interface SyncSettings {
   updatedAt: number;
   trainerPrefsUpdatedAt: number;
   trainerPrefs: {
+    syncCategories: boolean;
     words: { directionMode: 'ru_to_de' | 'de_to_ru' | 'mixed' | 'de_to_ru_audio'; requireArticle: boolean; enableBase: boolean; enablePlural: boolean; enableFeminine: boolean };
     numbers: { directionMode: 'de_to_num' | 'num_to_de' | 'mixed'; range: NumberRangeSettings };
     verbs: { mode: 'praesens' | 'stammformen' | 'multiple_choice' | 'required_case'; praesensSubMode: 'praesens' | 'form_to_infinitive' | 'both' };
