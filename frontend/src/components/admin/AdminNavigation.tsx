@@ -1,6 +1,6 @@
-import { ModeSwitch } from "../ModeSwitch";
+import { ChevronDown } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { SharedAdminTab } from "@sprachfunke/shared";
-import type { ReactNode } from "react";
 
 export type AdminGroup = "dictionary" | "content" | "ai" | "system";
 export type AdminTab = SharedAdminTab;
@@ -14,7 +14,6 @@ export interface AdminGroupDefinition {
 interface AdminNavigationProps {
   groups: ReadonlyArray<AdminGroupDefinition>;
   tab: AdminTab;
-  activeGroup: AdminGroupDefinition;
   activeAITasks: number;
   onTabChange: (tab: AdminTab) => void;
 }
@@ -22,33 +21,55 @@ interface AdminNavigationProps {
 export function AdminNavigation({
   groups,
   tab,
-  activeGroup,
   activeAITasks,
   onTabChange,
 }: AdminNavigationProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedTab = groups.flatMap((group) => group.tabs).find((item) => item.value === tab);
+
   return (
-    <div className="admin-toolbar">
-      <div className="admin-navigation">
-        <ModeSwitch<AdminGroup>
-          ariaLabel="Группа разделов админки"
-          value={activeGroup.value}
-          onChange={(group) => {
-            const nextGroup = groups.find((item) => item.value === group);
-            if (nextGroup) onTabChange(nextGroup.tabs[0].value);
-          }}
-          options={groups.map(({ value, label }) => ({ value, label }))}
-        />
-        <ModeSwitch<AdminTab>
-          ariaLabel={`Раздел админки: ${activeGroup.label}`}
-          value={tab}
-          onChange={onTabChange}
-          options={activeGroup.tabs.map((item) =>
-            item.value === "ai-logs"
-              ? { ...item, badge: activeAITasks }
-              : item,
-          )}
-        />
+    <nav className={`admin-navigation${isOpen ? " admin-navigation--open" : ""}`} aria-label="Разделы админки">
+      <button
+        className="admin-navigation-toggle"
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="admin-navigation-list"
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <span>Раздел: {selectedTab?.label}</span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>
+      <div id="admin-navigation-list" className="admin-navigation-list">
+        {groups.map((group) => (
+          <div className="admin-navigation-group" key={group.value}>
+            <div className="admin-navigation-heading">{group.label}</div>
+            <ul>
+              {group.tabs.map((item) => (
+                <li key={item.value}>
+                  <a
+                    className="admin-navigation-link"
+                    href={item.value === "words" ? "#/admin" : `#/admin?tab=${item.value}`}
+                    aria-current={tab === item.value ? "page" : undefined}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onTabChange(item.value);
+                      setIsOpen(false);
+                    }}
+                  >
+                    <span className="admin-navigation-icon" aria-hidden="true">{item.icon}</span>
+                    <span>{item.label}</span>
+                    {item.value === "ai-logs" && activeAITasks > 0 && (
+                      <span className="admin-navigation-badge" aria-label={`Активных задач: ${activeAITasks}`}>
+                        {activeAITasks}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
-    </div>
+    </nav>
   );
 }

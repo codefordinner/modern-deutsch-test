@@ -185,17 +185,12 @@
   }
 
   /* One row per toolbar: [dropdown ............] [icon] [icon] */
-  body .app-container .trainer-toolbar,
-  body .app-container .admin-toolbar {
+  body .app-container .trainer-toolbar {
     flex-direction: row;
     align-items: center;
     flex-wrap: nowrap;
     gap: 8px;
     margin-bottom: 12px;
-  }
-
-  body .app-container .admin-navigation {
-    min-width: 0;
   }
 
   body .app-container .mode-switch {

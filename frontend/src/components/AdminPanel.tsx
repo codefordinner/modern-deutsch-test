@@ -134,9 +134,6 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
   const activeAITasks = useActiveAITaskCount();
-  const activeGroup =
-    ADMIN_GROUPS.find((group) => group.tabs.some((item) => item.value === tab)) ??
-    ADMIN_GROUPS[0];
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [category, setCategory] = useState(initialRoute.category);
@@ -485,79 +482,81 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
 
   return (
     <div>
-      <AdminNavigation
-        groups={ADMIN_GROUPS}
-        tab={tab}
-        activeGroup={activeGroup}
-        activeAITasks={activeAITasks}
-        onTabChange={setTab}
-      />
-
-      {tab === "words" && (
-        <WordsTab
-          words={words}
-          isLoading={wordsLoading}
-          hasData={wordsHaveData}
-          categories={categories}
-          search={search}
-          selectedCategory={category}
-          onSearchChange={setSearch}
-          onCategoryChange={setCategory}
-          onAddWord={() => {
-            setEditingWord(null);
-            setIsWordOpen(true);
-          }}
-          onExportWords={handleExportWords}
-          onEditWord={(w) => {
-            setEditingWord(w);
-            setIsWordOpen(true);
-          }}
-          onDeleteWord={handleDeleteWord}
-          onBulkCategory={handleBulkCategory}
-          onBulkPartOfSpeech={handleBulkPartOfSpeech}
-          onBulkDelete={handleBulkDelete}
-          onAIAction={handleAIAction}
-          onCheckWords={handleCheckWords}
+      <div className="admin-panel-layout">
+        <AdminNavigation
+          groups={ADMIN_GROUPS}
+          tab={tab}
+          activeAITasks={activeAITasks}
+          onTabChange={setTab}
         />
-      )}
-      {tab === "categories" && (
-        <CategoriesTab
-          categories={categories}
-          onAddCategory={(parentId = null) => {
-            setEditingCat(null);
-            setNewCategoryParentId(parentId);
-            setIsCatOpen(true);
-          }}
-          onEditCategory={(c) => {
-            setEditingCat(c);
-            setIsCatOpen(true);
-          }}
-          onDeleteCategory={handleDeleteCategory}
-        />
-      )}
-      {tab === "import" && (
-        <div className="import-stack">
-          <WordFillCard categories={categories} onRefresh={refreshAll} />
-          <details className="import-manual">
-            <summary>Ручной импорт слов</summary>
+        <div className="admin-panel-content">
+          {tab === "words" && (
+            <WordsTab
+              words={words}
+              isLoading={wordsLoading}
+              hasData={wordsHaveData}
+              categories={categories}
+              search={search}
+              selectedCategory={category}
+              onSearchChange={setSearch}
+              onCategoryChange={setCategory}
+              onAddWord={() => {
+                setEditingWord(null);
+                setIsWordOpen(true);
+              }}
+              onExportWords={handleExportWords}
+              onEditWord={(w) => {
+                setEditingWord(w);
+                setIsWordOpen(true);
+              }}
+              onDeleteWord={handleDeleteWord}
+              onBulkCategory={handleBulkCategory}
+              onBulkPartOfSpeech={handleBulkPartOfSpeech}
+              onBulkDelete={handleBulkDelete}
+              onAIAction={handleAIAction}
+              onCheckWords={handleCheckWords}
+            />
+          )}
+          {tab === "categories" && (
+            <CategoriesTab
+              categories={categories}
+              onAddCategory={(parentId = null) => {
+                setEditingCat(null);
+                setNewCategoryParentId(parentId);
+                setIsCatOpen(true);
+              }}
+              onEditCategory={(c) => {
+                setEditingCat(c);
+                setIsCatOpen(true);
+              }}
+              onDeleteCategory={handleDeleteCategory}
+            />
+          )}
+          {tab === "import" && (
             <div className="import-stack">
-              <ImportReviewCard
-                categories={categories}
-                onRefresh={refreshAll}
-              />
+              <WordFillCard categories={categories} onRefresh={refreshAll} />
+              <details className="import-manual">
+                <summary>Ручной импорт слов</summary>
+                <div className="import-stack">
+                  <ImportReviewCard
+                    categories={categories}
+                    onRefresh={refreshAll}
+                  />
+                </div>
+              </details>
             </div>
-          </details>
+          )}
+          {tab === "duplicates" && <DuplicatesTab onChanged={refreshAll} />}
+          {tab === "srs" && <SrsSettingsTab />}
+          {tab === "audio" && <AudioCacheTab />}
+          {tab === "listening" && <ListeningTab />}
+          {tab === "pictures" && <PicturesTab />}
+          {tab === "ai-settings" && <AISettingsTab view="settings" />}
+          {tab === "ai-logs" && <AISettingsTab view="logs" />}
+          {tab === "analytics" && <AnalyticsTab />}
+          {tab === "users" && <UsersTab currentUserId={currentUserId} />}
         </div>
-      )}
-      {tab === "duplicates" && <DuplicatesTab onChanged={refreshAll} />}
-      {tab === "srs" && <SrsSettingsTab />}
-      {tab === "audio" && <AudioCacheTab />}
-      {tab === "listening" && <ListeningTab />}
-      {tab === "pictures" && <PicturesTab />}
-      {tab === "ai-settings" && <AISettingsTab view="settings" />}
-      {tab === "ai-logs" && <AISettingsTab view="logs" />}
-      {tab === "analytics" && <AnalyticsTab />}
-      {tab === "users" && <UsersTab currentUserId={currentUserId} />}
+      </div>
 
       {isWordOpen && (
         <WordModal
