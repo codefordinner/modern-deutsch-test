@@ -51,7 +51,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const [revealedExampleWordId, setRevealedExampleWordId] = useState<string | null>(null);
   const [answerRevealed, setAnswerRevealed] = useState(false);
-  useEnterToContinue(feedback !== null, onNext);
+  useEnterToContinue(feedback !== null || answerRevealed, onNext);
   const boxNum = srsItem?.box || 1;
   const exampleTranslationRevealed = revealedExampleWordId === currentWord.id;
 
@@ -103,7 +103,7 @@ export const WordsQuizCard: React.FC<WordsQuizCardProps> = ({
           <button type="button" className="btn-secondary btn-xs" onClick={() => speakGerman(audioTarget)}>
             <Volume2 size={14} aria-hidden="true" /> Прослушать
           </button>
-          <button type="button" className="btn-secondary btn-xs" onClick={() => { setAnswerRevealed(true); onReveal(); }} disabled={answerRevealed}>
+          <button type="button" className="btn-secondary btn-xs" onClick={() => { setAnswerRevealed(true); onReveal(); }} disabled={answerRevealed || feedback !== null}>
             Показать ответ
           </button>
           {answerRevealed && <span className="hint-text" lang="ru" aria-live="polite">{currentWord.ru}</span>}

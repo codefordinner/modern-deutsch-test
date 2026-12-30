@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { getErrorMessage } from '../api/request';
 import { useCategories, useWords } from './useDictionary';
@@ -107,6 +107,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
   const [emptySubmitCount, setEmptySubmitCount] = useState(0);
   const [selectedPool, setSelectedPool] = useState<ReturnType<typeof buildWordCards> | null>(null);
   const [cardRevision, setCardRevision] = useState(0);
+  const audioRevealed = useRef(false);
 
   const failedQuery = [wordsQuery, categoriesQuery].find((q) => !q.hasData && q.error !== undefined);
   const loadError = failedQuery ? getErrorMessage(failedQuery.error, 'Не удалось загрузить слова') : null;
@@ -127,6 +128,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
   const isPoolEmpty = !isLoading && !loadError && words.length > 0 && selectedCats.length > 0 && cards.length === 0;
 
   const nextWord = useCallback(() => {
+    audioRevealed.current = false;
     setHintLevel(0);
     setEmptySubmitCount(0);
     const chosenCard = pickCard(cards, (c) => c.key);
@@ -170,6 +172,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (feedback) { nextWord(); return; }
+    if (audioRevealed.current) return;
     if (!currentWord) return;
     // Ignore the first empty check; a second consecutive one is an explicit wrong answer.
     const isEmpty = !cleanText(userInput);
@@ -232,7 +235,8 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     ? srsMap[srsKeys.word(currentWord.id, activeDirection, currentFormType)]
     : undefined;
   const recordReveal = () => {
-    if (!currentWord || activeDirection !== 'de_to_ru_audio') return;
+    if (!currentWord || activeDirection !== 'de_to_ru_audio' || feedback || audioRevealed.current) return;
+    audioRevealed.current = true;
     recordAnswer(srsKeys.word(currentWord.id, activeDirection, currentFormType), false);
     onAnswer(false);
   };
