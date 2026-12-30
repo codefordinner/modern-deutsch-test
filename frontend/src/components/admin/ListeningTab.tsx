@@ -5,7 +5,7 @@ import {
   getAdminListeningPassages, getListeningAIJob, updateListeningPassage,
 } from '../../api/listening';
 import type { ListeningDraft, ListeningPassage, ListeningQuestion } from '../../api/listening';
-import { getErrorMessage } from '../../api/request';
+import { getErrorMessage, UserFacingError } from '../../api/request';
 import { showToast } from '../../utils/toast';
 import { questionCountLabel } from '../../utils/listening';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -25,6 +25,7 @@ export function ListeningTab() {
   const [aiCount, setAiCount] = useState(5);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiStatus, setAiStatus] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -46,6 +47,7 @@ export function ListeningTab() {
     } : blankDraft());
     setTopic('');
     setError('');
+    setAiStatus('');
   };
   const updateQuestion = (index: number, patch: Partial<ListeningQuestion>) =>
     setDraft((current) => current && ({
@@ -56,41 +58,52 @@ export function ListeningTab() {
     for (let attempt = 0; attempt < 150; attempt++) {
       const job = await getListeningAIJob(jobId);
       if (job.status === 'completed') return job.result;
-      if (job.status === 'failed') throw new Error(job.error ?? 'AI_ERROR');
+      if (job.status === 'failed') {
+        const messages: Record<string, string> = {
+          MISSING_API_KEY: 'Не задан ключ Gemini. Добавьте его в настройках ИИ.',
+          MISSING_MODEL: 'Не выбрана модель Gemini для аудирования. Проверьте настройки ИИ.',
+          INVALID_AI_RESPONSE: 'Gemini вернул неподходящий ответ. Попробуйте ещё раз или измените промпт.',
+          AI_JOB_INTERRUPTED: 'Генерация прервалась из-за перезапуска сервера. Повторите попытку.',
+        };
+        throw new UserFacingError(messages[job.error ?? ''] ?? 'Не удалось создать черновик. Подробности — в журнале ИИ.');
+      }
       await new Promise((resolve) => window.setTimeout(resolve, 2000));
     }
-    throw new Error('AI_TIMEOUT');
+    throw new UserFacingError('Генерация занимает слишком много времени. Проверьте задачу в журнале ИИ.');
   };
   const fillText = async () => {
-    if (!draft || !topic.trim()) { setError('Укажите тему для генерации'); return; }
+    if (!draft || !topic.trim()) { setError('Укажите тему для генерации'); setAiStatus(''); return; }
     if (draft.text.trim() && !await confirm('Заменить текущий текст новым черновиком ИИ? Сохранённые вопросы останутся без изменений.', {
       title: 'Заменить текст', confirmLabel: 'Заменить',
     })) return;
-    setAiBusy(true); setError('');
+    setAiBusy(true); setError(''); setAiStatus('Gemini готовит текст…');
     try {
       const { jobId } = await generateListeningText(topic.trim(), draft.level);
       const result = await waitForAI(jobId) as { title: string; text: string };
       setDraft((current) => current && ({ ...current, title: result.title, text: result.text }));
+      setAiStatus('Текст заполнен. Проверьте его перед сохранением.');
       showToast('Проверьте текст перед сохранением', 'success');
-    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось создать текст через ИИ. Проверьте настройки модели и журнал ИИ.')); }
+    } catch (failure) { setAiStatus(''); setError(getErrorMessage(failure, 'Не удалось создать текст через ИИ. Проверьте настройки модели и журнал ИИ.')); }
     finally { setAiBusy(false); }
   };
   const fillQuestions = async () => {
-    if (!draft?.text.trim()) { setError('Сначала добавьте текст'); return; }
+    if (!draft?.text.trim()) { setError('Сначала добавьте текст'); setAiStatus(''); return; }
     const existing = draft.questions.filter((q) => q.id || q.prompt.trim() || q.options.some((option) => option.trim()));
     const available = 30 - existing.length;
     if (available < 1 || !Number.isInteger(aiCount) || aiCount < 1 || aiCount > available) {
       setError(`Можно добавить от 1 до ${available} вопросов`);
+      setAiStatus('');
       return;
     }
-    setAiBusy(true); setError('');
+    setAiBusy(true); setError(''); setAiStatus('Gemini готовит вопросы…');
     try {
       const { jobId } = await generateListeningQuestions(draft.text, aiCount);
       const result = await waitForAI(jobId) as ListeningQuestion[];
       setDraft((current) => current && ({ ...current, questions: [...current.questions.filter((q) =>
         q.id || q.prompt.trim() || q.options.some((option) => option.trim())), ...result] }));
+      setAiStatus('Вопросы добавлены. Проверьте ответы перед сохранением.');
       showToast('Проверьте вопросы и правильные ответы перед сохранением', 'success');
-    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось создать вопросы через ИИ. Проверьте настройки модели и журнал ИИ.')); }
+    } catch (failure) { setAiStatus(''); setError(getErrorMessage(failure, 'Не удалось создать вопросы через ИИ. Проверьте настройки модели и журнал ИИ.')); }
     finally { setAiBusy(false); }
   };
   const save = async (event: FormEvent) => {
@@ -143,7 +156,7 @@ export function ListeningTab() {
           <div className="listening-editor-row">
             <input id="listening-ai-topic" name="topic" className="text-input" maxLength={300} value={topic}
               onChange={(event) => setTopic(event.target.value)} />
-            <button type="button" className="btn-secondary" disabled={aiBusy || !topic.trim()} onClick={() => void fillText()}>
+            <button type="button" className="btn-secondary" disabled={aiBusy} onClick={() => void fillText()}>
               <Sparkles size={16} aria-hidden="true" /> Заполнить текст ИИ
             </button>
           </div>
@@ -157,7 +170,7 @@ export function ListeningTab() {
             <div><label htmlFor="listening-ai-count">Сколько вопросов создать ИИ</label>
               <input id="listening-ai-count" name="aiCount" type="number" min={1} max={30} className="text-input"
                 value={aiCount} onChange={(event) => setAiCount(Number(event.target.value))} /></div>
-            <button type="button" className="btn-secondary" disabled={aiBusy || !draft.text.trim() || draft.questions.length >= 30}
+            <button type="button" className="btn-secondary" disabled={aiBusy}
               onClick={() => void fillQuestions()}><Sparkles size={16} aria-hidden="true" /> Заполнить вопросы ИИ</button>
           </div>
           <h4>Вопросы ({draft.questions.length} из 30)</h4>
@@ -188,10 +201,10 @@ export function ListeningTab() {
             onClick={() => setDraft({ ...draft, questions: [...draft.questions, blankQuestion()] })}><Plus size={16} aria-hidden="true" /> Добавить вопрос</button>
           <label className="listening-publish" htmlFor="listening-active"><input id="listening-active" type="checkbox" name="isActive" checked={draft.isActive}
             onChange={(event) => setDraft({ ...draft, isActive: event.target.checked })} /> Опубликовать для учеников</label>
-          {error && <p role="alert" className="status-msg status-msg--error">{error}</p>}
-          {aiBusy && <p role="status">Gemini готовит черновик…</p>}
         </div>
         <div className="modal-footer">
+          {error && <p role="alert" className="status-msg status-msg--error listening-editor-feedback">{error}</p>}
+          {!error && aiStatus && <p role="status" className="listening-editor-feedback">{aiStatus}</p>}
           <button type="button" className="btn-secondary" onClick={() => setDraft(null)}>Отмена</button>
           <button type="submit" className="btn-primary" disabled={busy || aiBusy}>Сохранить</button>
         </div>

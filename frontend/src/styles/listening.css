@@ -74,6 +74,8 @@
 .listening-correct-option, .listening-publish { display: inline-flex; align-items: center; gap: .5rem; }
 .listening-correct-option { min-block-size: 2.75rem; }
 .listening-editor :is(textarea, .listening-transcript) { overflow-wrap: break-word; }
+.listening-editor .modal-footer { flex-wrap: wrap; }
+.listening-editor-feedback { flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   .listening-layout, .listening-admin { max-inline-size: 100%; }
   .listening-controls { justify-content: center; }

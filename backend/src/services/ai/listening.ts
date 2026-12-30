@@ -5,12 +5,12 @@ import { callGemini, getGeminiTiming, readGeminiText, recordGeminiSuccess } from
 
 async function generate(profileId: typeof AI_PROFILE_LISTENING_TEXT | typeof AI_PROFILE_LISTENING_QUESTIONS,
   operation: string, context: string, schema: Record<string, unknown>, maxOutputTokens: number): Promise<unknown> {
-  const stored = await readStored();
-  if (!stored?.apiKey) throw new Error('MISSING_API_KEY');
-  const profile = stored.profiles[profileId];
-  if (!profile?.model) throw new Error('MISSING_MODEL');
-  const prompt = `${profile.prompt}\n\n${context}`;
   try {
+    const stored = await readStored();
+    if (!stored?.apiKey) throw new Error('MISSING_API_KEY');
+    const profile = stored.profiles[profileId];
+    if (!profile?.model) throw new Error('MISSING_MODEL');
+    const prompt = `${profile.prompt}\n\n${context}`;
     const response = await callGemini({
       apiKey: stored.apiKey, profile, profileId, operation, prompt, parts: [{ text: prompt }],
       schema, maxOutputTokens, timeout: 240_000,
