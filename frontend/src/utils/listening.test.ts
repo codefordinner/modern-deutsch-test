@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildListeningQuiz, questionCountLabel } from './listening';
-import { emptySyncData, mergeSyncData } from './srsSyncData';
+import { buildListeningQuiz, listeningCompletion, questionCountLabel, remainingListeningQuestions } from './listening';
+import { emptySyncData, mergeSyncData, sanitizeSyncData } from './srsSyncData';
 
 describe('buildListeningQuiz', () => {
   it('keeps listening scores in the synced progress', () => {
@@ -26,5 +26,35 @@ describe('buildListeningQuiz', () => {
       expect(question.options).toEqual(question.originalIndices.map((index) => questions[0].options[index]));
       expect(new Set(question.originalIndices).size).toBe(4);
     }
+  });
+});
+
+describe('listening progress', () => {
+  const questions = ['a', 'b', 'c', 'd'].map((id) => ({ id, prompt: id, options: ['A', 'B', 'C', 'D'] }));
+  it('distinguishes listening, partial and completed passages', () => {
+    expect(listeningCompletion(undefined, ['a', 'b']).status).toBe('new');
+    expect(listeningCompletion({ listened: true, answeredIds: [] }, ['a', 'b']).status).toBe('listened');
+    expect(listeningCompletion({ listened: true, answeredIds: ['a'] }, ['a', 'b']).status).toBe('partial');
+    expect(listeningCompletion({ listened: false, answeredIds: ['a', 'b'] }, ['a', 'b']).status).toBe('completed');
+  });
+  it('asks only unanswered questions and ignores removed questions', () => {
+    const saved = { listened: true, answeredIds: ['a', 'b', 'deleted'] };
+    expect(remainingListeningQuestions(questions, saved).map((question) => question.id)).toEqual(['c', 'd']);
+    expect(buildListeningQuiz(remainingListeningQuestions(questions, saved), 5, () => 0)).toHaveLength(2);
+    expect(listeningCompletion(saved, questions.map((question) => question.id)).answered).toBe(2);
+    expect(remainingListeningQuestions(questions, { listened: true, answeredIds: ['a', 'b', 'c', 'd'] })).toEqual(questions);
+  });
+  it('merges question IDs and playback status across devices and sanitizes malformed data', () => {
+    const local = emptySyncData();
+    const remote = emptySyncData();
+    local.listening.p = { listened: true, answeredIds: ['a'] };
+    remote.listening.p = { listened: false, answeredIds: ['b', 'a'] };
+    const merged = mergeSyncData(local, remote);
+    expect(merged.listening.p).toEqual({ listened: true, answeredIds: ['a', 'b'] });
+    expect(mergeSyncData(emptySyncData(), merged).listening.p.answeredIds).toEqual(['a', 'b']);
+    expect(sanitizeSyncData({ listening: {
+      p: { listened: true, answeredIds: ['a', 'a', 1, 'b'] },
+      __proto__: { listened: true, answeredIds: ['bad'] },
+    } }).listening.p).toEqual({ listened: true, answeredIds: ['a', 'b'] });
   });
 });

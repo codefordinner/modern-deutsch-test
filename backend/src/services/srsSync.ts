@@ -22,6 +22,7 @@ export interface SyncData {
   scores: Record<SyncScoreTrainer, SyncScore>;
   daily: SyncDaily;
   onboardingSeen: boolean;
+  listening: SharedSyncData['listening'];
 }
 
 export const emptySyncData = (): SyncData => emptySharedSyncData() as SyncData;

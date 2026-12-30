@@ -188,6 +188,7 @@ export interface SharedSyncData {
   scores: Record<ScoreTrainer, SharedScore>;
   daily: { day: string; count: number; updatedAt: number };
   onboardingSeen: boolean;
+  listening: Record<string, { listened: boolean; answeredIds: string[] }>;
 }
 
 export function sanitizeWeights(raw: unknown): number[] | null {
@@ -248,6 +249,7 @@ export function emptySyncData(): SharedSyncData {
     },
     daily: { day: "", count: 0, updatedAt: 0 },
     onboardingSeen: false,
+    listening: {},
   };
 }
 
@@ -346,6 +348,20 @@ export function sanitizeSyncData(raw: unknown): SharedSyncData {
     result.scores[trainer] = sanitizeScore(scores[trainer]);
   result.daily = sanitizeDaily(raw.daily);
   result.onboardingSeen = raw.onboardingSeen === true;
+  if (isRecord(raw.listening)) {
+    let accepted = 0;
+    for (const [id, value] of Object.entries(raw.listening)) {
+      if (accepted >= 1000 || forbiddenKeys.has(id) || !id || id.length > 200 || !isRecord(value)) continue;
+      result.listening[id] = {
+        listened: value.listened === true,
+        answeredIds: Array.isArray(value.answeredIds)
+          ? [...new Set(value.answeredIds.filter((answer): answer is string =>
+            typeof answer === "string" && answer.length > 0 && answer.length <= 200 && !forbiddenKeys.has(answer)))].slice(0, 1000)
+          : [],
+      };
+      accepted++;
+    }
+  }
   for (const trainer of SRS_TRAINERS) {
     const reset = resetAt[trainer];
     result.resetAt[trainer] =
@@ -506,5 +522,13 @@ export function mergeSyncData(
     merged.scores[trainer] = pickScore(a.scores[trainer], b.scores[trainer]);
   merged.daily = mergeDaily(a.daily, b.daily);
   merged.onboardingSeen = a.onboardingSeen || b.onboardingSeen;
+  for (const id of new Set([...Object.keys(a.listening), ...Object.keys(b.listening)])) {
+    const first = a.listening[id];
+    const second = b.listening[id];
+    merged.listening[id] = {
+      listened: Boolean(first?.listened || second?.listened),
+      answeredIds: [...new Set([...(first?.answeredIds ?? []), ...(second?.answeredIds ?? [])])],
+    };
+  }
   return merged;
 }

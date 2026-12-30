@@ -36,3 +36,20 @@ export function buildListeningQuiz(questions: ListeningQuestion[], count: number
       };
     });
 }
+
+export type ListeningProgress = { listened: boolean; answeredIds: string[] };
+export type ListeningStatus = 'new' | 'listened' | 'partial' | 'completed';
+
+export function listeningCompletion(progress: ListeningProgress | undefined, questionIds: readonly string[]) {
+  const known = new Set(questionIds);
+  const answered = new Set(progress?.answeredIds.filter((id) => known.has(id)) ?? []);
+  const status: ListeningStatus = known.size > 0 && answered.size === known.size ? 'completed'
+    : answered.size > 0 ? 'partial' : progress?.listened ? 'listened' : 'new';
+  return { status, answered: answered.size, total: known.size };
+}
+
+export function remainingListeningQuestions(questions: ListeningQuestion[], progress: ListeningProgress | undefined): ListeningQuestion[] {
+  const answered = new Set(progress?.answeredIds ?? []);
+  const remaining = questions.filter((question) => !question.id || !answered.has(question.id));
+  return remaining.length ? remaining : questions;
+}

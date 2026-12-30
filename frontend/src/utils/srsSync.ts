@@ -28,6 +28,7 @@ export const SRS_SYNCED_EVENT = 'srs-synced';
 export const RESET_AT_KEY = 'app_srs_reset_at';
 
 const SCORES_KEY = 'app_scores';
+export const LISTENING_KEY = 'app_listening_progress';
 const LEARNER_PROFILE_ID_KEY = 'app_learner_profile_id';
 const SYNC_CURSOR_KEY = 'app_srs_sync_cursor';
 const SYNC_REVISION_KEY = 'app_srs_sync_revision';
@@ -67,6 +68,7 @@ function readLocal(): SrsSyncData {
     daily: getDailyProgress(),
     settings: accountSettings ?? defaultSettings,
     onboardingSeen: learnerOnboardingSeen,
+    listening: readJSON(LISTENING_KEY),
   }), emptySyncData());
 }
 
@@ -97,6 +99,9 @@ function changedSince(data: SrsSyncData, since: number): SrsSyncData {
     ? data.settings : emptySyncData().settings;
   result.daily = data.daily;
   result.onboardingSeen = data.onboardingSeen;
+  // Answer IDs are merged as a set; upload the whole (bounded) map so no
+  // answer completed on another device is lost during concurrent exchanges.
+  result.listening = data.listening;
   return result;
 }
 
@@ -113,6 +118,12 @@ export function shouldRequestFullAccountSnapshot(replaceLocal: boolean, accountS
 function writeLocal(data: SrsSyncData, previous: SrsSyncData, force = false): boolean {
   let changed = false;
   learnerOnboardingSeen = data.onboardingSeen;
+  if (force || JSON.stringify(data.listening) !== JSON.stringify(previous.listening)) {
+    try {
+      localStorage.setItem(LISTENING_KEY, JSON.stringify(data.listening));
+      changed = true;
+    } catch { /* The server retains the progress when browser storage is unavailable. */ }
+  }
   for (const trainer of SRS_TRAINERS) {
     if (!force && JSON.stringify(data.srs[trainer]) === JSON.stringify(previous.srs[trainer])) continue;
     changed = true;
@@ -328,6 +339,7 @@ function clearLocalSyncedData(): void {
   try {
     for (const trainer of SRS_TRAINERS) localStorage.removeItem(stateKeyOf(trainer));
     localStorage.removeItem(SCORES_KEY);
+    localStorage.removeItem(LISTENING_KEY);
     localStorage.removeItem(RESET_AT_KEY);
     localStorage.removeItem('app_daily_progress');
     localStorage.removeItem(SYNC_CURSOR_KEY);

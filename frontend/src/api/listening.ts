@@ -13,6 +13,7 @@ export interface ListeningPassage {
   isActive: boolean;
   updatedAt: string;
   questionCount: number;
+  questionIds?: string[];
   text?: string;
   segments?: string[];
   questions?: ListeningQuestion[];

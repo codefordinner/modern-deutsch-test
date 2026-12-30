@@ -3,8 +3,10 @@ import { Pause, Play, RotateCcw } from 'lucide-react';
 import { checkListeningAnswers, getListeningAudio, getListeningPassage, getListeningPassages } from '../api/listening';
 import type { ListeningPassage } from '../api/listening';
 import { getErrorMessage } from '../api/request';
-import { buildListeningQuiz, questionCountLabel } from '../utils/listening';
+import { buildListeningQuiz, listeningCompletion, questionCountLabel, remainingListeningQuestions } from '../utils/listening';
 import type { QuizQuestion } from '../utils/listening';
+import { readListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
+import { SRS_SYNCED_EVENT } from '../utils/srsSync';
 import { getUISettings } from '../utils/uiSettings';
 import { ModeSwitch } from './ModeSwitch';
 
@@ -23,6 +25,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(readListeningProgress);
   const audio = useRef<HTMLAudioElement | null>(null);
   const checking = useRef(false);
   const url = useRef<string | null>(null);
@@ -50,6 +53,11 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       if (active) { setPassages(items); setPassageId(items[0]?.id ?? ''); }
     }).catch((failure) => { if (active) setError(getErrorMessage(failure, 'Не удалось загрузить тексты')); });
     return () => { active = false; requestGeneration.current++; media?.pause(); if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setProgress(readListeningProgress());
+    window.addEventListener(SRS_SYNCED_EVENT, refresh);
+    return () => window.removeEventListener(SRS_SYNCED_EVENT, refresh);
   }, []);
 
   const loadSegment = async (index: number, play: boolean) => {
@@ -86,11 +94,12 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     try {
       const item = await getListeningPassage(passageId);
       if (!item.segments?.length || !item.questions?.length) throw new Error('Empty passage');
+      const available = remainingListeningQuestions(item.questions, progress[item.id]);
       setPassage(item);
       setSessionMode(mode);
       passageIdRef.current = item.id;
       segmentsRef.current = item.segments;
-      setQuiz(buildListeningQuiz(item.questions, count));
+      setQuiz(buildListeningQuiz(available, count));
       setAnswers({});
       setResults(null);
       // Prepare the first WAV on "start", so the later Play tap can start
@@ -128,13 +137,22 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
         id: question.id, answer: question.originalIndices[answers[question.id]],
       })));
       setResults(Object.fromEntries(response.results.map((result) => [result.id, result])));
+      updateListeningProgress(passage.id, { answeredIds: response.results.map((result) => result.id) });
       response.results.forEach((result) => onAnswer(result.correct));
     } catch (failure) { setError(getErrorMessage(failure, 'Не удалось проверить ответы')); }
     finally { checking.current = false; setBusy(false); }
   };
 
   const selected = passages.find((item) => item.id === passageId);
-  const selectedCount = selected ? Math.min(count, selected.questionCount) : count;
+  const selectedProgress = progress[passageId];
+  const selectedCompleted = selected ? listeningCompletion(selectedProgress, selected.questionIds ?? []).status === 'completed'
+    : false;
+  const remainingCount = selected ? (selectedCompleted ? selected.questionCount
+    : selected.questionIds?.filter((id) => !selectedProgress?.answeredIds.includes(id)).length ?? selected.questionCount) : 30;
+  const selectedCount = Math.min(count, remainingCount);
+  const statusLabels = {
+    new: 'Не начато', listened: 'Прослушано', partial: 'Частично', completed: 'Пройдено',
+  } as const;
   return <section className="listening-layout">
     <audio ref={(node) => {
       if (!node || audio.current === node) return;
@@ -143,31 +161,51 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       node.onpause = () => setPlaying(false);
       node.onended = () => {
         if (segmentRef.current + 1 < segmentsRef.current.length) void loadSegmentRef.current(segmentRef.current + 1, true);
-        else setPlaying(false);
+        else {
+          setPlaying(false);
+          if (passageIdRef.current) updateListeningProgress(passageIdRef.current, { listened: true });
+        }
       };
       node.onerror = () => setError('Не удалось воспроизвести фрагмент');
     }} preload="none" aria-label="Озвучка текста" />
     <div className="card listening-card">
       <h3>Аудирование</h3>
       <label htmlFor="listening-passage">Текст</label>
-      <select id="listening-passage" name="passage" className="text-input" value={passageId} onChange={(event) => setPassageId(event.target.value)}>
+      <select id="listening-passage" name="passage" className="text-input" value={passageId} disabled={busy} onChange={(event) => setPassageId(event.target.value)}>
         {passages.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.level} · {questionCountLabel(item.questionCount)}</option>)}
       </select>
+      <ul className="listening-progress-list" role="list">
+        {passages.map((item) => {
+          const entry = progress[item.id];
+          const { answered: done, status } = listeningCompletion(entry, item.questionIds ?? []);
+          return <li key={item.id} className={item.id === passageId ? 'listening-progress-item listening-progress-item--selected' : 'listening-progress-item'}>
+            <button type="button" className="listening-progress-choice" disabled={busy} onClick={() => setPassageId(item.id)}>
+              <span><span lang="de">{item.title}</span> · {item.level}</span>
+              <span className={`listening-status listening-status--${status}`}>{statusLabels[status]}</span>
+            </button>
+            {done > 0 && <progress className={status === 'completed' ? 'listening-progress-complete' : ''} aria-label={`Вопросы текста «${item.title}»`} value={done} max={item.questionCount} />}
+            <span className="listening-progress-count">{done} из {questionCountLabel(item.questionCount)}</span>
+          </li>;
+        })}
+      </ul>
       <ModeSwitch ariaLabel="Режим аудирования" value={mode} onChange={setMode} options={[
         { value: 'audio', label: 'Только аудио' }, { value: 'text', label: 'Аудио с текстом' },
       ]} />
       <label htmlFor="listening-count">Сколько вопросов: {selectedCount}</label>
       <input id="listening-count" name="questionCount" type="number" className="text-input" min={1}
-        max={selected?.questionCount ?? 30} value={selectedCount}
+        max={remainingCount} value={selectedCount}
         onChange={(event) => setCount(Number(event.target.value))} />
       <button type="button" className="btn-primary" disabled={busy || !selected || selectedCount < 1} onClick={() => void start()}>
-        {busy && !passage ? 'Загрузка…' : 'Начать заново'}
+        {busy && !passage ? 'Загрузка…' : selectedCompleted ? 'Повторить вопросы' : (selectedProgress?.answeredIds.length ? 'Продолжить' : 'Начать')}
       </button>
       {!passages.length && !error && <p>Пока нет опубликованных текстов для аудирования.</p>}
     </div>
     {error && <p role="alert" className="status-msg status-msg--error">{error}</p>}
     {passage && <div className="card listening-card">
       <h3 lang="de">{passage.title}</h3>
+      <p className="listening-progress-hint">
+        Проверено {listeningCompletion(progress[passage.id], passage.questionIds ?? passage.questions?.map((question) => question.id ?? '') ?? []).answered} из {questionCountLabel(passage.questions?.length ?? 0)}
+      </p>
       <div className="listening-player" role="group" aria-label="Управление озвучкой">
         <div className="listening-controls">
           <button type="button" className="btn-primary" onClick={() => playing ? audio.current?.pause() : void play()}>

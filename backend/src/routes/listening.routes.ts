@@ -19,6 +19,7 @@ const serialize = (passage: {
   updatedAt: passage.updatedAt.toISOString(),
   ...(admin ? { text: passage.text } : {}),
   questionCount: passage.questions.length,
+  ...(!admin ? { questionIds: passage.questions.map((question) => question.id) } : {}),
   ...(admin ? { questions: passage.questions.map((question) => ({
     id: question.id, prompt: question.prompt, options: parseQuestionOptions(question.options),
     answer: question.answer,

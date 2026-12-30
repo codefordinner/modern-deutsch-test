@@ -49,6 +49,11 @@ test('listening drafts and answer keys are admin-only; learners get server-check
     ...draft, isActive: true, questions: [{ ...draft.questions[0], id: passage.questions[0].id }],
   });
   assert.equal(published.status, 200);
+  const listed = await request('/', learnerCookie).then((response) => response.json()) as
+    Array<{ questionIds: string[]; questions?: unknown; text?: string }>;
+  assert.deepEqual(listed[0].questionIds, [passage.questions[0].id]);
+  assert.equal(listed[0].questions, undefined);
+  assert.equal(listed[0].text, undefined);
   const student = await request(`/${passage.id}`, learnerCookie);
   assert.equal(student.status, 200);
   const content = await student.json() as { questions: Array<Record<string, unknown>>; segments: string[] };
