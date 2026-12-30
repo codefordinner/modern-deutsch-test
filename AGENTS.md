@@ -60,7 +60,7 @@ BlitzDeutsch: тренажёр немецкого для русскоязычн�
 `config/tabs.ts` (`APP_TABS`) → компонент вкладки → при необходимости настройки, scoring и SRS. Hash-роутинг, Navbar, аналитика, заголовки и mobile-навигация используют registry автоматически. При добавлении SRS-тренажёра дополнительно обновите backend `SYNC_TRAINERS`, frontend `SRS_TRAINERS`, `SrsTrainer`, `emptySyncData` и тесты.
 
 ### PWA / Service Worker
-23. `frontend/public/sw.js` кэширует только публичные `GET /api/words` и `GET /api/categories`. Админские, аналитические, `/api/settings/*` и `/api/sync/*` кэшировать **нельзя**. При изменении правил кэширования поднимите `VERSION`.
+23. `GET /api/words` и `GET /api/categories` требуют Telegram-сессии (`requireLearner`), **они не публичные**. `frontend/public/sw.js` не кэширует никакие `/api/*` ответы, включая словарь, админские данные и аналитику; при изменении правил кэширования обновите версию Service Worker (в production её задаёт сборка).
 24. `sw.js` и `manifest.webmanifest` отдаются без долгого кэша (см. `nginx.conf`). Новый Service Worker автоматически активируется; после смены контроллера страница перезагружается и показывает исчезающее уведомление.
 
 ### База данных
