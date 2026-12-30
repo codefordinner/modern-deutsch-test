@@ -37,6 +37,7 @@ export const AI_PROFILE_REQUIRED_CASE = 'requiredCase';
 export const AI_PROFILE_WORD_CHECK = 'wordCheck';
 export const AI_PROFILE_LISTENING_TEXT = 'listeningText';
 export const AI_PROFILE_LISTENING_QUESTIONS = 'listeningQuestions';
+const OLD_LISTENING_QUESTIONS_PROMPT = 'Составь вопросы на понимание данного немецкого текста. Верни JSON с массивом questions: каждый объект содержит prompt (вопрос на русском), options (ровно четыре разных кратких варианта на русском), answer (индекс правильного варианта от 0 до 3). Только один вариант верен; остальные правдоподобны, но не противоречат неоднозначным сведениям. Ничего не выдумывай сверх текста.';
 export type PictureCheckSeverity = 'neutral' | 'good' | 'style' | 'error' | 'lie';
 export interface PictureCheckResult {
   segments: Array<{ text: string; severity: PictureCheckSeverity; note?: string; correction?: string }>;
@@ -173,7 +174,7 @@ export const PROFILES = {
     hasSeverity: false, hasBatch: false,
   },
   [AI_PROFILE_LISTENING_QUESTIONS]: {
-    defaultPrompt: 'Составь вопросы на понимание данного немецкого текста. Верни JSON с массивом questions: каждый объект содержит prompt (вопрос на русском), options (ровно четыре разных кратких варианта на русском), answer (индекс правильного варианта от 0 до 3). Только один вариант верен; остальные правдоподобны, но не противоречат неоднозначным сведениям. Ничего не выдумывай сверх текста.',
+    defaultPrompt: 'Составь вопросы на понимание данного немецкого текста. Верни JSON с массивом questions: каждый объект содержит prompt (вопрос на немецком), options (ровно четыре разных кратких варианта на немецком), answer (индекс правильного варианта от 0 до 3). Только один вариант верен; остальные правдоподобны, но не противоречат неоднозначным сведениям. Ничего не выдумывай сверх текста.',
     hasSeverity: false, hasBatch: false,
   },
 } as const;
@@ -239,7 +240,9 @@ function sanitizeStored(value: unknown): StoredAISettings | null {
           : legacyModel;
       const prompt =
         typeof profile?.prompt === 'string' && profile.prompt.trim()
-          ? profile.prompt.trim().slice(0, 10_000)
+          ? (id === AI_PROFILE_LISTENING_QUESTIONS && profile.prompt.trim() === OLD_LISTENING_QUESTIONS_PROMPT
+            ? config.defaultPrompt
+            : profile.prompt.trim().slice(0, 10_000))
           : id === AI_PROFILE_PICTURE_DESCRIPTION
             ? legacyPrompt
             : config.defaultPrompt;

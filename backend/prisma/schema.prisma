@@ -146,8 +146,28 @@ model ListeningPassage {
   level     String   @default("A2")
   isActive  Boolean  @default(false)
   questions ListeningQuestion[]
+  generationJobs ListeningGenerationJob[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Durable generation input and checkpoints; resumed after a backend restart.
+model ListeningGenerationJob {
+  id        String   @id @default(cuid())
+  topic     String
+  level     String
+  count     Int
+  status    String   @default("queued") // queued | text_generating | text_ready | questions_generating | questions_ready | saving | completed | failed
+  title     String?
+  text      String?
+  questions String?  // JSON checkpoint before the passage transaction
+  passageId String?
+  passage   ListeningPassage? @relation(fields: [passageId], references: [id], onDelete: SetNull)
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
 }
 
 model ListeningQuestion {

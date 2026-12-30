@@ -12,12 +12,12 @@
 }
 .listening-editor .modal-body { grid-auto-rows: max-content; }
 .listening-editor textarea { min-block-size: 10rem; }
-.listening-card :is(input, select, textarea), .listening-editor :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+.listening-card :is(input, select, textarea), .listening-editor :is(input:not([type="radio"], [type="checkbox"]), select, textarea), .listening-generation-form :is(input, select) {
   max-inline-size: 100%;
   min-inline-size: 0;
   font-size: max(1rem, 1em);
 }
-.listening-card .text-input, .listening-editor .text-input {
+.listening-card .text-input, .listening-editor .text-input, .listening-generation-form .text-input {
   inline-size: 100%;
 }
 .listening-card h3, .listening-admin h3 { margin: 0; }
@@ -57,6 +57,11 @@
 .listening-option input { margin-top: .3rem; accent-color: var(--accent-primary); }
 .listening-option span { min-inline-size: 0; }
 .listening-admin-heading { justify-content: space-between; }
+.listening-generation-form { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border-color); border-radius: .75rem; }
+.listening-generation-form h4, .listening-generation-list h4 { margin: 0; }
+.listening-generation-form p { margin: 0; color: var(--text-secondary); }
+.listening-generation-form > button { justify-self: start; }
+.listening-generation-list { display: grid; gap: .25rem; }
 .listening-admin-item {
   display: flex;
   flex-wrap: wrap;

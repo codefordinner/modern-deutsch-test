@@ -11,6 +11,8 @@ const questionSchema = z.object({
   answer: z.number().int().min(0).max(3),
 }).refine((value) => new Set(value.options.map((option) => option.toLocaleLowerCase('de'))).size === 4, {
   message: 'Варианты ответа не должны повторяться',
+}).refine((value) => !/[\u0400-\u04ff]/u.test(`${value.prompt} ${value.options.join(' ')}`), {
+  message: 'Вопрос и ответы должны быть на немецком',
 });
 
 export const passageSchema = z.object({

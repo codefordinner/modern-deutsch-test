@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 
 test('listening drafts and answer keys are admin-only; learners get server-checked answers', async (t) => {
-  const [{ createApp }, { prisma }, { createUserSession, USER_SESSION_COOKIE }] = await Promise.all([
+  const [{ createApp }, { prisma }, { createUserSession, USER_SESSION_COOKIE },
+    { runListeningGeneration }] = await Promise.all([
     import('../app'), import('../db'), import('../services/telegramAuth'),
+    import('../services/listeningGeneration'),
   ]);
   const server = createServer(createApp());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -27,10 +29,17 @@ test('listening drafts and answer keys are admin-only; learners get server-check
 
   assert.equal((await request('/')).status, 401);
   assert.equal((await request('/admin', learnerCookie)).status, 403);
+  assert.equal((await request('/admin/generations', learnerCookie)).status, 403);
+  assert.equal((await request('/admin/generations', learnerCookie, 'POST', {
+    topic: 'Der Bahnhof', level: 'A2', count: 2,
+  })).status, 403);
+  assert.equal((await request('/admin/generations', adminCookie, 'POST', {
+    topic: 'Der Bahnhof', level: 'A2', count: 0,
+  })).status, 400);
   assert.equal((await request('/', learnerCookie, 'POST', {})).status, 403);
   const draft = {
     title: 'Ein neuer Text', level: 'A2', text: 'Heute geht Anna nach Hause.', isActive: false,
-    questions: [{ prompt: 'Куда идёт Анна?', options: ['Домой', 'На работу', 'В школу', 'В парк'], answer: 0 }],
+    questions: [{ prompt: 'Wohin geht Anna?', options: ['Nach Hause', 'Zur Arbeit', 'Zur Schule', 'Zum Park'], answer: 0 }],
   };
   const created = await request('/', adminCookie, 'POST', draft);
   assert.equal(created.status, 201);
@@ -51,4 +60,76 @@ test('listening drafts and answer keys are admin-only; learners get server-check
   assert.equal((await request(`/${passage.id}/check`, learnerCookie, 'POST', {
     answers: [{ id: 'foreign', answer: 0 }],
   })).status, 400);
+
+  const generation = await prisma.listeningGenerationJob.create({
+    data: { topic: 'Der Bahnhof', level: 'A2', count: 1 },
+  });
+  let textCalls = 0;
+  const generatedQuestions = [{
+    prompt: 'Wohin geht Anna?',
+    options: ['Nach Hause', 'Zum Bahnhof', 'Zur Schule', 'Zum Park'],
+    answer: 0,
+  }];
+  const createText = async () => {
+    textCalls++;
+    return { title: 'Annas Weg', text: 'Anna geht nach Hause.', level: 'A2' };
+  };
+  const createQuestions = async () => generatedQuestions;
+  await runListeningGeneration(generation.id, createText, createQuestions);
+  assert.equal(textCalls, 1);
+  const completed = await prisma.listeningGenerationJob.findUniqueOrThrow({ where: { id: generation.id } });
+  assert.equal(completed.status, 'completed');
+  assert.ok(completed.passageId);
+  assert.equal(completed.questions, null);
+  const saved = await prisma.listeningPassage.findUniqueOrThrow({
+    where: { id: completed.passageId! }, include: { questions: true },
+  });
+  assert.equal(saved.isActive, false);
+  assert.equal(saved.questions[0].prompt, 'Wohin geht Anna?');
+  assert.equal((await request('/admin/generations', adminCookie).then((response) =>
+    response.json()) as Array<{ id: string; status: string }>).find((item) =>
+    item.id === generation.id)?.status, 'completed');
+  assert.equal((await request('/', learnerCookie).then((response) => response.json()) as unknown[]).length, 1);
+
+  const interrupted = await prisma.listeningGenerationJob.create({
+    data: {
+      topic: 'Ein Ausflug', level: 'B1', count: 1, status: 'text_ready',
+      title: 'Ein Ausflug', text: 'Anna geht nach Hause.',
+    },
+  });
+  await runListeningGeneration(interrupted.id, async () => {
+    throw new Error('Text should not regenerate after restart');
+  }, createQuestions);
+  assert.equal((await prisma.listeningGenerationJob.findUniqueOrThrow({
+    where: { id: interrupted.id },
+  })).status, 'completed');
+
+  const saving = await prisma.listeningGenerationJob.create({
+    data: {
+      topic: 'Gespeicherte Fragen', level: 'A2', count: 1, status: 'saving',
+      title: 'Annas Weg', text: 'Anna geht nach Hause.',
+      questions: JSON.stringify(generatedQuestions),
+    },
+  });
+  await runListeningGeneration(saving.id, async () => {
+    throw new Error('Text should not regenerate');
+  }, async () => {
+    throw new Error('Questions should not regenerate');
+  });
+  assert.equal((await prisma.listeningGenerationJob.findUniqueOrThrow({
+    where: { id: saving.id },
+  })).status, 'completed');
+
+  const invalid = await prisma.listeningGenerationJob.create({
+    data: { topic: 'Ungültige Antworten', level: 'A1', count: 1 },
+  });
+  await runListeningGeneration(invalid.id, createText, async () => [{
+    ...generatedQuestions[0], options: ['Ja', 'Ja', 'Nein', 'Vielleicht'],
+  }]);
+  assert.equal((await prisma.listeningGenerationJob.findUniqueOrThrow({
+    where: { id: invalid.id },
+  })).status, 'failed');
+  assert.equal((await prisma.listeningPassage.count({
+    where: { generationJobs: { some: { id: invalid.id } } },
+  })), 0);
 });

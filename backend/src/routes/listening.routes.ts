@@ -3,8 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { prisma } from '../db';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { getOrCreateAudioWithKey } from '../services/audio';
-import { readAIBulkJob, startAIBulkJob } from '../services/aiBulkJobs';
-import { generateListeningQuestions, generateListeningText } from '../services/ai/listening';
+import { createListeningGeneration, listListeningGenerations, retryListeningGeneration } from '../services/listeningGeneration';
 import { MAX_LISTENING_QUESTIONS, parseQuestionOptions, passageSchema, splitListeningText } from '../services/listening';
 
 const router = Router();
@@ -36,40 +35,31 @@ router.get('/admin', requireAdmin, async (_req, res) => {
   } catch { res.status(500).json({ error: 'Не удалось загрузить тексты' }); }
 });
 
-router.get('/admin/ai-jobs/:id', requireAdmin, async (req, res) => {
-  const job = await readAIBulkJob(req.params.id as string);
-  if (!job || !['listening-text', 'listening-questions'].includes(job.operation ?? ''))
-    return res.status(404).json({ error: 'Задача не найдена' });
-  res.set('Cache-Control', 'no-store');
-  return res.json(job);
+router.get('/admin/generations', requireAdmin, async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    return res.json(await listListeningGenerations());
+  } catch { return res.status(500).json({ error: 'Не удалось загрузить задачи аудирования' }); }
 });
 
-router.post('/admin/ai/text', requireAdmin, async (req, res) => {
-  const topic = req.body?.topic;
-  const level = req.body?.level;
+router.post('/admin/generations', requireAdmin, async (req, res) => {
+  const { topic, level, count } = req.body ?? {};
   if (typeof topic !== 'string' || !topic.trim() || topic.length > 300 ||
-    !['A1', 'A2', 'B1', 'B2', 'C1'].includes(level))
-    return res.status(400).json({ error: 'Укажите тему и уровень текста' });
-  const job = startAIBulkJob(1, async (state) => {
-    state.result = await generateListeningText(topic.trim(), level);
-    state.completed = 1;
-    return 1;
-  }, undefined, undefined, undefined, 'listening-text');
-  return res.status(202).json({ jobId: job.id });
+    !['A1', 'A2', 'B1', 'B2', 'C1'].includes(level) ||
+    !Number.isInteger(count) || count < 1 || count > MAX_LISTENING_QUESTIONS)
+    return res.status(400).json({ error: 'Укажите тему, уровень и число вопросов от 1 до 30' });
+  try {
+    const job = await createListeningGeneration(topic.trim(), level, count);
+    return res.status(202).json({ jobId: job.id });
+  } catch { return res.status(500).json({ error: 'Не удалось поставить задачу в очередь' }); }
 });
 
-router.post('/admin/ai/questions', requireAdmin, async (req, res) => {
-  const text = req.body?.text;
-  const count = req.body?.count;
-  if (typeof text !== 'string' || !text.trim() || text.length > 10_000 ||
-    !Number.isInteger(count) || count < 1 || count > MAX_LISTENING_QUESTIONS)
-    return res.status(400).json({ error: 'Укажите текст и число вопросов от 1 до 30' });
-  const job = startAIBulkJob(1, async (state) => {
-    state.result = await generateListeningQuestions(text, count);
-    state.completed = 1;
-    return 1;
-  }, undefined, undefined, undefined, 'listening-questions');
-  return res.status(202).json({ jobId: job.id });
+router.post('/admin/generations/:id/retry', requireAdmin, async (req, res) => {
+  try {
+    const job = await retryListeningGeneration(req.params.id as string);
+    if (!job) return res.status(404).json({ error: 'Не найдена задача с ошибкой' });
+    return res.status(202).json({ jobId: job.id });
+  } catch { return res.status(500).json({ error: 'Не удалось повторить задачу' }); }
 });
 
 router.get('/', requireLearner, async (_req, res) => {
@@ -141,7 +131,7 @@ router.post('/:id/check', requireLearner, async (req, res) => {
 
 router.post('/', requireAdmin, async (req, res) => {
   const parsed = passageSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Проверьте текст и вопросы: нужны четыре разных варианта и один правильный ответ' });
+  if (!parsed.success) return res.status(400).json({ error: 'Проверьте текст и вопросы на немецком: нужны четыре разных варианта и один правильный ответ' });
   if (parsed.data.questions.some((question) => question.id))
     return res.status(400).json({ error: 'Новые вопросы не должны содержать ID' });
   try {
@@ -159,7 +149,7 @@ router.post('/', requireAdmin, async (req, res) => {
 
 router.put('/:id', requireAdmin, async (req, res) => {
   const parsed = passageSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: 'Проверьте текст и вопросы: нужны четыре разных варианта и один правильный ответ' });
+  if (!parsed.success) return res.status(400).json({ error: 'Проверьте текст и вопросы на немецком: нужны четыре разных варианта и один правильный ответ' });
   try {
     splitListeningText(parsed.data.text);
     const id = req.params.id as string;

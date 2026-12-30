@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import {
-  createListeningPassage, deleteListeningPassage, generateListeningQuestions, generateListeningText,
-  getAdminListeningPassages, getListeningAIJob, updateListeningPassage,
+  createListeningPassage, deleteListeningPassage, getAdminListeningPassages,
+  getListeningGenerations, retryListeningGeneration, startListeningGeneration, updateListeningPassage,
 } from '../../api/listening';
-import type { ListeningDraft, ListeningPassage, ListeningQuestion } from '../../api/listening';
-import { getErrorMessage, UserFacingError } from '../../api/request';
+import type { ListeningDraft, ListeningGeneration, ListeningPassage, ListeningQuestion } from '../../api/listening';
+import { getErrorMessage } from '../../api/request';
 import { showToast } from '../../utils/toast';
 import { questionCountLabel } from '../../utils/listening';
 import { useConfirm } from '../../hooks/useConfirm';
@@ -15,6 +15,23 @@ const blankQuestion = (): ListeningQuestion => ({ prompt: '', options: ['', '', 
 const blankDraft = (): ListeningDraft => ({
   title: '', text: '', level: 'A2', isActive: false, questions: [blankQuestion()],
 });
+const generationStatus: Record<ListeningGeneration['status'], string> = {
+  queued: 'Ожидает',
+  text_generating: 'ИИ создаёт текст',
+  text_ready: 'Текст готов · вопросы в очереди',
+  questions_generating: 'ИИ создаёт вопросы',
+  questions_ready: 'Вопросы готовы · ожидает сохранения',
+  saving: 'Сохраняется черновик',
+  completed: 'Черновик готов',
+  failed: 'Ошибка генерации',
+};
+const generationErrors: Record<string, string> = {
+  MISSING_API_KEY: 'Не задан ключ Gemini в настройках ИИ.',
+  MISSING_MODEL: 'Не выбрана модель Gemini для аудирования.',
+  INVALID_AI_RESPONSE: 'ИИ вернул неподходящий текст или вопросы. Проверьте промпт и повторите задачу.',
+  AI_TIMEOUT: 'Gemini не ответил вовремя.',
+  AI_ERROR: 'Не удалось создать аудирование. Подробности — в журнале ИИ.',
+};
 
 export function ListeningTab() {
   const confirm = useConfirm();
@@ -22,10 +39,11 @@ export function ListeningTab() {
   const [draft, setDraft] = useState<ListeningDraft | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [topic, setTopic] = useState('');
-  const [aiCount, setAiCount] = useState(5);
+  const [level, setLevel] = useState('A2');
+  const [count, setCount] = useState(5);
+  const [generations, setGenerations] = useState<ListeningGeneration[]>([]);
   const [busy, setBusy] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiStatus, setAiStatus] = useState('');
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -38,6 +56,32 @@ export function ListeningTab() {
     const task = window.setTimeout(() => void refresh(), 0);
     return () => window.clearTimeout(task);
   }, []);
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    let previous = '';
+    const poll = async () => {
+      if (pending || document.visibilityState === 'hidden') return;
+      pending = true;
+      try {
+        const jobs = await getListeningGenerations();
+        if (!active) return;
+        setGenerations(jobs);
+        const completed = jobs.filter((job) => job.status === 'completed')
+          .map((job) => job.id).join(',');
+        if (completed !== previous) {
+          previous = completed;
+          if (completed) await refresh();
+        }
+      } catch (failure) {
+        if (active) setError(getErrorMessage(failure, 'Не удалось загрузить задачи аудирования'));
+      } finally { pending = false; }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 5000);
+    document.addEventListener('visibilitychange', poll);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
+  }, []);
 
   const open = (item?: ListeningPassage) => {
     setEditing(item?.id ?? null);
@@ -45,67 +89,34 @@ export function ListeningTab() {
       title: item.title, text: item.text ?? '', level: item.level, isActive: item.isActive,
       questions: item.questions ?? [blankQuestion()],
     } : blankDraft());
-    setTopic('');
     setError('');
-    setAiStatus('');
   };
   const updateQuestion = (index: number, patch: Partial<ListeningQuestion>) =>
     setDraft((current) => current && ({
       ...current, questions: current.questions.map((question, at) => at === index ? { ...question, ...patch } : question),
     }));
 
-  const waitForAI = async (jobId: string): Promise<unknown> => {
-    for (let attempt = 0; attempt < 150; attempt++) {
-      const job = await getListeningAIJob(jobId);
-      if (job.status === 'completed') return job.result;
-      if (job.status === 'failed') {
-        const messages: Record<string, string> = {
-          MISSING_API_KEY: 'Не задан ключ Gemini. Добавьте его в настройках ИИ.',
-          MISSING_MODEL: 'Не выбрана модель Gemini для аудирования. Проверьте настройки ИИ.',
-          INVALID_AI_RESPONSE: 'Gemini вернул неподходящий ответ. Попробуйте ещё раз или измените промпт.',
-          AI_TIMEOUT: 'Gemini не ответил вовремя. Попробуйте позже; подробности — в журнале ИИ.',
-          AI_JOB_INTERRUPTED: 'Генерация прервалась из-за перезапуска сервера. Повторите попытку.',
-        };
-        throw new UserFacingError(messages[job.error ?? ''] ?? 'Не удалось создать черновик. Подробности — в журнале ИИ.');
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 2000));
-    }
-    throw new UserFacingError('Генерация занимает слишком много времени. Проверьте задачу в журнале ИИ.');
-  };
-  const fillText = async () => {
-    if (!draft || !topic.trim()) { setError('Укажите тему для генерации'); setAiStatus(''); return; }
-    if (draft.text.trim() && !await confirm('Заменить текущий текст новым черновиком ИИ? Сохранённые вопросы останутся без изменений.', {
-      title: 'Заменить текст', confirmLabel: 'Заменить',
-    })) return;
-    setAiBusy(true); setError(''); setAiStatus('Gemini готовит текст…');
-    try {
-      const { jobId } = await generateListeningText(topic.trim(), draft.level);
-      const result = await waitForAI(jobId) as { title: string; text: string };
-      setDraft((current) => current && ({ ...current, title: result.title, text: result.text }));
-      setAiStatus('Текст заполнен. Проверьте его перед сохранением.');
-      showToast('Проверьте текст перед сохранением', 'success');
-    } catch (failure) { setAiStatus(''); setError(getErrorMessage(failure, 'Не удалось создать текст через ИИ. Проверьте настройки модели и журнал ИИ.')); }
-    finally { setAiBusy(false); }
-  };
-  const fillQuestions = async () => {
-    if (!draft?.text.trim()) { setError('Сначала добавьте текст'); setAiStatus(''); return; }
-    const existing = draft.questions.filter((q) => q.id || q.prompt.trim() || q.options.some((option) => option.trim()));
-    const available = 30 - existing.length;
-    if (available < 1 || !Number.isInteger(aiCount) || aiCount < 1 || aiCount > available) {
-      setError(`Можно добавить от 1 до ${available} вопросов`);
-      setAiStatus('');
+  const generate = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!topic.trim() || !Number.isInteger(count) || count < 1 || count > 30) {
+      setError('Укажите тему и число вопросов от 1 до 30');
       return;
     }
-    setAiBusy(true); setError(''); setAiStatus('Gemini готовит вопросы…');
+    setGenerating(true); setError('');
     try {
-      const { jobId } = await generateListeningQuestions(draft.text, aiCount);
-      const result = await waitForAI(jobId) as ListeningQuestion[];
-      setDraft((current) => current && ({ ...current, questions: [...current.questions.filter((q) =>
-        q.id || q.prompt.trim() || q.options.some((option) => option.trim())), ...result] }));
-      setAiStatus('Вопросы добавлены. Проверьте ответы перед сохранением.');
-      showToast('Проверьте вопросы и правильные ответы перед сохранением', 'success');
-    } catch (failure) { setAiStatus(''); setError(getErrorMessage(failure, 'Не удалось создать вопросы через ИИ. Проверьте настройки модели и журнал ИИ.')); }
-    finally { setAiBusy(false); }
+      await startListeningGeneration(topic.trim(), level, count);
+      setTopic('');
+      showToast('Задача запущена. Можно закрыть вкладку — результат сохранится.', 'success');
+      void getListeningGenerations().then(setGenerations).catch(() => undefined);
+    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось запустить генерацию')); }
+    finally { setGenerating(false); }
+  };
+  const retry = async (job: ListeningGeneration) => {
+    setError('');
+    try {
+      await retryListeningGeneration(job.id);
+      void getListeningGenerations().then(setGenerations).catch(() => undefined);
+    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось повторить задачу')); }
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -132,6 +143,40 @@ export function ListeningTab() {
       <h3>Тексты для аудирования</h3>
       <button type="button" className="btn-primary" onClick={() => open()}><Plus size={16} aria-hidden="true" /> Добавить текст</button>
     </div>
+    <form className="listening-generation-form" onSubmit={(event) => void generate(event)}>
+      <h4>Создать аудирование с ИИ</h4>
+      <p>Укажите тему, уровень и число вопросов. ИИ сохранит текст и вопросы на немецком как черновик, даже если закрыть вкладку.</p>
+      <label htmlFor="listening-ai-topic">Тема</label>
+      <input id="listening-ai-topic" name="topic" className="text-input" maxLength={300} required
+        value={topic} onChange={(event) => setTopic(event.target.value)} />
+      <div className="listening-editor-row">
+        <div><label htmlFor="listening-ai-level">Уровень</label>
+          <select id="listening-ai-level" name="level" className="text-input" value={level}
+            onChange={(event) => setLevel(event.target.value)}>
+            {['A1', 'A2', 'B1', 'B2', 'C1'].map((value) => <option key={value}>{value}</option>)}
+          </select></div>
+        <div><label htmlFor="listening-ai-count">Количество вопросов</label>
+          <input id="listening-ai-count" name="count" type="number" min={1} max={30} required
+            className="text-input" value={count} onChange={(event) => setCount(Number(event.target.value))} /></div>
+      </div>
+      <button type="submit" className="btn-primary" disabled={generating}>
+        {generating ? 'Отправляем…' : 'Создать с ИИ'}
+      </button>
+    </form>
+    {generations.length > 0 && <div className="listening-generation-list" aria-live="polite">
+      <h4>Задачи генерации</h4>
+      {generations.map((job) => <div key={job.id} className="listening-admin-item">
+        <div><strong>{job.topic}</strong><p>{job.level} · {questionCountLabel(job.count)} · {generationStatus[job.status]}</p>
+          {job.status === 'failed' && <p role="alert">{generationErrors[job.error ?? ''] ?? generationErrors.AI_ERROR}</p>}
+        </div>
+        <div className="listening-admin-actions">
+          {job.status === 'completed' && job.passageId && items.some((item) => item.id === job.passageId) &&
+            <button type="button" className="btn-secondary" onClick={() =>
+              open(items.find((item) => item.id === job.passageId))}>Проверить черновик</button>}
+          {job.status === 'failed' && <button type="button" className="btn-secondary" onClick={() => void retry(job)}>Повторить</button>}
+        </div>
+      </div>)}
+    </div>}
     {loading && <p>Загрузка…</p>}
     {!loading && !items.length && <p>Текстов пока нет.</p>}
     {error && !draft && <p role="alert" className="status-msg status-msg--error">{error}</p>}
@@ -153,39 +198,24 @@ export function ListeningTab() {
             onChange={(event) => setDraft({ ...draft, level: event.target.value })}>
             {['A1', 'A2', 'B1', 'B2', 'C1'].map((level) => <option key={level}>{level}</option>)}
           </select>
-          <label htmlFor="listening-ai-topic">Тема для ИИ</label>
-          <div className="listening-editor-row">
-            <input id="listening-ai-topic" name="topic" className="text-input" maxLength={300} value={topic}
-              onChange={(event) => setTopic(event.target.value)} />
-            <button type="button" className="btn-secondary" disabled={aiBusy} onClick={() => void fillText()}>
-              <Sparkles size={16} aria-hidden="true" /> Заполнить текст ИИ
-            </button>
-          </div>
           <label htmlFor="listening-admin-title">Название</label>
           <input id="listening-admin-title" name="title" className="text-input" value={draft.title}
             maxLength={200} required onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           <label htmlFor="listening-admin-text">Текст на немецком</label>
           <textarea id="listening-admin-text" name="text" className="text-input" rows={10} maxLength={10000}
             required lang="de" value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
-          <div className="listening-editor-row">
-            <div><label htmlFor="listening-ai-count">Сколько вопросов создать ИИ</label>
-              <input id="listening-ai-count" name="aiCount" type="number" min={1} max={30} className="text-input"
-                value={aiCount} onChange={(event) => setAiCount(Number(event.target.value))} /></div>
-            <button type="button" className="btn-secondary" disabled={aiBusy}
-              onClick={() => void fillQuestions()}><Sparkles size={16} aria-hidden="true" /> Заполнить вопросы ИИ</button>
-          </div>
           <h4>Вопросы ({draft.questions.length} из 30)</h4>
           {draft.questions.map((question, index) => <fieldset className="listening-editor-question" key={question.id ?? `new-${index}`}>
             <legend>Вопрос {index + 1}</legend>
             <label htmlFor={`listening-question-${index}`}>Формулировка</label>
-            <input id={`listening-question-${index}`} name={`question-${index}`} className="text-input"
+              <input id={`listening-question-${index}`} name={`question-${index}`} className="text-input" lang="de"
               maxLength={500} required value={question.prompt}
               onChange={(event) => updateQuestion(index, { prompt: event.target.value })} />
             {question.options.map((option, optionIndex) => <div key={optionIndex}>
               <label htmlFor={`listening-option-${index}-${optionIndex}`}>Вариант {optionIndex + 1}{question.answer === optionIndex ? ' — правильный' : ''}</label>
               <div className="listening-editor-row">
                 <input id={`listening-option-${index}-${optionIndex}`} name={`option-${index}-${optionIndex}`}
-                  className="text-input" maxLength={300} required value={option}
+                   className="text-input" lang="de" maxLength={300} required value={option}
                   onChange={(event) => updateQuestion(index, {
                     options: question.options.map((item, at) => at === optionIndex ? event.target.value : item),
                   })} />
@@ -205,9 +235,8 @@ export function ListeningTab() {
         </div>
         <div className="modal-footer">
           {error && <p role="alert" className="status-msg status-msg--error listening-editor-feedback">{error}</p>}
-          {!error && aiStatus && <p role="status" className="listening-editor-feedback">{aiStatus}</p>}
-          <button type="button" className="btn-secondary" onClick={() => setDraft(null)}>Отмена</button>
-          <button type="submit" className="btn-primary" disabled={busy || aiBusy}>Сохранить</button>
+           <button type="button" className="btn-secondary" onClick={() => setDraft(null)}>Отмена</button>
+           <button type="submit" className="btn-primary" disabled={busy}>Сохранить</button>
         </div>
       </form>
     </Modal>}

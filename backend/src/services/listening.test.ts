@@ -3,8 +3,8 @@ import test from 'node:test';
 import { MAX_SEGMENT_LENGTH, passageSchema, splitListeningText } from './listening';
 
 const question = {
-  prompt: 'Что произошло?',
-  options: ['Первое', 'Второе', 'Третье', 'Четвёртое'],
+  prompt: 'Was ist passiert?',
+  options: ['Das erste', 'Das zweite', 'Das dritte', 'Das vierte'],
   answer: 0,
 };
 
@@ -22,6 +22,10 @@ test('rejects unspeakably long tokens and invalid multiple choice questions', ()
   assert.equal(passageSchema.safeParse(valid).success, true);
   assert.equal(passageSchema.safeParse({ ...valid, questions: [{ ...question, options: ['gleich', 'gleich', 'andere', 'vier'] }] }).success, false);
   assert.equal(passageSchema.safeParse({ ...valid, questions: [{ ...question, answer: 4 }] }).success, false);
+  assert.equal(passageSchema.safeParse({ ...valid, questions: [{ ...question, prompt: 'Что произошло?' }] }).success, false);
+  assert.equal(passageSchema.safeParse({ ...valid, questions: [{
+    ...question, options: ['Первое', ...question.options.slice(1)],
+  }] }).success, false);
   assert.equal(passageSchema.safeParse({ ...valid, questions: Array(31).fill(question) }).success, false);
   assert.equal(passageSchema.safeParse({ ...valid, text: 'a'.repeat(MAX_SEGMENT_LENGTH + 1) }).success, false);
 });

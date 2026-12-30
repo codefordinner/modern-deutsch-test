@@ -12,6 +12,7 @@ import { recoverAIBulkJobs } from './backend/src/services/aiBulkJobs';
 import { startTelegramAuthCleanup } from './backend/src/services/telegramAuthCleanup';
 import { backfillProgressCounters } from './backend/src/services/learnerProgress';
 import { readStored as readAIStoredSettings } from './backend/src/services/aiSettings';
+import { resumeListeningGenerations } from './backend/src/services/listeningGeneration';
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = 'file:./dev.db';
@@ -90,6 +91,7 @@ async function startServer() {
           backfillNormalizedKeys().catch((error) => console.error('[normalizedKeys] backfill failed:', error));
           resumeAudioRegeneration().catch((error) => console.error('[audio] regeneration resume failed:', error));
           recoverAIBulkJobs().catch((error) => console.error('[ai] bulk job recovery failed:', error));
+          resumeListeningGenerations();
           backfillProgressCounters().catch((error) => console.error('[progress] counter backfill failed:', error));
           startTelegramAuthCleanup();
         });

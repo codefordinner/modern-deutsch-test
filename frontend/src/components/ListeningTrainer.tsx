@@ -208,12 +208,12 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       </div>}
       <form onSubmit={(event) => { event.preventDefault(); void check(); }}>
         {quiz.map((question, index) => <fieldset key={question.id} className="listening-question">
-          <legend>{index + 1}. {question.prompt}</legend>
+          <legend>{index + 1}. <span lang="de">{question.prompt}</span></legend>
           {question.options.map((option, optionIndex) => <label key={optionIndex} htmlFor={`answer-${question.id}-${optionIndex}`} className="listening-option">
             <input id={`answer-${question.id}-${optionIndex}`} type="radio" name={`question-${question.id}`} value={optionIndex} required
               checked={answers[question.id] === optionIndex} disabled={Boolean(results)}
               onChange={() => setAnswers((previous) => ({ ...previous, [question.id]: optionIndex }))} />
-            <span>{option}</span>
+             <span lang="de">{option}</span>
           </label>)}
           {results?.[question.id] && <p role="status">{results[question.id].correct ? 'Верно' :
             `Неверно. Правильный ответ: ${question.options[question.originalIndices.indexOf(results[question.id].answer)]}`}</p>}

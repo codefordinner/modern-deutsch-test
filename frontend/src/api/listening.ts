@@ -24,6 +24,17 @@ export interface ListeningDraft {
   isActive: boolean;
   questions: ListeningQuestion[];
 }
+export interface ListeningGeneration {
+  id: string;
+  topic: string;
+  level: string;
+  count: number;
+  status: 'queued' | 'text_generating' | 'text_ready' | 'questions_generating' | 'questions_ready' | 'saving' | 'completed' | 'failed';
+  passageId: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 export const getListeningPassages = () => request<ListeningPassage[]>('/listening', { auth: true });
 export const getListeningPassage = (id: string) => request<ListeningPassage>(`/listening/${encodeURIComponent(id)}`, { auth: true });
 export const getListeningAudio = (id: string, index: number) =>
@@ -38,11 +49,13 @@ export const updateListeningPassage = (id: string, draft: ListeningDraft) =>
   request<ListeningPassage>(`/listening/${encodeURIComponent(id)}`, { method: 'PUT', body: draft, auth: true });
 export const deleteListeningPassage = (id: string) =>
   request<{ ok: boolean }>(`/listening/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true });
-export const generateListeningText = (topic: string, level: string) =>
-  request<{ jobId: string }>('/listening/admin/ai/text', { method: 'POST', body: { topic, level }, auth: true });
-export const generateListeningQuestions = (text: string, count: number) =>
-  request<{ jobId: string }>('/listening/admin/ai/questions', { method: 'POST', body: { text, count }, auth: true });
-export const getListeningAIJob = (id: string) => request<{
-  status: 'queued' | 'running' | 'completed' | 'failed';
-  result?: unknown; error?: string;
-}>(`/listening/admin/ai-jobs/${encodeURIComponent(id)}`, { auth: true });
+export const getListeningGenerations = () =>
+  request<ListeningGeneration[]>('/listening/admin/generations', { auth: true });
+export const startListeningGeneration = (topic: string, level: string, count: number) =>
+  request<{ jobId: string }>('/listening/admin/generations', {
+    method: 'POST', body: { topic, level, count }, auth: true,
+  });
+export const retryListeningGeneration = (id: string) =>
+  request<{ jobId: string }>(`/listening/admin/generations/${encodeURIComponent(id)}/retry`, {
+    method: 'POST', auth: true,
+  });
