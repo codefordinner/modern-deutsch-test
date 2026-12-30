@@ -9,6 +9,11 @@ export interface QuizQuestion {
 }
 
 const questionPlural = new Intl.PluralRules('ru-RU');
+export function formatListeningTime(seconds: number): string {
+  const total = Math.floor(Number.isFinite(seconds) && seconds > 0 ? seconds : 0);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 export function questionCountLabel(value: number): string {
   const form = questionPlural.select(value);
   return `${value} ${form === 'one' ? 'вопрос' : form === 'few' ? 'вопроса' : 'вопросов'}`;

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
 import { checkListeningAnswers, getListeningAudio, getListeningPassage, getListeningPassages } from '../api/listening';
 import type { ListeningPassage } from '../api/listening';
 import { getErrorMessage } from '../api/request';
-import { buildListeningQuiz, listeningCompletion, questionCountLabel, remainingListeningQuestions } from '../utils/listening';
+import { buildListeningQuiz, formatListeningTime, listeningCompletion, questionCountLabel, remainingListeningQuestions } from '../utils/listening';
 import type { QuizQuestion } from '../utils/listening';
 import { readListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
 import { SRS_SYNCED_EVENT } from '../utils/srsSync';
@@ -16,15 +16,20 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const [passages, setPassages] = useState<ListeningPassage[]>([]);
   const [passageId, setPassageId] = useState('');
   const [mode, setMode] = useState<DisplayMode>('audio');
-  const [sessionMode, setSessionMode] = useState<DisplayMode>('audio');
+  const [showText, setShowText] = useState(false);
   const [count, setCount] = useState(5);
   const [passage, setPassage] = useState<ListeningPassage | null>(null);
   const [quiz, setQuiz] = useState<QuizQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [results, setResults] = useState<Record<string, { correct: boolean; answer: number }> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checkingAnswers, setCheckingAnswers] = useState(false);
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(false);
+  const [loadingAudio, setLoadingAudio] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [segmentIndex, setSegmentIndex] = useState(0);
   const [progress, setProgress] = useState(readListeningProgress);
   const audio = useRef<HTMLAudioElement | null>(null);
   const checking = useRef(false);
@@ -42,7 +47,13 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     url.current = null;
     if (audio.current) audio.current.removeAttribute('src');
     setPlaying(false);
+    setLoadingAudio(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setSegmentIndex(0);
     segmentRef.current = 0;
+    segmentsRef.current = [];
+    passageIdRef.current = '';
   };
   useEffect(() => {
     let active = true;
@@ -66,6 +77,10 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     const current = ++generation.current;
     player.pause();
     setPlaying(false);
+    setLoadingAudio(true);
+    setCurrentTime(0);
+    setDuration(0);
+    setSegmentIndex(index);
     segmentRef.current = index;
     if (url.current) URL.revokeObjectURL(url.current);
     url.current = null;
@@ -79,7 +94,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       if (play) await player.play();
     } catch (failure) {
       if (generation.current === current) setError(getErrorMessage(failure, 'Не удалось воспроизвести текст'));
-    }
+    } finally { if (generation.current === current) setLoadingAudio(false); }
   };
   useEffect(() => { loadSegmentRef.current = loadSegment; });
 
@@ -96,7 +111,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       if (!item.segments?.length || !item.questions?.length) throw new Error('Empty passage');
       const available = remainingListeningQuestions(item.questions, progress[item.id]);
       setPassage(item);
-      setSessionMode(mode);
+      setShowText(mode === 'text');
       passageIdRef.current = item.id;
       segmentsRef.current = item.segments;
       setQuiz(buildListeningQuiz(available, count));
@@ -107,6 +122,14 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       await loadSegmentRef.current(0, false);
     } catch (failure) { setError(getErrorMessage(failure, 'Не удалось начать аудирование')); }
     finally { setBusy(false); }
+  };
+  const closeSession = () => {
+    stop();
+    setPassage(null);
+    setQuiz([]);
+    setAnswers({});
+    setResults(null);
+    setError('');
   };
 
   const play = async () => {
@@ -130,6 +153,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       return;
     }
     checking.current = true;
+    setCheckingAnswers(true);
     setBusy(true);
     setError('');
     try {
@@ -137,10 +161,12 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
         id: question.id, answer: question.originalIndices[answers[question.id]],
       })));
       setResults(Object.fromEntries(response.results.map((result) => [result.id, result])));
+      setShowText(true);
       updateListeningProgress(passage.id, { answeredIds: response.results.map((result) => result.id) });
+      setProgress(readListeningProgress());
       response.results.forEach((result) => onAnswer(result.correct));
     } catch (failure) { setError(getErrorMessage(failure, 'Не удалось проверить ответы')); }
-    finally { checking.current = false; setBusy(false); }
+    finally { checking.current = false; setCheckingAnswers(false); setBusy(false); }
   };
 
   const selected = passages.find((item) => item.id === passageId);
@@ -159,16 +185,22 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       audio.current = node;
       node.onplay = () => setPlaying(true);
       node.onpause = () => setPlaying(false);
+      node.ontimeupdate = () => setCurrentTime(node.currentTime);
+      node.onloadedmetadata = () => setDuration(Number.isFinite(node.duration) ? node.duration : 0);
+      node.ondurationchange = () => setDuration(Number.isFinite(node.duration) ? node.duration : 0);
       node.onended = () => {
         if (segmentRef.current + 1 < segmentsRef.current.length) void loadSegmentRef.current(segmentRef.current + 1, true);
         else {
           setPlaying(false);
-          if (passageIdRef.current) updateListeningProgress(passageIdRef.current, { listened: true });
+          if (passageIdRef.current) {
+            updateListeningProgress(passageIdRef.current, { listened: true });
+            setProgress(readListeningProgress());
+          }
         }
       };
       node.onerror = () => setError('Не удалось воспроизвести фрагмент');
     }} preload="none" aria-label="Озвучка текста" />
-    <div className="card listening-card">
+    {!passage && <div className="card listening-card">
       <h3>Аудирование</h3>
       <label htmlFor="listening-passage">Текст</label>
       <select id="listening-passage" name="passage" className="text-input" value={passageId} disabled={busy} onChange={(event) => setPassageId(event.target.value)}>
@@ -199,25 +231,40 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
         {busy && !passage ? 'Загрузка…' : selectedCompleted ? 'Повторить вопросы' : (selectedProgress?.answeredIds.length ? 'Продолжить' : 'Начать')}
       </button>
       {!passages.length && !error && <p>Пока нет опубликованных текстов для аудирования.</p>}
-    </div>
+    </div>}
     {error && <p role="alert" className="status-msg status-msg--error">{error}</p>}
     {passage && <div className="card listening-card">
+      <button type="button" className="btn-secondary listening-back" disabled={checkingAnswers} onClick={closeSession}>← К списку текстов</button>
       <h3 lang="de">{passage.title}</h3>
       <p className="listening-progress-hint">
         Проверено {listeningCompletion(progress[passage.id], passage.questionIds ?? passage.questions?.map((question) => question.id ?? '') ?? []).answered} из {questionCountLabel(passage.questions?.length ?? 0)}
       </p>
       <div className="listening-player" role="group" aria-label="Управление озвучкой">
         <div className="listening-controls">
-          <button type="button" className="btn-primary" onClick={() => playing ? audio.current?.pause() : void play()}>
+          <button type="button" className="btn-primary" disabled={loadingAudio} onClick={() => playing ? audio.current?.pause() : void play()}>
             {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-            {playing ? 'Пауза' : 'Слушать'}
+            {playing ? 'Пауза' : loadingAudio ? 'Загрузка…' : currentTime > 0 ? 'Продолжить' : 'Слушать'}
           </button>
-          <button type="button" className="btn-secondary" onClick={() => void loadSegmentRef.current(0, true)} aria-label="Слушать сначала"><RotateCcw size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={loadingAudio || segmentIndex === 0} onClick={() => void loadSegmentRef.current(segmentIndex - 1, playing)} aria-label="Предыдущий фрагмент"><SkipBack size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={loadingAudio || segmentIndex === (passage.segments?.length ?? 1) - 1} onClick={() => void loadSegmentRef.current(segmentIndex + 1, playing)} aria-label="Следующий фрагмент"><SkipForward size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={loadingAudio} onClick={() => void loadSegmentRef.current(0, true)} aria-label="Слушать сначала"><RotateCcw size={18} aria-hidden="true" /></button>
         </div>
+        <label htmlFor="listening-seek">Фрагмент {segmentIndex + 1} из {passage.segments?.length ?? 1} · {formatListeningTime(currentTime)} / {formatListeningTime(duration)}</label>
+        <input id="listening-seek" type="range" min={0} max={duration || 1} step={0.1}
+          value={Math.min(currentTime, duration || 1)} disabled={loadingAudio || !duration}
+          onChange={(event) => {
+            if (!audio.current) return;
+            audio.current.currentTime = Number(event.target.value);
+            setCurrentTime(audio.current.currentTime);
+          }} />
       </div>
-      {(sessionMode === 'text' || results) && <div className="listening-transcript" lang="de">
-        <h4>Текст аудирования</h4><p>{passage.text}</p>
-      </div>}
+      <button type="button" className="btn-secondary listening-text-toggle" aria-expanded={showText}
+        aria-controls="listening-transcript" onClick={() => setShowText((visible) => !visible)}>
+        {showText ? 'Скрыть текст' : 'Показать текст'}
+      </button>
+      <div id="listening-transcript" className="listening-transcript" hidden={!showText}>
+        <h4>Текст аудирования</h4><p lang="de">{passage.text}</p>
+      </div>
       <form onSubmit={(event) => { event.preventDefault(); void check(); }}>
         {quiz.map((question, index) => <fieldset key={question.id} className="listening-question">
           <legend>{index + 1}. <span lang="de">{question.prompt}</span></legend>

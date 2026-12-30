@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { actionableListeningGenerations, buildListeningQuiz, listeningCompletion, questionCountLabel, remainingListeningQuestions } from './listening';
+import { actionableListeningGenerations, buildListeningQuiz, formatListeningTime, listeningCompletion, questionCountLabel, remainingListeningQuestions } from './listening';
 import type { ListeningGeneration, ListeningPassage } from '../api/listening';
 import { emptySyncData, mergeSyncData, sanitizeSyncData } from './srsSyncData';
 
 describe('buildListeningQuiz', () => {
+  it('formats playback time and handles unknown durations', () => {
+    expect([0, 9.9, 75.8, Infinity, NaN].map(formatListeningTime)).toEqual([
+      '0:00', '0:09', '1:15', '0:00', '0:00',
+    ]);
+  });
   it('keeps listening scores in the synced progress', () => {
     const local = emptySyncData();
     const remote = emptySyncData();

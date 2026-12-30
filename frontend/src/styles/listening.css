@@ -30,6 +30,9 @@
 }
 .listening-controls > button { min-block-size: 2.75rem; }
 .listening-player { display: grid; gap: .5rem; min-inline-size: 0; }
+.listening-back, .listening-text-toggle { justify-self: start; }
+.listening-player input[type="range"] { inline-size: 100%; accent-color: var(--accent-primary); }
+.listening-player label { color: var(--text-secondary); font-size: .9rem; }
 .listening-transcript {
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
@@ -97,6 +100,8 @@
 @media (max-width: 480px) {
   .listening-layout, .listening-admin { max-inline-size: 100%; }
   .listening-controls { justify-content: center; }
+  .listening-controls > button:first-child { flex: 1 1 100%; justify-content: center; }
+  .listening-back, .listening-text-toggle { min-block-size: 2.75rem; }
   .listening-editor-row > button { inline-size: 100%; justify-content: center; }
   .listening-editor-row > .listening-correct-option { inline-size: auto; }
   .listening-question, .listening-editor-question { padding: .65rem; }
