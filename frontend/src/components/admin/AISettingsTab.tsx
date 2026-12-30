@@ -139,7 +139,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   const logsRequestInFlight = useRef(false);
   const logsRevision = useRef(0);
   const [logCounts, setLogCounts] = useState({ completed: 0, errors: 0 });
-  const { queue, bulkJobs, clock } = useAIQueueMonitor(!showSettings);
+  const { queue, bulkJobs, clock, refreshAfterClear } = useAIQueueMonitor(!showSettings);
   const [logFilter, setLogFilter] = useState("all");
   const [logSubtab, setLogSubtab] = useState<LogSubtab>("errors");
   const [hasChosenLogTab, setHasChosenLogTab] = useState(false);
@@ -302,7 +302,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
 
   const clearLogs = async () => {
     if (
-      !(await confirm("Очистить журнал ошибок ИИ?", {
+       !(await confirm("Очистить журнал запросов и завершённые задачи ИИ?", {
         title: "Очистить журнал",
         confirmLabel: "Очистить",
         danger: true,
@@ -313,13 +313,14 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     setLogsBusy(true);
     try {
       await clearAIErrorLogs();
+      await refreshAfterClear();
       setLogs([]);
       setLogDetails({});
       setLogDetailsOpen(null);
       setLogCounts({ completed: 0, errors: 0 });
-      showToast("Журнал ошибок ИИ очищен", "success");
+      showToast("Логи ИИ очищены", "success");
     } catch (error) {
-      reportError(error, "Не удалось очистить журнал ошибок ИИ");
+      reportError(error, "Не удалось очистить логи ИИ");
     } finally {
       setLogsBusy(false);
     }
@@ -450,7 +451,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
             <button
               type="button"
               className="btn-secondary"
-              disabled={logsBusy || !logs.length}
+               disabled={logsBusy || !(logs.length || failedQueueItems.length || failedBulkJobs.length || bulkJobs.some((job) => job.status === "completed"))}
               onClick={() => void clearLogs()}
             >
               <Trash2 size={14} /> Очистить

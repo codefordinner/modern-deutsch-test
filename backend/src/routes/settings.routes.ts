@@ -16,8 +16,8 @@ import {
 } from '../services/audioSettings';
 import { checkAISettings, fetchGeminiModels, generateWordFill, readAISettings, resetAIProfile, writeAISettings } from '../services/aiSettings';
 import { clearAIErrorLogs, countAIErrorLogs, readAIErrorLog, readAIErrorLogs, recordAIError } from '../services/aiErrorLog';
-import { readAIQueue, subscribeAIQueue } from '../services/aiQueue';
-import { startAIBulkJob, readAIBulkJob } from '../services/aiBulkJobs';
+import { clearFinishedAIQueueItems, readAIQueue, subscribeAIQueue } from '../services/aiQueue';
+import { clearFinishedAdminAIBulkJobs, startAIBulkJob, readAIBulkJob } from '../services/aiBulkJobs';
 import { rateLimit } from 'express-rate-limit';
 
 const router = Router();
@@ -130,6 +130,8 @@ router.get('/ai/queue/state', requireAdmin, (_req, res) => {
 router.delete('/ai/logs', requireAdmin, async (_req, res) => {
   try {
     await clearAIErrorLogs();
+    await clearFinishedAdminAIBulkJobs();
+    clearFinishedAIQueueItems();
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'Не удалось очистить журнал ошибок ИИ' });

@@ -156,6 +156,15 @@ export async function listAIBulkJobs(limit = 100): Promise<AIBulkJob[]> {
   });
 }
 
+/** Clear admin history without touching learner jobs or unfinished work. */
+export async function clearFinishedAdminAIBulkJobs(): Promise<void> {
+  const where = { ownerId: null, status: { in: ['completed', 'failed'] } };
+  await prisma.aiBulkJob.deleteMany({ where });
+  for (const [id, job] of jobs) {
+    if (!job.ownerId && (job.status === 'completed' || job.status === 'failed')) jobs.delete(id);
+  }
+}
+
 /** Preserve active jobs across restarts as visible interrupted records. */
 export async function recoverAIBulkJobs(): Promise<void> {
   const now = new Date();

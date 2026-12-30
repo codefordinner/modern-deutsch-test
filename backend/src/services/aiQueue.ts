@@ -228,6 +228,13 @@ export function enqueueAI<T>(
 export function readAIQueue(): { items: AIQueueItem[]; active: number; waiting: number; concurrency: number } {
   return { items: snapshot(), active, waiting: tasks.length + starting, concurrency: CONCURRENCY };
 }
+/** Remove only historical requests; queued and running requests must remain observable. */
+export function clearFinishedAIQueueItems(): void {
+  for (const [id, item] of items) {
+    if (item.status === 'completed' || item.status === 'failed') items.delete(id);
+  }
+  notify();
+}
 export function subscribeAIQueue(listener: (snapshot: AIQueueItem[]) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
