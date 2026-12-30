@@ -22,6 +22,7 @@ import {
   type AISettingsResponse,
 } from "../../api/settings";
 import { reportError, showToast } from "../../utils/toast";
+import { activeAIEntries, failedAIEntries } from "../../utils/aiQueueDisplay";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useAIQueueMonitor } from "./useAIQueueMonitor";
 import {
@@ -353,10 +354,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     );
   const completedLogs = logs.filter((log) => log.errorCode === "AI_OK");
   const errorLogs = logs.filter((log) => log.errorCode !== "AI_OK");
-  const failedQueueItems = visibleQueueItems.filter(
-    (item) => item.status === "failed",
-  );
-  const failedBulkJobs = bulkJobs.filter((job) => job.status === "failed");
+  const { requests: failedQueueItems, jobs: failedBulkJobs } = failedAIEntries(visibleQueueItems, bulkJobs);
+  const activeEntries = activeAIEntries(visibleQueueItems, bulkJobs);
   const taskTiming = (
     status: string,
     createdAt?: string,
@@ -808,14 +807,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
             >
               Текущие / Ожидание{" "}
               <span>
-                {visibleQueueItems.filter(
-                  (item) =>
-                    item.status === "running" || item.status === "queued",
-                ).length +
-                  bulkJobs.filter(
-                    (job) =>
-                      job.status === "running" || job.status === "queued",
-                  ).length}
+                {activeEntries.requests.length + activeEntries.jobs.length}
               </span>
             </button>
             <button
@@ -876,17 +868,9 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                     {queue?.waiting ?? 0} · параллельно:{" "}
                     {queue?.concurrency ?? "—"}
                   </p>
-                  {bulkJobs.some(
-                    (job) =>
-                      job.status === "running" || job.status === "queued",
-                  ) && (
+                  {activeEntries.jobs.length > 0 && (
                     <div className="ai-queue-list">
-                      {bulkJobs
-                        .filter(
-                          (job) =>
-                            job.status === "running" || job.status === "queued",
-                        )
-                        .map((job) => (
+                      {activeEntries.jobs.map((job) => (
                           <div
                             key={job.id}
                             className={`ai-queue-item ai-queue-item--${job.status}`}
@@ -910,26 +894,14 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
                         ))}
                     </div>
                   )}
-                  {!visibleQueueItems.some(
-                    (item) =>
-                      item.status === "running" || item.status === "queued",
-                  ) &&
-                  !bulkJobs.some(
-                    (job) =>
-                      job.status === "running" || job.status === "queued",
-                  ) ? (
+                  {!activeEntries.requests.length && !activeEntries.jobs.length && (
                     <div className="muted-note">
                       Нет текущих или ожидающих задач.
                     </div>
-                  ) : (
+                  )}
+                  {activeEntries.requests.length > 0 && (
                     <div className="ai-queue-list">
-                      {visibleQueueItems
-                        .filter(
-                          (item) =>
-                            item.status === "running" ||
-                            item.status === "queued",
-                        )
-                        .map((item) => (
+                      {activeEntries.requests.map((item) => (
                           <div
                             key={item.id}
                             className={`ai-queue-item ai-queue-item--${item.status}`}
