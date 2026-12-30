@@ -10,6 +10,7 @@ import {
 } from '../services/srsSettings';
 import {
   readAudioSettings,
+  isAudioKind,
   resetAudioSettings,
   sanitizeAudioSettings,
   writeAudioSettings,
@@ -159,21 +160,24 @@ router.get('/ai/word-fill/jobs/:jobId', requireAdmin, async (req, res) => {
   return res.json(job);
 });
 
-router.get('/audio-settings', requireAdmin, async (_req, res) => {
-  try { res.setHeader('Cache-Control', 'no-store'); res.json(await readAudioSettings()); }
-  catch { res.status(500).json({ error: 'Не удалось загрузить настройки озвучки' }); }
+router.get('/audio-settings', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.query.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
+  try { res.setHeader('Cache-Control', 'no-store'); return res.json(await readAudioSettings(req.query.kind)); }
+  catch { return res.status(500).json({ error: 'Не удалось загрузить настройки озвучки' }); }
 });
 
 router.put('/audio-settings', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.body?.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
   const settings = sanitizeAudioSettings(req.body?.settings);
   if (!settings) return res.status(400).json({ error: 'Некорректные параметры озвучки' });
-  try { await writeAudioSettings(settings); res.json({ settings, isDefault: false }); }
-  catch { res.status(500).json({ error: 'Не удалось сохранить настройки озвучки' }); }
+  try { await writeAudioSettings(settings, req.body.kind); return res.json(await readAudioSettings(req.body.kind)); }
+  catch { return res.status(500).json({ error: 'Не удалось сохранить настройки озвучки' }); }
 });
 
-router.delete('/audio-settings', requireAdmin, async (_req, res) => {
-  try { await resetAudioSettings(); res.json(await readAudioSettings()); }
-  catch { res.status(500).json({ error: 'Не удалось сбросить настройки озвучки' }); }
+router.delete('/audio-settings', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.query.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
+  try { await resetAudioSettings(req.query.kind); return res.json(await readAudioSettings(req.query.kind)); }
+  catch { return res.status(500).json({ error: 'Не удалось сбросить настройки озвучки' }); }
 });
 
 /** Public: every learner's browser reads the box weights to pick the next card. */

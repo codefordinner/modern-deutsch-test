@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { rateLimit } from 'express-rate-limit';
 import { audioCacheStats, clearAudioCache, fillMissingAudioCache, generateAudioPreview, getAudioRegenerationJob, getOrCreateAudioWithKey, resolveAudioCacheKey, MAX_AUDIO_TEXT_LENGTH, startAudioRegeneration } from '../services/audio';
-import { sanitizeAudioSettings } from '../services/audioSettings';
+import { isAudioKind, sanitizeAudioSettings } from '../services/audioSettings';
 
 const router = Router();
 const audioLimiter = rateLimit({
@@ -43,21 +43,29 @@ router.get('/admin/stats', requireAdmin, async (_req, res) => {
   try { res.json(await audioCacheStats()); } catch { res.status(500).json({ error: 'Не удалось прочитать кэш озвучки' }); }
 });
 
-router.delete('/admin/cache', requireAdmin, async (_req, res) => {
-  try { res.json({ count: await clearAudioCache() }); } catch { res.status(500).json({ error: 'Не удалось очистить кэш озвучки' }); }
+router.delete('/admin/cache', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.query.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
+  try { return res.json({ count: await clearAudioCache(req.query.kind) }); }
+  catch (error) {
+    if (error instanceof Error && error.message === 'AUDIO_JOB_RUNNING') return res.status(409).json({ error: 'Дождитесь завершения генерации озвучки' });
+    return res.status(500).json({ error: 'Не удалось очистить кэш озвучки' });
+  }
 });
 
-router.get('/admin/regenerate-words', requireAdmin, async (_req, res) => {
+router.get('/admin/regenerate-words', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.query.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
   res.set('Cache-Control', 'no-store');
-  try { res.json({ job: await getAudioRegenerationJob() }); } catch { res.status(500).json({ error: 'Не удалось прочитать состояние генерации' }); }
+  try { return res.json({ job: await getAudioRegenerationJob(req.query.kind) }); } catch { return res.status(500).json({ error: 'Не удалось прочитать состояние генерации' }); }
 });
 
-router.post('/admin/regenerate-words', requireAdmin, async (_req, res) => {
-  try { res.status(202).json(await startAudioRegeneration()); } catch { res.status(502).json({ error: 'Не удалось запустить генерацию озвучки' }); }
+router.post('/admin/regenerate-words', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.body?.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
+  try { return res.status(202).json(await startAudioRegeneration(req.body.kind)); } catch { return res.status(502).json({ error: 'Не удалось запустить генерацию озвучки' }); }
 });
 
-router.post('/admin/fill-missing', requireAdmin, async (_req, res) => {
-  try { res.status(202).json(await fillMissingAudioCache()); } catch { res.status(502).json({ error: 'Не удалось дополнить кэш озвучки' }); }
+router.post('/admin/fill-missing', requireAdmin, async (req, res) => {
+  if (!isAudioKind(req.body?.kind)) return res.status(400).json({ error: 'Неизвестный тип озвучки' });
+  try { return res.status(202).json(await fillMissingAudioCache(req.body.kind)); } catch { return res.status(502).json({ error: 'Не удалось дополнить кэш озвучки' }); }
 });
 
 router.post('/admin/preview', requireAdmin, async (req: Request, res: Response) => {

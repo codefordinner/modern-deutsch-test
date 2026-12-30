@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { prisma } from '../db';
-import { readAudioSettings, type AudioSettings } from './audioSettings';
+import { readAudioSettings, type AudioSettings, type AudioKind } from './audioSettings';
 import { splitListeningText } from './listening';
 
 export const MAX_AUDIO_TEXT_LENGTH = 10_000;
@@ -51,7 +51,7 @@ async function withAudioDbWriteLock<T>(operation: () => Promise<T>): Promise<T> 
   }
 }
 
-export type AudioKind = 'word' | 'sentence' | 'passage';
+export type { AudioKind } from './audioSettings';
 
 export const normalizeAudioText = (text: string): string => text.replace(/[()\[\]\/]/g, ' ').normalize('NFC').trim();
 
@@ -60,7 +60,7 @@ export function audioCacheKey(text: string, kind: AudioKind, settings: AudioSett
 }
 
 export async function resolveAudioCacheKey(text: string, kind: AudioKind): Promise<string> {
-  const { settings } = await readAudioSettings();
+  const { settings } = await readAudioSettings(kind);
   return audioCacheKey(normalizeAudioText(text), kind, settings);
 }
 
@@ -103,10 +103,10 @@ export async function getOrCreateAudio(text: string, kind: AudioKind = 'word'): 
   return (await getOrCreateAudioWithKey(text, kind)).audio;
 }
 
-export async function getOrCreateAudioWithKey(text: string, kind: AudioKind = 'word'): Promise<{ audio: Buffer; cacheKey: string }> {
+export async function getOrCreateAudioWithKey(text: string, kind: AudioKind = 'word', overrideSettings?: AudioSettings): Promise<{ audio: Buffer; cacheKey: string }> {
   const normalized = normalizeAudioText(text);
   if (!normalized || normalized.length > MAX_AUDIO_TEXT_LENGTH) throw new Error('Invalid audio text');
-  const { settings } = await readAudioSettings();
+  const settings = overrideSettings ?? (await readAudioSettings(kind)).settings;
   const cacheKey = audioCacheKey(normalized, kind, settings);
   const cached = await prisma.audioCache.findUnique({ where: { cacheKey } });
   if (cached) return { audio: Buffer.from(cached.audio), cacheKey };
@@ -132,17 +132,17 @@ let activeRegeneration: Promise<void> | null = null;
  * doesn't keep showing an old "failed" status. A job that is really running in this
  * process is left alone.
  */
-export async function clearAudioCache(): Promise<number> {
-  const result = await withAudioDbWriteLock(() => prisma.audioCache.deleteMany());
-  await withAudioDbWriteLock(() =>
-    prisma.audioRegenerationJob.deleteMany({ where: activeRegeneration ? { status: { not: 'running' } } : {} })
-  );
+export async function clearAudioCache(kind: AudioKind): Promise<number> {
+  if (await prisma.audioRegenerationJob.count({ where: { status: 'running' } })) throw new Error('AUDIO_JOB_RUNNING');
+  const result = await withAudioDbWriteLock(() => prisma.audioCache.deleteMany({ where: { kind } }));
+  await withAudioDbWriteLock(() => prisma.audioRegenerationJob.deleteMany({ where: { kind, status: { not: 'running' } } }));
   return result.count;
 }
 
 export type AudioRegenerationStatus = 'running' | 'completed' | 'failed';
 export interface AudioRegenerationJob {
   id: string;
+  kind: AudioKind | null;
   status: AudioRegenerationStatus;
   total: number;
   generated: number;
@@ -155,9 +155,10 @@ export interface AudioRegenerationJob {
 }
 
 const serializeRegenerationJob = (job: {
-  id: string; status: string; total: number; generated: number; durationMs: number; error: string | null; createdAt: Date; updatedAt: Date;
+  id: string; kind: string | null; status: string; total: number; generated: number; durationMs: number; error: string | null; createdAt: Date; updatedAt: Date;
 }): AudioRegenerationJob => ({
   id: job.id,
+  kind: job.kind as AudioKind | null,
   status: job.status as AudioRegenerationStatus,
   total: job.total,
   generated: job.generated,
@@ -171,11 +172,11 @@ const serializeRegenerationJob = (job: {
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
-async function generateAudioWithRetry(text: string, kind: AudioKind): Promise<void> {
+async function generateAudioWithRetry(text: string, kind: AudioKind, settings: AudioSettings): Promise<void> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= WORD_ATTEMPTS; attempt++) {
     try {
-      await getOrCreateAudio(text, kind);
+      await getOrCreateAudioWithKey(text, kind, settings);
       return;
     } catch (error) {
       lastError = error;
@@ -189,7 +190,7 @@ async function generateAudioWithRetry(text: string, kind: AudioKind): Promise<vo
  * job (after a restart) keeps what is already generated and only fills in missing audio.
  * A single audio item that fails does NOT abort the job: it is counted and reported at the end.
  */
-async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
+async function runRegeneration(jobId: string, fresh: boolean, selectedKind: AudioKind | null): Promise<void> {
   const [words, passages] = await Promise.all([
     prisma.word.findMany({ select: { de: true, exampleDe: true } }),
     prisma.listeningPassage.findMany({ where: { isActive: true }, select: { text: true } }),
@@ -207,13 +208,13 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
       if (text) entries.set(`passage\0${text}`, { text, kind: 'passage' });
     }
   }
-  const items = [...entries.values()];
-  const { settings } = await readAudioSettings();
+  const items = [...entries.values()].filter((item) => !selectedKind || item.kind === selectedKind);
+  const settingsByKind = await Promise.all(['word', 'sentence', 'passage'].map((kind) => readAudioSettings(kind as AudioKind)));
+  const settings = { word: settingsByKind[0].settings, sentence: settingsByKind[1].settings, passage: settingsByKind[2].settings };
 
   if (fresh) {
-    const exampleTexts = items.filter((item) => item.kind === 'sentence').map((item) => item.text);
     await withAudioDbWriteLock(() => prisma.audioCache.deleteMany({
-      where: { OR: [{ kind: 'word' }, { kind: 'passage' }, ...(exampleTexts.length ? [{ kind: 'sentence', text: { in: exampleTexts } }] : [])] },
+      where: selectedKind ? { kind: selectedKind } : { kind: { in: ['word', 'sentence', 'passage'] } },
     }));
   }
   const startedAt = Date.now();
@@ -243,7 +244,7 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
       if (index >= items.length) return;
       const { text, kind } = items[index];
       try {
-        if (!(await audioExists(audioCacheKey(text, kind, settings)))) await generateAudioWithRetry(text, kind);
+        if (!(await audioExists(audioCacheKey(text, kind, settings[kind])))) await generateAudioWithRetry(text, kind, settings[kind]);
       } catch (error) {
         failed++;
         if (!firstError) firstError = `«${text}»: ${errorText(error)}`;
@@ -267,13 +268,13 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
   }));
 }
 
-export async function getAudioRegenerationJob(): Promise<AudioRegenerationJob | null> {
-  const job = await prisma.audioRegenerationJob.findFirst({ orderBy: { createdAt: 'desc' } });
+export async function getAudioRegenerationJob(kind: AudioKind): Promise<AudioRegenerationJob | null> {
+  const job = await prisma.audioRegenerationJob.findFirst({ where: { OR: [{ kind }, { status: 'running' }] }, orderBy: { createdAt: 'desc' } });
   return job ? serializeRegenerationJob(job) : null;
 }
 
-function launch(jobId: string, fresh: boolean): void {
-  activeRegeneration = runRegeneration(jobId, fresh).catch(async (error) => {
+function launch(jobId: string, fresh: boolean, kind: AudioKind | null): void {
+  activeRegeneration = runRegeneration(jobId, fresh, kind).catch(async (error) => {
     console.error('[audio] regeneration failed:', error);
     await withAudioDbWriteLock(() =>
       prisma.audioRegenerationJob.update({ where: { id: jobId }, data: { status: 'failed', error: errorText(error) || 'Неизвестная ошибка генерации' } })
@@ -281,28 +282,28 @@ function launch(jobId: string, fresh: boolean): void {
   }).finally(() => { activeRegeneration = null; });
 }
 
-async function startAudioJob(fresh: boolean): Promise<AudioRegenerationJob> {
+async function startAudioJob(fresh: boolean, kind: AudioKind): Promise<AudioRegenerationJob> {
   return withRegenerationLock(async () => {
     const existing = await prisma.audioRegenerationJob.findFirst({ where: { status: 'running' }, orderBy: { createdAt: 'desc' } });
     if (existing) {
-      if (!activeRegeneration) launch(existing.id, false);
+      if (!activeRegeneration) launch(existing.id, false, existing.kind as AudioKind | null);
       return serializeRegenerationJob(existing);
     }
 
-    const job = await prisma.audioRegenerationJob.create({ data: { status: 'running' } });
-    launch(job.id, fresh);
+    const job = await prisma.audioRegenerationJob.create({ data: { status: 'running', kind } });
+    launch(job.id, fresh, kind);
     return serializeRegenerationJob(job);
   });
 }
 
 /** Drop existing dictionary and listening audio and regenerate from scratch. */
-export function startAudioRegeneration(): Promise<AudioRegenerationJob> {
-  return startAudioJob(true);
+export function startAudioRegeneration(kind: AudioKind): Promise<AudioRegenerationJob> {
+  return startAudioJob(true, kind);
 }
 
 /** Preserve existing audio and generate only missing current dictionary entries. */
-export function fillMissingAudioCache(): Promise<AudioRegenerationJob> {
-  return startAudioJob(false);
+export function fillMissingAudioCache(kind: AudioKind): Promise<AudioRegenerationJob> {
+  return startAudioJob(false, kind);
 }
 
 // A double-click on "regenerate" must not create two jobs / two run loops. The
@@ -318,7 +319,7 @@ function withRegenerationLock<T>(operation: () => Promise<T>): Promise<T> {
 /** Resume a job after a backend restart; already generated words are kept. */
 export async function resumeAudioRegeneration(): Promise<void> {
   const running = await prisma.audioRegenerationJob.findFirst({ where: { status: 'running' }, orderBy: { createdAt: 'desc' } });
-  if (running) await startAudioRegeneration();
+  if (running) await withRegenerationLock(async () => { if (!activeRegeneration) launch(running.id, false, running.kind as AudioKind | null); });
 }
 
 export async function audioCacheStats() {

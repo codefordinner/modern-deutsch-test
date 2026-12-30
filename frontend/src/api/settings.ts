@@ -6,10 +6,11 @@ export const saveSrsWeights = (weights: number[], promotionThreshold: number) =>
 export const resetSrsWeights = () => request<SrsWeightsResponse>('/settings/srs-weights', { method: 'DELETE', auth: true });
 
 export interface AudioSettings { voice: string; lengthScale: number; noiseScale: number; noiseWScale: number; sentenceSilence: number }
+export type AudioKind = 'word' | 'sentence' | 'passage';
 export interface AudioSettingsResponse { settings: AudioSettings; isDefault: boolean }
-export const fetchAudioSettings = () => request<AudioSettingsResponse>('/settings/audio-settings');
-export const saveAudioSettings = (settings: AudioSettings) => request<AudioSettingsResponse>('/settings/audio-settings', { method: 'PUT', body: { settings }, auth: true });
-export const resetAudioSettings = () => request<AudioSettingsResponse>('/settings/audio-settings', { method: 'DELETE', auth: true });
+export const fetchAudioSettings = (kind: AudioKind) => request<AudioSettingsResponse>(`/settings/audio-settings?kind=${kind}`, { auth: true });
+export const saveAudioSettings = (kind: AudioKind, settings: AudioSettings) => request<AudioSettingsResponse>('/settings/audio-settings', { method: 'PUT', body: { kind, settings }, auth: true });
+export const resetAudioSettings = (kind: AudioKind) => request<AudioSettingsResponse>(`/settings/audio-settings?kind=${kind}`, { method: 'DELETE', auth: true });
 
 export interface AIModel { name: string; displayName: string; supportedGenerationMethods: string[] }
 export interface AIProfile { model: string; prompt: string; severity?: number; batchSize?: number }

@@ -182,10 +182,11 @@ model ListeningQuestion {
   @@index([passageId, position])
 }
 
-/// Durable status of the administrator's background word-audio regeneration.
+/// Durable status of the administrator's background audio regeneration by purpose.
 /// There is at most one active job; progress survives a browser refresh.
 model AudioRegenerationJob {
   id        String   @id @default(cuid())
+  kind      String?  // null for legacy jobs covering all audio types
   status    String   // running | completed | failed
   total     Int      @default(0)
   generated Int      @default(0)
