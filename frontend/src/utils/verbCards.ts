@@ -4,6 +4,7 @@ import { buildKnownPraesensCards, hasPartizip2, hasPraeteritum, hasStammformen }
 import type { PraesensPronoun } from './verbConjugation';
 import { wordInAnyCategory } from './wordCategories';
 import { findCaseTarget } from '@sprachfunke/shared';
+import { verifiedPartizip2Distractors } from './verbQuiz';
 
 // The single place that decides which flash cards the verbs trainer has. The
 // quiz engine draws its questions from these cards and the SRS screen counts
@@ -79,9 +80,6 @@ export interface VerbCard {
   complementId?: string;
 }
 
-/** A multiple-choice question needs at least one wrong option, i.e. a second Partizip II form. */
-export const MIN_DISTINCT_PARTIZIP2_FOR_TEST = 2;
-
 /** Every card the given verbs can be quizzed on, across all modes. */
 export function buildVerbCards(verbs: Word[]): VerbCard[] {
   const cards: VerbCard[] = [];
@@ -105,12 +103,9 @@ export function buildVerbCards(verbs: Word[]): VerbCard[] {
   for (const verb of verbs) {
     if (hasStammformen(verb)) cards.push({ kind: 'stammformen', verb, key: srsKeys.verb.stammformen(verb.id) });
   }
-  // The options are other verbs' Partizip II forms, so the question only makes
-  // sense once there are at least two different forms in the dictionary.
-  const distinctPartizip2 = new Set(verbs.filter(hasPartizip2).map((v) => (v.partizip2 as string).trim().toLowerCase()));
-  if (distinctPartizip2.size >= MIN_DISTINCT_PARTIZIP2_FOR_TEST) {
-    for (const verb of verbs) {
-      if (hasPartizip2(verb)) cards.push({ kind: 'multiple_choice', verb, key: srsKeys.verb.multipleChoice(verb.id) });
+  for (const verb of verbs) {
+    if (hasPartizip2(verb) && verifiedPartizip2Distractors(verb).length > 0) {
+      cards.push({ kind: 'multiple_choice', verb, key: srsKeys.verb.multipleChoice(verb.id) });
     }
   }
   for (const verb of verbs) {

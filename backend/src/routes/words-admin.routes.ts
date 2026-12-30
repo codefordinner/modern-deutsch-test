@@ -334,6 +334,9 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
     for (const model of [...(keeper.caseModels ?? []), ...removed.flatMap((word) => word.caseModels ?? [])]) {
       if (!caseModels.has(model.id)) caseModels.set(model.id, model);
     }
+    const partizip2Distractors = [...new Set(
+      [keeper, ...removed].flatMap((word) => word.partizip2Distractors ?? []),
+    )];
 
     // Union of the categories: the kept word's primary stays primary, everything else becomes additional.
     const allCategoryIds = new Set<string>([keeper.categoryId]);
@@ -367,6 +370,7 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
               normalizedDe: keeperKey,
               ...(patch as Prisma.WordUpdateInput),
               caseModels: JSON.stringify([...caseModels.values()]),
+              partizip2Distractors: JSON.stringify(partizip2Distractors),
               extraCategories: { set: [...allCategoryIds].map((id) => ({ id })) },
             },
           });
@@ -443,6 +447,7 @@ router.post('/import/preview', requireAdmin, async (req: Request, res: Response)
         partOfSpeech: resolvePartOfSpeech(row, names.join(' '), fallback),
         fields: row.fields,
         caseModels: row.caseModels ?? [],
+        partizip2Distractors: row.partizip2Distractors ?? [],
         status,
       };
     });

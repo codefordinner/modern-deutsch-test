@@ -58,7 +58,7 @@ describe('dictionary entries represented in trainer card pools', () => {
     const complete = word({
       id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb',
       praesensIch: 'lerne', praesensDu: 'lernst', praesensErSieEs: 'lernt', praesensIhr: 'lernt',
-      praeteritum: 'lernte', partizip2: 'gelernt', hilfsverb: 'haben',
+      praeteritum: 'lernte', partizip2: 'gelernt', partizip2Distractors: ['TEST_WRONG_FORM'], hilfsverb: 'haben',
     });
     const incomplete = word({ id: 'fahren', de: 'fahren', ru: 'ехать', partOfSpeech: 'verb' });
     const secondParticiple = word({ id: 'gehen', de: 'gehen', ru: 'идти', partOfSpeech: 'verb', partizip2: 'gegangen' });
@@ -140,7 +140,7 @@ describe('dictionary entries represented in trainer card pools', () => {
   it('filters verbs by selected categories and keeps a multi-category verb once', () => {
     const verbs = [
       word({ id: 'gehen', de: 'gehen', ru: 'идти', partOfSpeech: 'verb', partizip2: 'gegangen', praeteritum: 'ging', hilfsverb: 'sein', categoryIds: ['daily', 'movement'] }),
-      word({ id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb', partizip2: 'gelernt', praeteritum: 'lernte', hilfsverb: 'haben', categoryIds: ['study'] }),
+      word({ id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb', partizip2: 'gelernt', partizip2Distractors: ['TEST_WRONG_FORM'], praeteritum: 'lernte', hilfsverb: 'haben', categoryIds: ['study'] }),
     ];
 
     expect(filterVerbsByCategories(verbs, ['all']).map(({ id }) => id)).toEqual(['gehen', 'lernen']);
@@ -151,14 +151,14 @@ describe('dictionary entries represented in trainer card pools', () => {
     expect(new Set(cards.filter(({ kind }) => kind === 'stammformen').map(({ verb }) => verb.id))).toEqual(new Set(['gehen']));
   });
 
-  it('requires two distinct Partizip II forms inside the selected categories for the multiple-choice quiz', () => {
+  it('requires verified distractors for each Partizip II multiple-choice card', () => {
     const verbs = [
       word({ id: 'gehen', de: 'gehen', ru: 'идти', partOfSpeech: 'verb', partizip2: 'gegangen', categoryIds: ['daily'] }),
       word({ id: 'lernen', de: 'lernen', ru: 'учить', partOfSpeech: 'verb', partizip2: 'gelernt', categoryIds: ['study'] }),
     ];
 
-    expect(selectVerbCards(buildVerbCards(filterVerbsByCategories(verbs, ['daily'])), 'multiple_choice', 'both')).toEqual([]);
-    expect(selectVerbCards(buildVerbCards(filterVerbsByCategories(verbs, ['daily', 'study'])), 'multiple_choice', 'both')).toHaveLength(2);
+    expect(selectVerbCards(buildVerbCards(filterVerbsByCategories(verbs, ['daily'])), 'multiple_choice', 'both')).toHaveLength(1);
+    expect(selectVerbCards(buildVerbCards(filterVerbsByCategories(verbs, ['daily', 'study'])), 'multiple_choice', 'both')).toHaveLength(1);
   });
 
   it('maps the flat toolbar mode to the persisted mode and Präsens sub-mode', () => {

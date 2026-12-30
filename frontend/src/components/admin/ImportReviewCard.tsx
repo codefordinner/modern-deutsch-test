@@ -25,6 +25,7 @@ interface EditableRow {
   partOfSpeech: PartOfSpeech | '';
   fields: Record<string, string>;
   caseModels: Word['caseModels'];
+  partizip2Distractors: string[];
 }
 
 /** "Еда | Дом" → ["Еда", "Дом"] */
@@ -72,6 +73,7 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
           partOfSpeech: r.partOfSpeech ?? '',
           fields: r.fields,
           caseModels: r.caseModels ?? [],
+          partizip2Distractors: r.partizip2Distractors ?? [],
         }))
       );
     } catch (e) {
@@ -119,6 +121,7 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
             category: names.length === 0 ? undefined : names.length === 1 ? names[0] : names,
             partOfSpeech: r.partOfSpeech || undefined,
             caseModels: r.caseModels,
+            partizip2Distractors: r.partizip2Distractors,
             ...r.fields,
           };
         }),

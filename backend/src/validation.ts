@@ -11,6 +11,14 @@ const hilfsverbSchema = z.union([z.literal('haben'), z.literal('sein'), z.litera
 const requiredCaseSchema = z.union([
   z.enum(REQUIRED_CASES), z.literal(''), z.null(),
 ]).optional();
+export const partizip2DistractorsSchema = z.array(z.string().trim().min(1).max(100)).max(10)
+  .refine((forms) => new Set(forms.map((form) => form.toLocaleLowerCase('de'))).size === forms.length, {
+    message: 'Неверные формы Partizip II не должны повторяться',
+  }).optional();
+
+export function conflictsWithPartizip2(correct: string | null | undefined, distractors: readonly string[]): boolean {
+  return Boolean(correct && distractors.some((form) => form.toLocaleLowerCase('de') === correct.trim().toLocaleLowerCase('de')));
+}
 const verbCaseModelSchema = z.object({
   id: z.string().trim().min(1).max(100),
   construction: z.string().trim().min(1).max(500),
@@ -46,6 +54,7 @@ export const wordFieldsSchema = {
   feminine: nullableString,
   praeteritum: nullableString,
   partizip2: nullableString,
+  partizip2Distractors: partizip2DistractorsSchema,
   hilfsverb: hilfsverbSchema,
   praesensIch: nullableString,
   praesensDu: nullableString,
@@ -76,6 +85,7 @@ export const createWordSchema = z.object({
   feminine: wordFieldsSchema.feminine,
   praeteritum: wordFieldsSchema.praeteritum,
   partizip2: wordFieldsSchema.partizip2,
+  partizip2Distractors: wordFieldsSchema.partizip2Distractors,
   hilfsverb: wordFieldsSchema.hilfsverb,
   praesensIch: wordFieldsSchema.praesensIch,
   praesensDu: wordFieldsSchema.praesensDu,
@@ -102,6 +112,7 @@ export const updateWordSchema = z.object({
   feminine: nullableString,
   praeteritum: nullableString,
   partizip2: nullableString,
+  partizip2Distractors: partizip2DistractorsSchema,
   hilfsverb: hilfsverbSchema,
   praesensIch: nullableString,
   praesensDu: nullableString,

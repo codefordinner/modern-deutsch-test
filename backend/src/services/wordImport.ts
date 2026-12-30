@@ -3,7 +3,7 @@ import type { PartOfSpeech } from './partOfSpeech';
 import { normalizeCategoryName } from './wordCategories';
 import { WORD_TEXT_FIELDS } from '@sprachfunke/shared';
 import type { SharedVerbCaseModel } from '@sprachfunke/shared';
-import { caseModelsSchema } from '../validation';
+import { caseModelsSchema, conflictsWithPartizip2, partizip2DistractorsSchema } from '../validation';
 import { REQUIRED_CASES } from '@sprachfunke/shared';
 
 /**
@@ -36,6 +36,7 @@ export interface ParsedRow {
   partOfSpeech: PartOfSpeech | null;
   fields: Partial<Record<TextField, string>>;
   caseModels?: SharedVerbCaseModel[];
+  partizip2Distractors?: string[];
 }
 
 export interface RowError {
@@ -209,6 +210,19 @@ export function normalizeRows(raw: unknown[]): { rows: ParsedRow[]; errors: RowE
       }
       caseModels = parsed.data as SharedVerbCaseModel[];
     }
+    let partizip2Distractors: string[] | undefined;
+    if (item.partizip2Distractors !== undefined) {
+      const parsed = partizip2DistractorsSchema.safeParse(item.partizip2Distractors);
+      if (!parsed.success) {
+        errors.push({ row: index, de, message: 'Неверные формы Partizip II должны быть списком уникальных проверенных строк' });
+        return;
+      }
+      partizip2Distractors = parsed.data;
+      if (conflictsWithPartizip2(fields.partizip2, partizip2Distractors ?? [])) {
+        errors.push({ row: index, de, message: 'Неверная форма Partizip II совпадает с правильным ответом' });
+        return;
+      }
+    }
 
     if (fields.hilfsverb) {
       const normalized = normalizeHilfsverb(fields.hilfsverb);
@@ -235,6 +249,7 @@ export function normalizeRows(raw: unknown[]): { rows: ParsedRow[]; errors: RowE
       partOfSpeech,
       fields,
       caseModels,
+      partizip2Distractors,
     });
   });
 

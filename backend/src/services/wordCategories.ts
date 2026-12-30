@@ -29,7 +29,14 @@ export function serializeWord<T extends WordWithCategories>(word: T) {
   } catch {
     // Keep malformed historical payloads out of the client; the legacy field remains intact.
   }
-  return { ...rest, caseModels, categories, categoryIds: categories.map((c) => c.id) };
+  let partizip2Distractors: string[] = [];
+  try {
+    const parsed: unknown = rest.partizip2Distractors ? JSON.parse(rest.partizip2Distractors) : [];
+    if (Array.isArray(parsed)) partizip2Distractors = parsed.filter((form): form is string => typeof form === 'string');
+  } catch {
+    // Ignore malformed historical payloads rather than offering unverified options.
+  }
+  return { ...rest, caseModels, partizip2Distractors, categories, categoryIds: categories.map((c) => c.id) };
 }
 
 /**

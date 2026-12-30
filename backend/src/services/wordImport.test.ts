@@ -76,3 +76,10 @@ test('rejects case models whose target is absent or only inside another word', (
     assert.match(result.errors[0].message, /модели управления/);
   }
 });
+
+test('preserves verified distractors on import and rejects invalid lists', () => {
+  const row = { de: 'gehen', ru: 'идти', partizip2: 'gegangen', partizip2Distractors: ['gegeht', 'gegingen'] };
+  assert.deepEqual(normalizeRows([row]).rows[0].partizip2Distractors, row.partizip2Distractors);
+  assert.equal(normalizeRows([{ ...row, partizip2Distractors: ['gegeht', 'gegeht'] }]).rows.length, 0);
+  assert.equal(normalizeRows([{ ...row, partizip2Distractors: ['gegangen'] }]).rows.length, 0);
+});

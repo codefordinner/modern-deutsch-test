@@ -103,11 +103,6 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const allCards = useMemo(() => buildVerbCards(filteredVerbs), [filteredVerbs]);
   const poolKeys = useMemo(() => allCards.map((card) => card.key), [allCards]);
   const pool = useMemo(() => selectVerbCards(allCards, mode, praesensSubMode), [allCards, mode, praesensSubMode]);
-  // Wrong options of the multiple-choice question are other verbs' real Partizip II forms.
-  const partizip2Pool = useMemo(
-    () => allCards.filter((c) => c.kind === 'multiple_choice').map((c) => c.verb),
-    [allCards]
-  );
 
   const nextQuestion = useCallback(() => {
     setUserInput('');
@@ -121,8 +116,8 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     const chosen = pickCard(pool, (card) => card.key);
     setSelectedPool(pool);
     setCurrentCard(chosen ?? null);
-    if (chosen?.kind === 'multiple_choice') setMcOptions(buildPartizip2Options(chosen.verb, partizip2Pool));
-  }, [pool, pickCard, partizip2Pool]);
+    if (chosen?.kind === 'multiple_choice') setMcOptions(buildPartizip2Options(chosen.verb));
+  }, [pool, pickCard]);
 
   // `nextQuestion` changes exactly when the verbs, the mode, the sub-mode or
   // the SRS switch change, so this re-deals a question whenever any of them does.

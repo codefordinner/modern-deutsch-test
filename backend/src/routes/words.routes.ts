@@ -5,7 +5,7 @@ import { prisma } from '../db';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { isPrismaError } from '../middleware/errorHandler';
 import { validate } from '../middleware/validate';
-import { createWordSchema, updateWordSchema } from '../validation';
+import { conflictsWithPartizip2, createWordSchema, updateWordSchema } from '../validation';
 import { isPartOfSpeech, readPartOfSpeech } from '../services/partOfSpeech';
 import type { PartOfSpeech } from '../services/partOfSpeech';
 import {
@@ -82,6 +82,9 @@ router.get('/', requireLearner, async (req: Request, res: Response) => {
 router.post('/', requireAdmin, validate(createWordSchema), async (req: Request, res: Response) => {
   try {
     const body = req.body as import('../validation').CreateWordBody;
+    if (conflictsWithPartizip2(body.partizip2, body.partizip2Distractors ?? [])) {
+      return res.status(400).json({ error: 'Неверная форма Partizip II совпадает с правильным ответом' });
+    }
     const categoryIds = readCategoryIds(body);
     if (!body.de || !body.ru || !categoryIds) {
       return res.status(400).json({ error: 'Нужно заполнить немецкое слово, перевод и категорию' });
@@ -110,6 +113,7 @@ router.post('/', requireAdmin, validate(createWordSchema), async (req: Request, 
         feminine: body.feminine || null,
         praeteritum: body.praeteritum || null,
         partizip2: body.partizip2 || null,
+        partizip2Distractors: body.partizip2Distractors ? JSON.stringify(body.partizip2Distractors) : null,
         hilfsverb: body.hilfsverb || null,
         praesensIch: body.praesensIch || null,
         praesensDu: body.praesensDu || null,
@@ -135,6 +139,18 @@ router.post('/', requireAdmin, validate(createWordSchema), async (req: Request, 
 router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request, res: Response) => {
   try {
     const body = req.body as import('../validation').UpdateWordBody;
+    if (body.partizip2 !== undefined || body.partizip2Distractors !== undefined) {
+      const current = await prisma.word.findUnique({ where: { id: req.params.id as string }, select: { partizip2: true, partizip2Distractors: true } });
+      if (!current) return res.status(404).json({ error: 'Слово не найдено' });
+      let existingDistractors: string[] = [];
+      try {
+        const parsed: unknown = JSON.parse(current.partizip2Distractors ?? '[]');
+        if (Array.isArray(parsed)) existingDistractors = parsed.filter((form): form is string => typeof form === 'string');
+      } catch { /* ignore malformed historical data */ }
+      if (conflictsWithPartizip2(body.partizip2 === undefined ? current.partizip2 : body.partizip2, body.partizip2Distractors ?? existingDistractors)) {
+        return res.status(400).json({ error: 'Неверная форма Partizip II совпадает с правильным ответом' });
+      }
+    }
 
     const pos = readPartOfSpeech(body, { keepIfMissing: true });
     if (!pos.ok) return res.status(400).json({ error: pos.error });
@@ -179,6 +195,7 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
         ...(body.feminine !== undefined && { feminine: body.feminine || null }),
         ...(body.praeteritum !== undefined && { praeteritum: body.praeteritum || null }),
         ...(body.partizip2 !== undefined && { partizip2: body.partizip2 || null }),
+        ...(body.partizip2Distractors !== undefined && { partizip2Distractors: JSON.stringify(body.partizip2Distractors) }),
         ...(body.hilfsverb !== undefined && { hilfsverb: body.hilfsverb || null }),
         ...(body.praesensIch !== undefined && { praesensIch: body.praesensIch || null }),
         ...(body.praesensDu !== undefined && { praesensDu: body.praesensDu || null }),
@@ -264,6 +281,7 @@ router.get('/export', requireAdmin, async (_req: Request, res: Response) => {
         }
         const serialized = serializeWord(w);
         if (serialized.caseModels.length) entry.caseModels = serialized.caseModels;
+        if (serialized.partizip2Distractors.length) entry.partizip2Distractors = serialized.partizip2Distractors;
         return entry;
       }),
     });

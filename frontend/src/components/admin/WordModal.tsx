@@ -30,6 +30,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
   const [feminine, setFeminine] = useState(() => word?.feminine || '');
   const [praeteritum, setPraeteritum] = useState(() => word?.praeteritum || '');
   const [partizip2, setPartizip2] = useState(() => word?.partizip2 || '');
+  const [partizip2Distractors, setPartizip2Distractors] = useState(() => (word?.partizip2Distractors ?? []).join('\n'));
   const [hilfsverb, setHilfsverb] = useState<'haben' | 'sein' | ''>(() => word?.hilfsverb ?? '');
   const requiredCase = word?.requiredCase ?? '';
   const [caseModels, setCaseModels] = useState<SharedVerbCaseModel[]>(() => word?.caseModels ?? []);
@@ -75,7 +76,7 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       // Non-blocking
     }
     const isVerb = partOfSpeech === 'verb' || (
-      !partOfSpeech && Boolean(hilfsverb || praeteritum || partizip2 || praesensIch || praesensDu || praesensErSieEs || praesensWir || praesensIhr || praesensSie)
+      !partOfSpeech && Boolean(hilfsverb || praeteritum || partizip2 || partizip2Distractors.trim() || praesensIch || praesensDu || praesensErSieEs || praesensWir || praesensIhr || praesensSie)
     );
     setSaving(true);
     setSaveError(null);
@@ -90,7 +91,8 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
       plural: plural || null,
       feminine: feminine || null,
       praeteritum: praeteritum || null,
-      partizip2: partizip2 || null,
+       partizip2: partizip2 || null,
+       partizip2Distractors: partizip2Distractors.split('\n').map((form) => form.trim()).filter(Boolean),
       ...(isVerb ? { hilfsverb: hilfsverb || null } : {}),
       requiredCase: requiredCase || null,
       caseModels,
@@ -238,6 +240,11 @@ export const WordModal: React.FC<WordModalProps> = ({ word, categories, onClose,
                   <option value="sein">sein</option>
                 </select>
               </div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="word-partizip2-distractors">Проверенные неверные формы Partizip II (по одной на строку)</label>
+              <textarea id="word-partizip2-distractors" className="text-input w-full" lang="de" rows={3} value={partizip2Distractors} onChange={(e) => setPartizip2Distractors(e.target.value)} />
+              <p className="field-label--xs">Добавляйте только заведомо неверные формы этого глагола. Без них тест с выбором ответа не показывается (кроме проверенных вариантов для gehen).</p>
             </div>
 
             <button

@@ -113,6 +113,7 @@ export interface SharedWord {
   feminine?: string | null;
   praeteritum?: string | null;
   partizip2?: string | null;
+  partizip2Distractors?: string[];
   hilfsverb?: "haben" | "sein" | null;
   praesensIch?: string | null;
   praesensDu?: string | null;

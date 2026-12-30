@@ -43,6 +43,8 @@ model Word {
   feminine        String?
   praeteritum     String?
   partizip2       String?
+  /// JSON array of manually verified wrong Partizip II forms for this verb.
+  partizip2Distractors String?
   hilfsverb       String?
   praesensIch     String?
   praesensDu      String?
