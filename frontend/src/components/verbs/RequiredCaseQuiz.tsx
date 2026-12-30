@@ -6,7 +6,7 @@ import { speakGerman } from '../../utils/audio';
 import { useUISettings } from '../../hooks/useUISettings';
 import { useEnterToContinue } from '../../hooks/useEnterToContinue';
 import type { Feedback, SRSRecord, Word } from '../../types';
-import type { SharedVerbCaseModel, SharedVerbComplement } from '@sprachfunke/shared';
+import { findCaseTarget, type SharedVerbCaseModel, type SharedVerbComplement } from '@sprachfunke/shared';
 
 const options = [['nominativ', 'Nominativ'], ['akkusativ', 'Akkusativ'], ['dativ', 'Dativ'], ['genitiv', 'Genitiv']] as const;
 
@@ -28,10 +28,10 @@ export const RequiredCaseQuiz: React.FC<RequiredCaseQuizProps> = ({ verb, model,
   useEnterToContinue(feedback !== null, onNext);
   const example = model && complement
     ? (() => {
-        const index = model.exampleDe.indexOf(complement.target);
-        return index < 0
-          ? model.exampleDe
-          : <>{model.exampleDe.slice(0, index)}<mark lang="de">{feedback ? complement.target : '___'}</mark>{model.exampleDe.slice(index + complement.target.length)}</>;
+         const match = findCaseTarget(model.exampleDe, complement.target);
+         return !match
+           ? null
+           : <>{model.exampleDe.slice(0, match.index)}<mark lang="de">{feedback ? model.exampleDe.slice(match.index, match.index + match.length) : '___'}</mark>{model.exampleDe.slice(match.index + match.length)}</>;
       })()
     : null;
 
@@ -39,7 +39,7 @@ export const RequiredCaseQuiz: React.FC<RequiredCaseQuizProps> = ({ verb, model,
     <div className="question-card">
       <div className="question-header"><div className="question-prompt-label">Управление глагола</div><LeitnerBadge box={srsItem?.box ?? 1} useSRS={useSRS} /></div>
        <div className="question-title-row"><h2 className="question-text" lang="de">{verb.de}</h2><button type="button" className="icon-btn" onClick={() => speakGerman(verb.de)} title="Озвучить" aria-label="Озвучить"><Volume2 size={18} /></button></div>
-         <div className="question-subtext">{model && complement ? <>{feedback && <>Конструкция: <span lang="de">{model.construction}</span><br /></>}<span lang="de">{example}</span> — {model.exampleRu}{!feedback && <><br />Выберите падеж для дополнения{complement.preposition ? ` с предлогом ${complement.preposition}` : ''}.</>}</> : 'Для этой карточки нет проверенной модели управления. Добавьте её в словаре.'}</div>
+          <div className="question-subtext">{model && complement && example ? <>{feedback && <>Конструкция: <span lang="de">{model.construction}</span><br /></>}<span lang="de">{example}</span> — {model.exampleRu}{!feedback && <><br />Выберите падеж для дополнения{complement.preposition ? ` с предлогом ${complement.preposition}` : ''}.</>}</> : 'Для этой карточки нет проверенной модели управления. Добавьте её в словаре.'}</div>
       <div className="case-answers">
         <div className="case-grid" role="group" aria-label="Выберите падеж">
           {options.map(([key, label]) => {

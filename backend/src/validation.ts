@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PARTS_OF_SPEECH, REQUIRED_CASES } from '@sprachfunke/shared';
+import { PARTS_OF_SPEECH, REQUIRED_CASES, findCaseTarget } from '@sprachfunke/shared';
 
 /** Shared zod schemas for request bodies (see middleware/validate.ts). */
 
@@ -22,7 +22,17 @@ const verbCaseModelSchema = z.object({
     grammaticalCase: z.enum(REQUIRED_CASES),
     preposition: z.string().trim().max(100).nullable().optional(),
   }).strict()).min(1).max(10),
-}).strict();
+}).strict().superRefine((model, context) => {
+  model.complements.forEach((complement, index) => {
+    if (!findCaseTarget(model.exampleDe, complement.target)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['complements', index, 'target'],
+        message: 'Дополнение должно встречаться в немецком примере как отдельное слово или фраза',
+      });
+    }
+  });
+});
 export const caseModelsSchema = z.array(verbCaseModelSchema).max(50).optional();
 
 // A word's text fields are all optional strings; the API normalises '' to null.

@@ -3,6 +3,7 @@ import { srsKeys } from './srs';
 import { buildKnownPraesensCards, hasPartizip2, hasPraeteritum, hasStammformen } from './verbConjugation';
 import type { PraesensPronoun } from './verbConjugation';
 import { wordInAnyCategory } from './wordCategories';
+import { findCaseTarget } from '@sprachfunke/shared';
 
 // The single place that decides which flash cards the verbs trainer has. The
 // quiz engine draws its questions from these cards and the SRS screen counts
@@ -115,6 +116,7 @@ export function buildVerbCards(verbs: Word[]): VerbCard[] {
   for (const verb of verbs) {
     for (const model of verb.caseModels ?? []) {
       for (const complement of model.complements) {
+        if (!findCaseTarget(model.exampleDe, complement.target)) continue;
         cards.push({
           kind: 'required_case', verb, caseModelId: model.id, complementId: complement.id,
           key: srsKeys.verb.caseComplement(verb.id, model.id, complement.id),

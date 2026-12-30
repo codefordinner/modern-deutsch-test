@@ -65,3 +65,14 @@ test('rejects incomplete or unverified case model payloads during import', () =>
   assert.equal(result.rows.length, 0);
   assert.match(result.errors[0].message, /модели управления/);
 });
+
+test('rejects case models whose target is absent or only inside another word', () => {
+  for (const target of ['der', 'den Mann']) {
+    const result = normalizeRows([{ de: 'sehen', ru: 'видеть', caseModels: [{
+      id: 'invalid', construction: 'jemanden sehen', exampleDe: 'Die Kinder spielen.', exampleRu: 'Дети играют.',
+      complements: [{ id: 'object', target, grammaticalCase: 'akkusativ' }],
+    }] }]);
+    assert.equal(result.rows.length, 0);
+    assert.match(result.errors[0].message, /модели управления/);
+  }
+});

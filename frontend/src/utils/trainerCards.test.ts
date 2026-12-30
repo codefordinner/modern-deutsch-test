@@ -10,6 +10,7 @@ import {
 } from './verbCards';
 import { buildWordCards } from './wordCards';
 import { srsKeys } from './srs';
+import { findCaseTarget } from '@sprachfunke/shared';
 
 const word = (values: Partial<Word> & Pick<Word, 'id' | 'de' | 'ru'>): Word => ({
   categoryId: 'daily',
@@ -17,6 +18,14 @@ const word = (values: Partial<Word> & Pick<Word, 'id' | 'de' | 'ru'>): Word => (
 });
 
 describe('dictionary entries represented in trainer card pools', () => {
+  it('finds entire case targets, including Unicode and phrase boundaries', () => {
+    expect(findCaseTarget('Die Kinder spielen.', 'der')).toBeNull();
+    expect(findCaseTarget('Ich sehe die Kinder.', 'die Kinder')).toEqual({ index: 9, length: 10 });
+    expect(findCaseTarget('Ärger mit dir!', 'dir')).toEqual({ index: 10, length: 3 });
+    expect(findCaseTarget('Dir helfe ich.', 'dir')).toEqual({ index: 0, length: 3 });
+    expect(findCaseTarget('Ich sehe dich.', 'dir')).toBeNull();
+  });
+
   it('creates every enabled word direction/form exactly once, including multi-category words', () => {
     const words = [
       word({ id: 'table', de: 'der Tisch', ru: 'стол', plural: 'die Tische', feminine: 'die Tischlerin', categoryIds: ['daily', 'work'] }),
@@ -112,6 +121,20 @@ describe('dictionary entries represented in trainer card pools', () => {
       'erklaeren:required_case:prep:object',
     ]);
     expect(new Set(cards.map(({ key }) => key)).size).toBe(3);
+  });
+
+  it('does not make a case card from a stored model with a missing or embedded target', () => {
+    const cards = buildVerbCards([word({
+      id: 'legacy-case', de: 'sehen', ru: 'видеть',
+      caseModels: [{
+        id: 'invalid', construction: 'jemanden sehen', exampleDe: 'Die Kinder spielen.', exampleRu: 'Дети играют.',
+        complements: [
+          { id: 'embedded', target: 'der', grammaticalCase: 'dativ' },
+          { id: 'missing', target: 'den Mann', grammaticalCase: 'akkusativ' },
+        ],
+      }],
+    })]);
+    expect(selectVerbCards(cards, 'required_case', 'both')).toEqual([]);
   });
 
   it('filters verbs by selected categories and keeps a multi-category verb once', () => {

@@ -52,6 +52,14 @@ export interface SharedVerbCaseModel {
   exampleRu: string;
   complements: SharedVerbComplement[];
 }
+
+/** Match an entire target phrase at Unicode word boundaries, not inside another word. */
+export function findCaseTarget(example: string, target: string): { index: number; length: number } | null {
+  if (!target.trim()) return null;
+  const escaped = target.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${escaped}(?![\\p{L}\\p{M}\\p{N}_])`, "iu").exec(example);
+  return match ? { index: match.index, length: match[0].length } : null;
+}
 export const ADMIN_TABS = Object.freeze([
   "words",
   "categories",
