@@ -1248,10 +1248,41 @@
   flex-shrink: 0;
 }
 
-.preset-list {
+.number-categories {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.number-categories legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.number-category {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.number-category input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent-primary);
+}
+
+.number-category input:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+.number-category:has(input:disabled) {
+  cursor: default;
 }
 
 /* ---- SRS screens --------------------------------------------------------------- */

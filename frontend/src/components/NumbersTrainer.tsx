@@ -5,7 +5,9 @@ import { NumbersRangeModal } from './numbers/NumbersRangeModal';
 import { ModeSwitch } from './ModeSwitch';
 import { ToolbarButton } from './ToolbarButton';
 import { oneOf, usePersistentState } from '../hooks/usePersistentState';
-import { germanNumberVariants, randomNumberInRange } from '../utils/numbers-generator';
+import { germanNumberVariants } from '../utils/numbers-generator';
+import { randomNumberInCategories, sanitizeNumberCategories } from '../utils/numberCategories';
+import { DEFAULT_NUMBER_CATEGORIES, NUMBER_CATEGORIES } from '@sprachfunke/shared';
 import { pickClosestAnswer } from '../utils/answerDiff';
 import { answersMatch, cleanText, currentMatchOptions, parseTypedInteger } from '../utils/answerMatch';
 import type { NumberRangeSettings, Feedback } from '../types';
@@ -18,15 +20,10 @@ interface NumbersTrainerProps {
 type DirectionMode = 'de_to_num' | 'num_to_de' | 'mixed';
 const sanitizeDirection = oneOf<DirectionMode>(['de_to_num', 'num_to_de', 'mixed'], 'num_to_de');
 
-const DEFAULT_RANGE: NumberRangeSettings = { min: 0, max: 100 };
+const DEFAULT_RANGE: NumberRangeSettings = { selected: [...DEFAULT_NUMBER_CATEGORIES] };
 
 function sanitizeRange(raw: unknown): NumberRangeSettings {
-  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const min = Number(r.min);
-  const max = Number(r.max);
-  // numberToGerman handles 0 … 999 999 999; anything else in storage is junk.
-  if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max <= min || max > 999999999) return DEFAULT_RANGE;
-  return { min, max };
+  return { selected: sanitizeNumberCategories(raw) };
 }
 
 // Spaces never matter in a German number word: "zwei und vierzig" is as good as "zweiundvierzig".
@@ -43,7 +40,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
     directionMode === 'mixed' ? (Math.random() > 0.5 ? 'num_to_de' : 'de_to_num') : directionMode
   );
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [currentNum, setCurrentNum] = useState<number>(() => randomNumberInRange(settings.min, settings.max));
+  const [currentNum, setCurrentNum] = useState<number>(() => randomNumberInCategories(settings.selected));
   const currentNumRef = useRef(currentNum);
   const isInitialQuestionEffect = useRef(true);
   const [userInput, setUserInput] = useState('');
@@ -56,8 +53,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
   };
 
   const nextQuestion = useCallback(() => {
-    const { min, max } = settings;
-    const num = randomNumberInRange(min, max, currentNumRef.current);
+    const num = randomNumberInCategories(settings.selected, currentNumRef.current);
     currentNumRef.current = num;
     setCurrentNum(num);
     setUserInput('');
@@ -130,7 +126,7 @@ export const NumbersTrainer: React.FC<NumbersTrainerProps> = ({ onAnswer }) => {
         <ToolbarButton
           icon={<Sliders size={15} />}
           label="Настройки"
-          compactLabel={`${settings.min}–${settings.max}`}
+          compactLabel={`${settings.selected.length} из ${NUMBER_CATEGORIES.length}`}
           onClick={() => setIsModalOpen(true)}
         />
       </div>

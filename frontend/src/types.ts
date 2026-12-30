@@ -70,8 +70,7 @@ export interface SyncSettings {
 }
 
 export interface NumberRangeSettings {
-  min: number;
-  max: number;
+  selected: import('@sprachfunke/shared').NumberCategoryId[];
 }
 
 export type { AppTab, TrainerTab } from './config/tabs';

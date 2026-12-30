@@ -12,6 +12,31 @@ export const SCORE_TRAINERS = Object.freeze([
   "pronouns",
   "listening",
 ] as const);
+export const NUMBER_CATEGORIES = Object.freeze([
+  { id: "0-12", min: 0, max: 12 },
+  { id: "13-20", min: 13, max: 20 },
+  { id: "21-99", min: 21, max: 99 },
+  { id: "100-999", min: 100, max: 999 },
+  { id: "999-100000", min: 999, max: 100_000 },
+] as const);
+export type NumberCategoryId = (typeof NUMBER_CATEGORIES)[number]["id"];
+export const DEFAULT_NUMBER_CATEGORIES: NumberCategoryId[] = ["0-12", "13-20", "21-99"];
+
+export function sanitizeNumberCategories(raw: unknown): NumberCategoryId[] {
+  const value = typeof raw === "object" && raw !== null ? raw as Record<string, unknown> : {};
+  if (Array.isArray(value.selected)) {
+    const selected = NUMBER_CATEGORIES.map(({ id }) => id).filter((id) => (value.selected as unknown[]).includes(id));
+    return selected.length ? selected : [...DEFAULT_NUMBER_CATEGORIES];
+  }
+  const min = value.min;
+  const max = value.max;
+  if (typeof min === "number" && typeof max === "number"
+    && Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max > min && max <= 999_999_999) {
+    const selected = NUMBER_CATEGORIES.filter((category) => category.min <= max && category.max >= min).map(({ id }) => id);
+    return selected.length ? selected : [...DEFAULT_NUMBER_CATEGORIES];
+  }
+  return [...DEFAULT_NUMBER_CATEGORIES];
+}
 export const ANALYTICS_TRAINER_TYPES = Object.freeze([
   "numbers",
   "words",
@@ -159,7 +184,7 @@ interface SharedTrainerPrefs {
   };
   numbers: {
     directionMode: "de_to_num" | "num_to_de" | "mixed";
-    range: { min: number; max: number };
+    range: { selected: NumberCategoryId[] };
   };
   verbs: {
     mode: "praesens" | "stammformen" | "multiple_choice" | "required_case";
@@ -234,7 +259,7 @@ export function emptySyncData(): SharedSyncData {
           enablePlural: false,
           enableFeminine: false,
         },
-        numbers: { directionMode: "num_to_de", range: { min: 0, max: 100 } },
+        numbers: { directionMode: "num_to_de", range: { selected: [...DEFAULT_NUMBER_CATEGORIES] } },
         verbs: { mode: "stammformen", praesensSubMode: "both" },
         time: { displayMode: "analog", stepMode: "any" },
         pronouns: { caseMode: "mixed" },
@@ -397,19 +422,10 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
   const value = isRecord(raw) ? raw : {};
   const words = isRecord(value.words) ? value.words : {};
   const numbers = isRecord(value.numbers) ? value.numbers : {};
-  const range = isRecord(numbers.range) ? numbers.range : {};
   const verbs = isRecord(value.verbs) ? value.verbs : {};
   const time = isRecord(value.time) ? value.time : {};
   const pronouns = isRecord(value.pronouns) ? value.pronouns : {};
   const srs = isRecord(value.srs) ? value.srs : {};
-  const min = Number(range.min);
-  const max = Number(range.max);
-  const validRange =
-    Number.isInteger(min) &&
-    Number.isInteger(max) &&
-    min >= 0 &&
-    max > min &&
-    max <= 999_999_999;
   const select = <T extends string>(
     rawValue: unknown,
     allowed: readonly T[],
@@ -439,7 +455,7 @@ function sanitizeTrainerPrefs(raw: unknown): SharedTrainerPrefs {
         ["de_to_num", "num_to_de", "mixed"],
         "num_to_de",
       ),
-      range: validRange ? { min, max } : { min: 0, max: 100 },
+      range: { selected: sanitizeNumberCategories(numbers.range) },
     },
     verbs: {
       mode: select(

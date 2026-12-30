@@ -19,7 +19,7 @@ describe('account trainer settings store', () => {
     settings.wordsCategories = ['cat-1'];
     settings.verbsCategories = ['verb-cat-1'];
     settings.trainerPrefs.words.directionMode = 'de_to_ru';
-    settings.trainerPrefs.numbers.range = { min: 20, max: 500 };
+    settings.trainerPrefs.numbers.range = { selected: ['13-20', '100-999'] };
     settings.trainerPrefs.srs.words = false;
     settings.trainerPrefs.srs.pronouns = false;
     setAccountTrainerSettings(settings, 'learner-1');
@@ -29,7 +29,7 @@ describe('account trainer settings store', () => {
       selectedCats: ['cat-1'],
     });
     expect(getAccountSettingValue('verbs_category')).toEqual(['verb-cat-1']);
-    expect(getAccountSettingValue('numbers_range')).toEqual({ min: 20, max: 500 });
+    expect(getAccountSettingValue('numbers_range')).toEqual({ selected: ['13-20', '100-999'] });
     expect(getAccountSettingValue('words_use_srs')).toBe(false);
     expect(getAccountSettingValue('pronouns_use_srs')).toBe(false);
     expect(settings.trainerPrefs.pronouns.caseMode).toBe('mixed');

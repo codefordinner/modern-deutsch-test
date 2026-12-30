@@ -45,13 +45,24 @@ describe('SRS sync data', () => {
     });
     expect(data.settings.trainerPrefs).toMatchObject({
       words: { directionMode: 'de_to_ru', enablePlural: false, enableBase: true },
-      numbers: { directionMode: 'mixed', range: { min: 10, max: 1000 } },
+      numbers: { directionMode: 'mixed', range: { selected: ['0-12', '13-20', '21-99', '100-999', '999-100000'] } },
       verbs: { mode: 'praesens', praesensSubMode: 'form_to_infinitive' },
       time: { displayMode: 'both', stepMode: '5min' },
       pronouns: { caseMode: 'dativ' },
       srs: { words: false, verbs: true, articles: true, pronouns: true, dueOnly: false },
     });
     expect(mergeSyncData(data, emptySyncData()).settings.trainerPrefs).toEqual(data.settings.trainerPrefs);
+  });
+
+  it('keeps multiple nonadjacent number categories across synchronization', () => {
+    const data = sanitizeSyncData({
+      settings: {
+        trainerPrefsUpdatedAt: 10,
+        trainerPrefs: { numbers: { range: { selected: ['999-100000', '0-12'] } } },
+      },
+    });
+    expect(mergeSyncData(emptySyncData(), data).settings.trainerPrefs.numbers.range.selected)
+      .toEqual(['0-12', '999-100000']);
   });
 
   it('sanitizes and syncs the verbs category selection', () => {
@@ -76,7 +87,7 @@ describe('SRS sync data', () => {
     });
     expect(mergeSyncData(legacyProfile, localSettings).settings.trainerPrefs.numbers).toEqual({
       directionMode: 'mixed',
-      range: { min: 5, max: 200 },
+      range: { selected: ['0-12', '13-20', '21-99', '100-999'] },
     });
   });
 
