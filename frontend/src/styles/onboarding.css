@@ -1,0 +1,39 @@
+.onboarding-content {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.onboarding-content > * {
+  margin: 0;
+}
+
+.onboarding-step {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.onboarding-content h4 {
+  font-size: 1.15rem;
+}
+
+.onboarding-content h4:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+.onboarding-actions {
+  flex-wrap: wrap;
+}
+
+.onboarding-actions > :first-child:not(:last-child) {
+  margin-right: auto;
+}
+
+@media (max-width: 640px) {
+  .onboarding-actions > a,
+  .onboarding-actions > button {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
