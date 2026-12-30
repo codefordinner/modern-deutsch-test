@@ -6,7 +6,7 @@ import {
   digestChallengeCode,
   getCookies,
   shouldUseSecureTelegramCookies,
-  telegramUserIdFromInitData,
+  telegramUserFromInitData,
 } from './telegramAuth';
 import type { Request } from 'express';
 
@@ -28,17 +28,19 @@ const makeInitData = (botToken: string, authDate: number, user: unknown) => {
 
 test('accepts correctly signed and fresh Mini App initData', () => {
   const now = 1_800_000_000;
-  const initData = makeInitData('test-bot-token', now - 20, { id: 987654321 });
-  assert.equal(telegramUserIdFromInitData(initData, 'test-bot-token', now), '987654321');
+  const initData = makeInitData('test-bot-token', now - 20, { id: 987654321, username: 'Deutsch_User' });
+  assert.deepEqual(telegramUserFromInitData(initData, 'test-bot-token', now), { telegramId: '987654321', username: 'Deutsch_User' });
+  assert.deepEqual(telegramUserFromInitData(makeInitData('test-bot-token', now, { id: 1 }), 'test-bot-token', now), { telegramId: '1', username: null });
+  assert.deepEqual(telegramUserFromInitData(makeInitData('test-bot-token', now, { id: 1, username: 'bad@name' }), 'test-bot-token', now), { telegramId: '1', username: null });
 });
 
 test('rejects tampered, expired, future and malformed Mini App initData', () => {
   const now = 1_800_000_000;
   const valid = makeInitData('test-bot-token', now - 10, { id: 987654321 });
-  assert.equal(telegramUserIdFromInitData(`${valid}&extra=changed`, 'test-bot-token', now), null);
-  assert.equal(telegramUserIdFromInitData(makeInitData('test-bot-token', now - 301, { id: 1 }), 'test-bot-token', now), null);
-  assert.equal(telegramUserIdFromInitData(makeInitData('test-bot-token', now + 31, { id: 1 }), 'test-bot-token', now), null);
-  assert.equal(telegramUserIdFromInitData('not-init-data', 'test-bot-token', now), null);
+  assert.equal(telegramUserFromInitData(`${valid}&extra=changed`, 'test-bot-token', now), null);
+  assert.equal(telegramUserFromInitData(makeInitData('test-bot-token', now - 301, { id: 1 }), 'test-bot-token', now), null);
+  assert.equal(telegramUserFromInitData(makeInitData('test-bot-token', now + 31, { id: 1 }), 'test-bot-token', now), null);
+  assert.equal(telegramUserFromInitData('not-init-data', 'test-bot-token', now), null);
 });
 
 test('generates six-digit codes including leading zeroes and stores keyed digests', () => {

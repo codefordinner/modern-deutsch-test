@@ -10,11 +10,11 @@ const cookieValue = (header: string | null, name: string): string => {
   return match[1];
 };
 
-const getInitData = (botToken: string, userId: number) => {
+const getInitData = (botToken: string, userId: number, username?: string) => {
   const params = new URLSearchParams({
     auth_date: String(Math.floor(Date.now() / 1000)),
     query_id: 'integration-test',
-    user: JSON.stringify({ id: userId }),
+    user: JSON.stringify({ id: userId, username }),
   });
   const dataCheckString = [...params.entries()]
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
@@ -77,7 +77,7 @@ test('Telegram challenge is browser-bound, one-use, and sessions can be revoked'
   const missingSecret = await fetch(`${base}/api/internal/telegram/confirm`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ code: issue.code, telegramId: '700000001', chatType: 'private' }),
+    body: JSON.stringify({ code: issue.code, telegramId: '700000001', username: 'student_01', chatType: 'private' }),
   });
   assert.equal(missingSecret.status, 401);
 
@@ -98,9 +98,10 @@ test('Telegram challenge is browser-bound, one-use, and sessions can be revoked'
   const confirmResponse = await fetch(`${base}/api/internal/telegram/confirm`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-telegram-bot-secret': process.env.TELEGRAM_BOT_API_SECRET! },
-    body: JSON.stringify({ code: issue.code, telegramId: '700000001', chatType: 'private' }),
+    body: JSON.stringify({ code: issue.code, telegramId: '700000001', username: 'student_01', chatType: 'private' }),
   });
   assert.equal(confirmResponse.status, 200);
+  assert.equal((await prisma.telegramUser.findUniqueOrThrow({ where: { telegramId: '700000001' } })).username, 'student_01');
   const repeatedConfirmation = await fetch(`${base}/api/internal/telegram/confirm`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-telegram-bot-secret': process.env.TELEGRAM_BOT_API_SECRET! },
@@ -234,7 +235,7 @@ test('valid Mini App initData creates an HttpOnly user session', async (t) => {
   const response = await fetch(`${base}/api/learner-auth/telegram/mini-app`, {
     method: 'POST',
     headers: { ...headerOrigin(base), 'content-type': 'application/json' },
-    body: JSON.stringify({ initData: getInitData(process.env.TELEGRAM_BOT_TOKEN!, 700000002) }),
+    body: JSON.stringify({ initData: getInitData(process.env.TELEGRAM_BOT_TOKEN!, 700000002, 'mini_student') }),
   });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('set-cookie') || '', /learner_session=.*HttpOnly/i);
@@ -242,8 +243,17 @@ test('valid Mini App initData creates an HttpOnly user session', async (t) => {
   assert.equal(body.authenticated, true);
   assert.equal(typeof body.user.id, 'string');
   assert.equal(body.user.isAdmin, false);
+  assert.equal((await prisma.telegramUser.findUniqueOrThrow({ where: { telegramId: '700000002' } })).username, 'mini_student');
   assert.deepEqual(Object.keys(body).sort(), ['authenticated', 'user']);
   assert.equal(JSON.stringify(body).includes(process.env.TELEGRAM_BOT_TOKEN!), false);
+
+  const updated = await fetch(`${base}/api/learner-auth/telegram/mini-app`, {
+    method: 'POST',
+    headers: { ...headerOrigin(base), 'content-type': 'application/json' },
+    body: JSON.stringify({ initData: getInitData(process.env.TELEGRAM_BOT_TOKEN!, 700000002, 'renamed_student') }),
+  });
+  assert.equal(updated.status, 200);
+  assert.equal((await prisma.telegramUser.findUniqueOrThrow({ where: { telegramId: '700000002' } })).username, 'renamed_student');
 });
 
 test('expired browser challenges cannot be confirmed or completed', async (t) => {

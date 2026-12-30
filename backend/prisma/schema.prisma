@@ -273,6 +273,7 @@ model PictureDescriptionHistory {
 model TelegramUser {
   id         String         @id @default(cuid())
   telegramId String         @unique
+  username   String?
   isAdmin    Boolean        @default(false)
   isBanned   Boolean        @default(false)
   createdAt  DateTime       @default(now())

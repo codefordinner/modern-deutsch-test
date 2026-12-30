@@ -6,7 +6,7 @@ import { recordAIError } from '../services/aiErrorLog';
 import { isPartOfSpeech } from '../services/partOfSpeech';
 import { ImportFormatError } from '../services/wordImport';
 import { importWords } from '../services/wordImportService';
-import { digestChallengeCode } from '../services/telegramAuth';
+import { digestChallengeCode, normalizeTelegramUsername } from '../services/telegramAuth';
 import { markReminderSent, snoozeReminder, takeDueReminders } from '../services/reminders';
 
 const router = Router();
@@ -120,7 +120,8 @@ router.post('/telegram/confirm', requireTelegramBotSecret, async (req, res, next
       return res.status(429).json({ error: 'Слишком много попыток. Попробуйте позже.' });
     }
 
-    const codeDigest = digestChallengeCode(code);
+     const username = normalizeTelegramUsername(req.body?.username);
+     const codeDigest = digestChallengeCode(code);
     const result = await prisma.$transaction(async (tx) => {
       const lookupTime = new Date();
       const challenge = await tx.telegramChallenge.findUnique({
@@ -130,8 +131,8 @@ router.post('/telegram/confirm', requireTelegramBotSecret, async (req, res, next
       if (!challenge || challenge.status !== 'pending' || challenge.expiresAt <= lookupTime) return false;
       const user = await tx.telegramUser.upsert({
         where: { telegramId },
-        create: { telegramId },
-        update: {},
+         create: { telegramId, username },
+         update: { username },
       });
       const confirmedAt = new Date();
       const updated = await tx.telegramChallenge.updateMany({

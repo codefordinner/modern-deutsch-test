@@ -3,12 +3,12 @@ import { extractLoginCode } from '../code';
 export interface IncomingMessage {
   text?: string;
   chat?: { id?: number; type?: string };
-  from?: { id?: number; is_bot?: boolean };
+  from?: { id?: number; is_bot?: boolean; username?: string };
 }
 
 export interface AuthHandlerDependencies {
   sendText(chatId: number, text: string): Promise<unknown>;
-  confirmCode(code: string, telegramId: string): Promise<boolean>;
+  confirmCode(code: string, telegramId: string, username?: string): Promise<boolean>;
 }
 
 export async function handleAuthMessage(
@@ -37,7 +37,7 @@ export async function handleAuthMessage(
   }
 
   try {
-    const confirmed = await confirmCode(code, String(message.from.id));
+    const confirmed = await confirmCode(code, String(message.from.id), message.from.username);
     await sendText(
       chatId,
       confirmed

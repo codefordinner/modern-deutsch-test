@@ -34,11 +34,14 @@ export const safeEqual = (left: string, right: string): boolean => {
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
 };
 
-export const telegramUserIdFromInitData = (
+export const normalizeTelegramUsername = (value: unknown): string | null =>
+  typeof value === 'string' && /^[A-Za-z0-9_]{5,32}$/.test(value) ? value : null;
+
+export const telegramUserFromInitData = (
   initData: unknown,
   botToken = process.env.TELEGRAM_BOT_TOKEN,
   nowSeconds = Math.floor(Date.now() / 1000),
-): string | null => {
+): { telegramId: string; username: string | null } | null => {
   if (typeof initData !== 'string' || initData.length > 16_384 || !botToken) return null;
   const params = new URLSearchParams(initData);
   const receivedHash = params.get('hash');
@@ -59,10 +62,10 @@ export const telegramUserIdFromInitData = (
   if (!safeEqual(receivedHash.toLowerCase(), expectedHash)) return null;
 
   try {
-    const user = JSON.parse(params.get('user') || 'null') as { id?: unknown } | null;
+    const user = JSON.parse(params.get('user') || 'null') as { id?: unknown; username?: unknown } | null;
     if (!user || (typeof user.id !== 'number' && typeof user.id !== 'string')) return null;
     const id = String(user.id);
-    return /^\d{1,20}$/.test(id) ? id : null;
+    return /^\d{1,20}$/.test(id) ? { telegramId: id, username: normalizeTelegramUsername(user.username) } : null;
   } catch {
     return null;
   }
@@ -168,7 +171,7 @@ export const createUserSession = async (userId: string) => {
   return token;
 };
 
-export const getOrCreateTelegramUser = (telegramId: string) =>
-  prisma.telegramUser.upsert({ where: { telegramId }, create: { telegramId }, update: {} });
+export const getOrCreateTelegramUser = (telegramId: string, username: string | null) =>
+  prisma.telegramUser.upsert({ where: { telegramId }, create: { telegramId, username }, update: { username } });
 
 export const challengeCookieDigest = (token: string) => digestChallengeBinding(token);

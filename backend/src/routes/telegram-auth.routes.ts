@@ -20,7 +20,7 @@ import {
   getOrCreateTelegramUser,
   setChallengeCookie,
   setUserSessionCookie,
-  telegramUserIdFromInitData,
+  telegramUserFromInitData,
   CHALLENGE_COOKIE,
   USER_SESSION_COOKIE,
 } from '../services/telegramAuth';
@@ -66,10 +66,10 @@ router.get('/config', (_req, res) => {
 
 router.post('/telegram/mini-app', miniAppLimiter, asyncRoute(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const telegramId = telegramUserIdFromInitData(req.body?.initData);
-  if (!telegramId) return res.status(401).json({ error: 'Не удалось проверить данные Telegram. Откройте приложение заново.' });
+  const telegramUser = telegramUserFromInitData(req.body?.initData);
+  if (!telegramUser) return res.status(401).json({ error: 'Не удалось проверить данные Telegram. Откройте приложение заново.' });
 
-  const user = await getOrCreateTelegramUser(telegramId);
+  const user = await getOrCreateTelegramUser(telegramUser.telegramId, telegramUser.username);
   if (user.isBanned) return res.status(403).json({ error: 'Доступ к приложению ограничен.' });
   const token = await createUserSession(user.id);
   setUserSessionCookie(req, res, token);

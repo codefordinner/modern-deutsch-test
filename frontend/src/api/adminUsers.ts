@@ -3,6 +3,7 @@ import { request } from './request';
 export interface AdminUser {
   id: string;
   telegramId: string;
+  username: string | null;
   isAdmin: boolean;
   isBanned: boolean;
   createdAt: string;

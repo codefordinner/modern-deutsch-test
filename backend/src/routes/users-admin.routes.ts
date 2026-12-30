@@ -9,10 +9,11 @@ const asyncRoute = (handler: (req: Request, res: Response) => Promise<unknown>) 
   (req: Request, res: Response, next: NextFunction) => { void handler(req, res).catch(next); };
 
 router.get('/', requireAdmin, asyncRoute(async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const users = await prisma.telegramUser.findMany({
     orderBy: { createdAt: 'desc' },
     select: {
-      id: true, telegramId: true, isAdmin: true, isBanned: true, createdAt: true,
+       id: true, telegramId: true, username: true, isAdmin: true, isBanned: true, createdAt: true,
       progress: { select: { updatedAt: true } },
     },
   });

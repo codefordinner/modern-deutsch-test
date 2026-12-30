@@ -35,11 +35,11 @@ test('welcomes a new private-chat user instead of treating the first /start as a
 
 test('only confirms codes received in private chat from the message sender', async () => {
   const replies: string[] = [];
-  const confirmations: Array<[string, string]> = [];
+  const confirmations: Array<[string, string, string | undefined]> = [];
   const dependencies = {
     sendText: async (_chatId: number, text: string) => { replies.push(text); },
-    confirmCode: async (code: string, telegramId: string) => {
-      confirmations.push([code, telegramId]);
+    confirmCode: async (code: string, telegramId: string, username?: string) => {
+      confirmations.push([code, telegramId, username]);
       return true;
     },
   };
@@ -63,9 +63,9 @@ test('only confirms codes received in private chat from the message sender', asy
   const handled = await handleAuthMessage({
     text: '004219',
     chat: { id: 123, type: 'private' },
-    from: { id: 123 },
+    from: { id: 123, username: 'learner_test' },
   }, dependencies);
   assert.equal(handled, true);
-  assert.deepEqual(confirmations, [['004219', '123']]);
+  assert.deepEqual(confirmations, [['004219', '123', 'learner_test']]);
   assert.match(replies[0], /Вход подтверждён/);
 });

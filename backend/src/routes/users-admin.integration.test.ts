@@ -20,7 +20,7 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   assert.ok(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}`;
   const admin = await prisma.telegramUser.create({ data: { telegramId: 'users-admin', isAdmin: true } });
-  const learner = await prisma.telegramUser.create({ data: { telegramId: 'users-learner' } });
+  const learner = await prisma.telegramUser.create({ data: { telegramId: 'users-learner', username: 'learner_test' } });
   await prisma.learnerProgress.create({ data: { userId: learner.id, data: JSON.stringify({ onboardingSeen: true }) } });
   const adminToken = await createUserSession(admin.id);
   const learnerToken = await createUserSession(learner.id);
@@ -29,8 +29,10 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
 
   const listed = await fetch(`${base}/api/users`, { headers: { Cookie: adminCookie } });
   assert.equal(listed.status, 200);
-  const body = await listed.json() as { users: Array<{ id: string; telegramId: string; hasProgress: boolean }> };
-  assert.ok(body.users.some((user) => user.id === learner.id && user.telegramId === learner.telegramId && user.hasProgress));
+  assert.equal(listed.headers.get('cache-control'), 'no-store');
+  const body = await listed.json() as { users: Array<{ id: string; telegramId: string; username: string | null; hasProgress: boolean }> };
+  assert.ok(body.users.some((user) => user.id === learner.id && user.telegramId === learner.telegramId && user.username === 'learner_test' && user.hasProgress));
+  assert.ok(body.users.some((user) => user.id === admin.id && user.username === null));
 
   const snapshot = await fetch(`${base}/api/users/${learner.id}/progress`, { headers: { Cookie: adminCookie } });
   assert.equal(snapshot.status, 200);

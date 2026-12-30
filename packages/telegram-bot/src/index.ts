@@ -131,7 +131,7 @@ const handleSnooze = async (update: NonNullable<TelegramUpdate['callback_query']
   });
 };
 
-const confirmCode = async (code: string, telegramId: string) => {
+const confirmCode = async (code: string, telegramId: string, username?: string) => {
   const response = await fetch(`${backendUrl}/api/internal/telegram/confirm`, {
     method: 'POST',
     headers: {
@@ -141,6 +141,7 @@ const confirmCode = async (code: string, telegramId: string) => {
     body: JSON.stringify({
       code,
       telegramId,
+      username,
       chatType: 'private',
     }),
     signal: AbortSignal.timeout(10_000),

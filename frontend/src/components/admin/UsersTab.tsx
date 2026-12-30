@@ -9,6 +9,7 @@ import { reportError, showToast } from '../../utils/toast';
 const dateTime = (value: string | null) => value
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '—';
+const userLabel = (user: AdminUser) => user.username ? `@${user.username}` : `Telegram ID ${user.telegramId}`;
 const titleByTrainer: Record<string, string> = {
   words: 'Слова',
   verbs: 'Глаголы',
@@ -18,9 +19,9 @@ const titleByTrainer: Record<string, string> = {
 };
 
 const UserActionsMenu: React.FC<{
-  telegramId: string;
+  label: string;
   children: React.ReactNode;
-}> = ({ telegramId, children }) => {
+}> = ({ label, children }) => {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -69,7 +70,7 @@ const UserActionsMenu: React.FC<{
       ref={triggerRef}
       type="button"
       className="user-actions-trigger"
-      aria-label={`Действия для Telegram ID ${telegramId}`}
+      aria-label={`Действия для ${label}`}
       aria-expanded={open}
       aria-controls={panelId}
       title="Действия"
@@ -83,7 +84,7 @@ const UserActionsMenu: React.FC<{
         id={panelId}
         className="user-admin-actions"
         role="group"
-        aria-label={`Действия для Telegram ID ${telegramId}`}
+         aria-label={`Действия для ${label}`}
         style={{ top: position.top, left: position.left }}
         onClick={(event) => {
           if ((event.target as HTMLElement).closest('button')) setOpen(false);
@@ -126,7 +127,7 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return users.filter((user) => !query || user.telegramId.toLowerCase().includes(query));
+     return users.filter((user) => !query || user.telegramId.includes(query) || user.username?.toLowerCase().includes(query.replace(/^@/, '')));
   }, [users, search]);
 
   const perform = async (user: AdminUser, action: () => Promise<unknown>, success: string) => {
@@ -154,7 +155,7 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
   const actions = (user: AdminUser) => {
     const busy = busyId === user.id;
     const isCurrentUser = Boolean(currentUserId && currentUserId === user.id);
-    return <UserActionsMenu telegramId={user.telegramId}>
+     return <UserActionsMenu label={userLabel(user)}>
       <button type="button" className="btn-secondary" disabled={busy} onClick={() => void openProgress(user)}><Eye size={15} /> Прогресс</button>
       {!isCurrentUser && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void perform(user, () => setUserAdmin(user.id, !user.isAdmin), user.isAdmin ? 'Права администратора сняты' : 'Права администратора выданы')}>
         {user.isAdmin ? <ShieldOff size={15} /> : <Shield size={15} />}{user.isAdmin ? 'Снять админку' : 'Выдать админку'}
@@ -192,7 +193,7 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
 
   return <div className="users-admin">
     <div className="users-admin-toolbar">
-      <label className="users-admin-search"><Search size={16} /><span className="visually-hidden">Поиск по Telegram ID</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Поиск по Telegram ID" /></label>
+       <label className="users-admin-search"><Search size={16} /><span className="visually-hidden">Поиск по логину или Telegram ID</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Поиск по логину или ID" /></label>
       <span className="users-admin-count">Всего: {users.length}</span>
       <button type="button" className="btn-secondary" onClick={() => void load()} disabled={loading}>{loading ? 'Загрузка…' : 'Обновить'}</button>
     </div>
@@ -201,9 +202,9 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
       : <div className="users-table-scroll" role="region" aria-label="Список пользователей" tabIndex={0}>
         <table className="users-table">
           <caption className="visually-hidden">Управление Telegram-пользователями</caption>
-          <thead><tr><th scope="col">Telegram ID</th><th scope="col">Статус</th><th scope="col">Регистрация</th><th scope="col">Прогресс обновлён</th><th scope="col">Действия</th></tr></thead>
+           <thead><tr><th scope="col">Пользователь</th><th scope="col">Статус</th><th scope="col">Регистрация</th><th scope="col">Прогресс обновлён</th><th scope="col">Действия</th></tr></thead>
           <tbody>{filteredUsers.map((user) => <tr key={user.id}>
-            <th scope="row" data-label="Telegram ID">{user.telegramId}</th>
+             <th scope="row" data-label="Пользователь">{userLabel(user)}</th>
             <td data-label="Статус"><span className={user.isBanned ? 'user-status user-status-banned' : user.isAdmin ? 'user-status user-status-admin' : 'user-status'}>{user.isBanned ? 'Заблокирован' : user.isAdmin ? 'Администратор' : 'Ученик'}</span></td>
             <td data-label="Регистрация">{dateTime(user.createdAt)}</td>
             <td data-label="Прогресс обновлён">{dateTime(user.progressUpdatedAt)}</td>
@@ -212,7 +213,7 @@ export const UsersTab: React.FC<{ currentUserId?: string | null }> = ({ currentU
         </table>
       </div>}
 
-    {selected && <Modal title={`Прогресс · Telegram ID ${selected.telegramId}`} onClose={() => setSelected(null)} size="lg">
+     {selected && <Modal title={`Прогресс · ${userLabel(selected)}`} onClose={() => setSelected(null)} size="lg">
       <div className="modal-body user-progress">
         {progressLoading ? <p>Загрузка прогресса…</p> : !progress?.data ? <p>Сохранённого прогресса пока нет.</p> : <>
           <p className="user-progress-updated">Последнее обновление: {dateTime(progress.updatedAt)} · ревизия {progress.revision}</p>
