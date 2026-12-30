@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarDays, Clock, Eye, Flame, Monitor, RefreshCw, Target, Users } from 'lucide-react';
+import { CalendarDays, Clock, Eye, Flame, Monitor, RefreshCw, Target, Trash2, Users } from 'lucide-react';
 import { getErrorMessage } from '../../api/request';
-import { getStats } from '../../api/analytics';
+import { clearVisitStats, getStats } from '../../api/analytics';
+import { useConfirm } from '../../hooks/useConfirm';
+import { reportError, showToast } from '../../utils/toast';
 import { ModeSwitch } from '../ModeSwitch';
 import { ColumnChart, Heatmap } from './AnalyticsCharts';
 import type { ChartItem } from './AnalyticsCharts';
@@ -57,11 +59,13 @@ const countItems = (list: NamedCount[], labels: Record<string, string>) =>
   list.map((c) => ({ key: c.name, label: labels[c.name] ?? c.name, value: c.count, display: String(c.count) }));
 
 export const AnalyticsTab: React.FC = () => {
+  const confirm = useConfirm();
   const [days, setDays] = useState<RangeKey>('30');
   const [metric, setMetric] = useState<Metric>('visits');
   const [stats, setStats] = useState<AnalyticsStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
+  const [clearing, setClearing] = useState(false);
   const requestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -85,6 +89,26 @@ export const AnalyticsTab: React.FC = () => {
     const task = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(task);
   }, [load]);
+
+  const clearVisits = async () => {
+    if (!(await confirm('Удалить историю всех посещений за всё время? Ответы учеников и история прогресса сохранятся.', {
+      title: 'Очистить статистику посещений',
+      confirmLabel: 'Очистить',
+      danger: true,
+    }))) return;
+    setClearing(true);
+    // Discard any stats response started before the deletion.
+    requestId.current += 1;
+    try {
+      await clearVisitStats();
+      await load();
+      showToast('Статистика посещений очищена', 'success');
+    } catch (e) {
+      reportError(e, 'Не удалось очистить статистику посещений');
+    } finally {
+      setClearing(false);
+    }
+  };
 
   if (!stats) {
     if (busy) return <div className="centered-message">Загрузка аналитики...</div>;
@@ -136,7 +160,7 @@ export const AnalyticsTab: React.FC = () => {
     <div className="analytics-tab">
       <div className="stats-header">
         <h3 className="stats-title"><Users size={20} /> Аналитика учеников</h3>
-        <button className="btn-secondary" onClick={() => void load()} disabled={busy}>
+        <button className="btn-secondary" onClick={() => void load()} disabled={busy || clearing}>
           <RefreshCw size={14} /> {busy ? 'Обновление…' : 'Обновить'}
         </button>
       </div>
@@ -265,6 +289,9 @@ export const AnalyticsTab: React.FC = () => {
           </div>
         </div>
       </details>
+      <button type="button" className="btn-secondary" disabled={busy || clearing} onClick={() => void clearVisits()}>
+        <Trash2 size={14} /> {clearing ? 'Очистка…' : 'Очистить статистику посещений'}
+      </button>
     </div>
   );
 };

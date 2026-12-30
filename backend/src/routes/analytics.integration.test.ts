@@ -88,4 +88,58 @@ test('analytics events require Telegram auth and are attributed to the learner a
   assert.equal(stats.totals.activeLearners, 1);
   assert.equal(stats.totals.visits, 0);
   assert.equal(stats.totals.answers, 1);
+
+  await prisma.analyticsEvent.create({
+    data: { eventType: 'visit', learnerId: user.id },
+  });
+  await prisma.analyticsEvent.create({
+    data: { eventType: 'tab_switch', learnerId: user.id, trainerType: 'words' },
+  });
+  const cachedSevenDayResponse = await fetch(`${base}/api/analytics/stats?days=7`, {
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  assert.equal((await cachedSevenDayResponse.json() as { totals: { visits: number } }).totals.visits, 0);
+  const thirtyDayStatsResponse = await fetch(`${base}/api/analytics/stats?days=30`, {
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  assert.equal((await thirtyDayStatsResponse.json() as { totals: { visits: number } }).totals.visits, 1);
+
+  const anonymousDelete = await fetch(`${base}/api/analytics/visits`, { method: 'DELETE' });
+  assert.equal(anonymousDelete.status, 403);
+  const learner = await prisma.telegramUser.create({ data: { telegramId: `analytics-learner-${Date.now()}` } });
+  const learnerToken = await createUserSession(learner.id);
+  const learnerDelete = await fetch(`${base}/api/analytics/visits`, {
+    method: 'DELETE',
+    headers: { cookie: `${USER_SESSION_COOKIE}=${learnerToken}` },
+  });
+  assert.equal(learnerDelete.status, 403);
+  const crossOriginDelete = await fetch(`${base}/api/analytics/visits`, {
+    method: 'DELETE',
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}`, origin: 'https://other.example' },
+  });
+  assert.equal(crossOriginDelete.status, 403);
+
+  const deleteResponse = await fetch(`${base}/api/analytics/visits`, {
+    method: 'DELETE',
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  assert.equal(deleteResponse.status, 200);
+  assert.equal((await deleteResponse.json() as { deleted: number }).deleted, 2);
+  assert.equal(await prisma.analyticsEvent.count({ where: { eventType: 'visit' } }), 0);
+  assert.equal(await prisma.analyticsEvent.count({ where: { eventType: 'quiz_answer', learnerId: user.id } }), 2);
+  assert.equal(await prisma.analyticsEvent.count({ where: { eventType: 'tab_switch', learnerId: user.id } }), 1);
+
+  for (const days of [7, 30]) {
+    const refreshed = await fetch(`${base}/api/analytics/stats?days=${days}`, {
+      headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+    });
+    const refreshedStats = await refreshed.json() as { totals: { visits: number; answers: number } };
+    assert.equal(refreshedStats.totals.visits, 0);
+    assert.equal(refreshedStats.totals.answers, 1);
+  }
+  const progressAfterDelete = await fetch(`${base}/api/analytics/progress?range=all`, {
+    headers: { cookie: `${USER_SESSION_COOKIE}=${sessionToken}` },
+  });
+  const progress = await progressAfterDelete.json() as { days: Array<{ answers: number }> };
+  assert.equal(progress.days.reduce((sum, day) => sum + day.answers, 0), 2);
 });

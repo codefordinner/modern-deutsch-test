@@ -169,6 +169,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 type StatsPayload = Record<string, unknown>;
 const statsCache = new Map<number, { expiresAt: number; value: StatsPayload }>();
 const STATS_CACHE_MS = 2 * 60 * 1000;
+let statsCacheRevision = 0;
 
 const parseDays = (value: unknown): number => {
   const n = Number(Array.isArray(value) ? value[0] : value);
@@ -199,6 +200,7 @@ router.get('/stats', requireAdmin, async (req: Request, res: Response) => {
     const days = parseDays(req.query.days);
     const cached = statsCache.get(days);
     if (cached && cached.expiresAt > Date.now()) return res.json(cached.value);
+    const revision = statsCacheRevision;
     const weeksCount = Math.min(53, Math.max(8, Math.ceil(days / 7)));
     const windowDays = Math.max(days, weeksCount * 7 + 6);
 
@@ -352,11 +354,23 @@ router.get('/stats', requireAdmin, async (req: Request, res: Response) => {
       devices: toNamed(devices),
       browsers: toNamed(browsers),
     } satisfies StatsPayload;
-    statsCache.set(days, { expiresAt: Date.now() + STATS_CACHE_MS, value: payload });
+    if (revision === statsCacheRevision) statsCache.set(days, { expiresAt: Date.now() + STATS_CACHE_MS, value: payload });
     res.json(payload);
   } catch (error) {
     console.error('[analytics] stats failed:', error);
     res.status(500).json({ error: 'Не удалось загрузить статистику' });
+  }
+});
+
+router.delete('/visits', requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const result = await prisma.analyticsEvent.deleteMany({ where: { eventType: 'visit' } });
+    statsCacheRevision += 1;
+    statsCache.clear();
+    res.json({ deleted: result.count });
+  } catch (error) {
+    console.error('[analytics] visit cleanup failed:', error);
+    res.status(500).json({ error: 'Не удалось очистить статистику посещений' });
   }
 });
 

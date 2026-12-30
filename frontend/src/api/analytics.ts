@@ -28,3 +28,7 @@ export async function getStats(days = 30): Promise<AnalyticsStats> {
   ) throw new ApiError('Сервер вернул статистику в неожиданном формате', 200);
   return data as AnalyticsStats;
 }
+
+export async function clearVisitStats(): Promise<void> {
+  await request('/analytics/visits', { method: 'DELETE', auth: true });
+}
