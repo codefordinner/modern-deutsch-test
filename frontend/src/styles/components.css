@@ -638,9 +638,37 @@
 }
 
 .mc-option {
+  flex-direction: column;
   padding: 14px;
   font-size: 16px;
   font-weight: 700;
+}
+
+.mc-option:disabled {
+  cursor: default;
+}
+
+.mc-option.is-correct,
+.mc-option.is-correct:hover {
+  background: var(--success-light);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.mc-option.is-wrong,
+.mc-option.is-wrong:hover {
+  background: var(--error-light);
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.mc-option.is-dim {
+  opacity: 0.45;
+}
+
+.mc-option-label {
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .mc-result {

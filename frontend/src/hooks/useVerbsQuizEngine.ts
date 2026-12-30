@@ -83,6 +83,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   const [hilfsverbInput, setHilfsverbInput] = useState('haben');
   const [requiredCaseInput, setRequiredCaseInput] = useState('');
   const [mcOptions, setMcOptions] = useState<string[]>([]);
+  const [selectedMcOption, setSelectedMcOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [selectedPool, setSelectedPool] = useState<VerbCard[] | null>(null);
   const { useSRS, setUseSRS, srsMap, recordAnswer, resetSRS, pickCard } = useSRSProgress('verbs');
@@ -111,6 +112,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     setPartizip2Input('');
     setHilfsverbInput('haben');
     setRequiredCaseInput('');
+    setSelectedMcOption(null);
     setFeedback(null);
 
     const chosen = pickCard(pool, (card) => card.key);
@@ -224,8 +226,9 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
   };
 
   const handleSelectOption = (option: string) => {
-    if (!card || card.kind !== 'multiple_choice') return;
+    if (feedback || !card || card.kind !== 'multiple_choice' || !mcOptions.includes(option)) return;
     const ok = option === card.verb.partizip2?.trim();
+    setSelectedMcOption(option);
     setFeedback({ isCorrect: ok, message: `${card.verb.de} -> Partizip II: ${card.verb.partizip2}` });
     recordResult(ok);
   };
@@ -280,7 +283,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     currentPraesensType: (card?.kind === 'praesens' ? 'praesens' : 'form_to_infinitive') as 'praesens' | 'form_to_infinitive',
     currentFormText: isReverse ? (card.form ?? '') : '',
     expectedPraesens: card?.kind === 'praesens' ? (card.form ?? '') : '',
-    mcOptions,
+    mcOptions, selectedMcOption,
     currentSrsItem,
     // inputs
     userInput, setUserInput: handleUserInputChange,

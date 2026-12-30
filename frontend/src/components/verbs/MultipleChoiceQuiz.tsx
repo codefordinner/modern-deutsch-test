@@ -12,6 +12,7 @@ interface MultipleChoiceQuizProps {
   srsItem?: SRSRecord;
   useSRS?: boolean;
   options: string[];
+  selectedOption: string | null;
   feedback: Feedback | null;
   onSelectOption: (opt: string) => void;
   onNext: () => void;
@@ -22,6 +23,7 @@ export const MultipleChoiceQuiz: React.FC<MultipleChoiceQuizProps> = ({
   srsItem,
   useSRS = true,
   options,
+  selectedOption,
   feedback,
   onSelectOption,
   onNext,
@@ -45,17 +47,25 @@ export const MultipleChoiceQuiz: React.FC<MultipleChoiceQuizProps> = ({
       </div>
 
       <div className="mc-grid">
-        {options.map((opt) => (
-          <button
-            key={opt}
-            type="button"
-            className="btn-secondary mc-option"
-            disabled={feedback !== null}
-            onClick={() => onSelectOption(opt)}
-          >
-            <span lang="de">{opt}</span>
-          </button>
-        ))}
+        {options.map((opt) => {
+          const isCorrectOption = opt === verb.partizip2?.trim();
+          const isSelected = opt === selectedOption;
+          const state = !feedback ? '' : isCorrectOption ? ' is-correct' : isSelected ? ' is-wrong' : ' is-dim';
+          return (
+            <button
+              key={opt}
+              type="button"
+              className={`btn-secondary mc-option${state}`}
+              disabled={feedback !== null}
+              aria-pressed={isSelected}
+              onClick={() => onSelectOption(opt)}
+            >
+              <span lang="de">{opt}</span>
+              {feedback && isCorrectOption && <span className="mc-option-label">{isSelected ? 'Ваш ответ · правильно' : 'Правильно'}</span>}
+              {feedback && isSelected && !feedback.isCorrect && <span className="mc-option-label">Ваш ответ · ошибка</span>}
+            </button>
+          );
+        })}
       </div>
 
       {feedback && (
