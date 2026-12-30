@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import { Check, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react';
 import { checkListeningAnswers, getListeningAudio, getListeningPassage, getListeningPassages } from '../api/listening';
 import type { ListeningPassage } from '../api/listening';
 import { getErrorMessage } from '../api/request';
 import { buildListeningQuiz, formatListeningTime, listeningCompletion, questionCountLabel, remainingListeningQuestions } from '../utils/listening';
 import type { QuizQuestion } from '../utils/listening';
-import { readListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
+import { readListeningProgress, resetListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
 import { SRS_SYNCED_EVENT } from '../utils/srsSync';
 import { getUISettings } from '../utils/uiSettings';
+import { useConfirm } from '../hooks/useConfirm';
 import { ModeSwitch } from './ModeSwitch';
 
 type DisplayMode = 'audio' | 'text';
@@ -31,6 +32,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const [duration, setDuration] = useState(0);
   const [segmentIndex, setSegmentIndex] = useState(0);
   const [progress, setProgress] = useState(readListeningProgress);
+  const confirm = useConfirm();
   const audio = useRef<HTMLAudioElement | null>(null);
   const checking = useRef(false);
   const url = useRef<string | null>(null);
@@ -131,6 +133,14 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     setResults(null);
     setError('');
   };
+  const resetPassage = async (id: string) => {
+    if (!await confirm('Удалить отметку о прослушивании и ответы на все вопросы этого текста? Счёт за уже проверенные ответы останется в общей статистике.', {
+      title: 'Сбросить состояние текста?', confirmLabel: 'Сбросить', danger: true,
+    })) return;
+    if (passage?.id === id) closeSession();
+    resetListeningProgress(id);
+    setProgress(readListeningProgress());
+  };
 
   const play = async () => {
     const player = audio.current;
@@ -220,6 +230,9 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
           </li>;
         })}
       </ul>
+      {selected && (selectedProgress?.listened || selectedProgress?.answeredIds.length) ? <button type="button"
+        className="btn-secondary btn-danger-text listening-reset" disabled={busy}
+        onClick={() => void resetPassage(selected.id)}>Сбросить состояние текста</button> : null}
       <ModeSwitch ariaLabel="Режим аудирования" value={mode} onChange={setMode} options={[
         { value: 'audio', label: 'Только аудио' }, { value: 'text', label: 'Аудио с текстом' },
       ]} />
@@ -234,7 +247,12 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     </div>}
     {error && <p role="alert" className="status-msg status-msg--error">{error}</p>}
     {passage && <div className="card listening-card">
-      <button type="button" className="btn-secondary listening-back" disabled={checkingAnswers} onClick={closeSession}>← К списку текстов</button>
+      <div className="listening-session-actions">
+        <button type="button" className="btn-secondary listening-back" disabled={checkingAnswers} onClick={closeSession}>← К списку текстов</button>
+        {(progress[passage.id]?.listened || progress[passage.id]?.answeredIds.length) ? <button type="button"
+          className="btn-secondary btn-danger-text listening-reset" disabled={checkingAnswers}
+          onClick={() => void resetPassage(passage.id)}>Сбросить состояние текста</button> : null}
+      </div>
       <h3 lang="de">{passage.title}</h3>
       <p className="listening-progress-hint">
         Проверено {listeningCompletion(progress[passage.id], passage.questionIds ?? passage.questions?.map((question) => question.id ?? '') ?? []).answered} из {questionCountLabel(passage.questions?.length ?? 0)}
@@ -268,16 +286,30 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       <form onSubmit={(event) => { event.preventDefault(); void check(); }}>
         {quiz.map((question, index) => <fieldset key={question.id} className="listening-question">
           <legend>{index + 1}. <span lang="de">{question.prompt}</span></legend>
-          {question.options.map((option, optionIndex) => <label key={optionIndex} htmlFor={`answer-${question.id}-${optionIndex}`} className="listening-option">
-            <input id={`answer-${question.id}-${optionIndex}`} type="radio" name={`question-${question.id}`} value={optionIndex} required
-              checked={answers[question.id] === optionIndex} disabled={Boolean(results)}
-              onChange={() => setAnswers((previous) => ({ ...previous, [question.id]: optionIndex }))} />
-             <span lang="de">{option}</span>
-          </label>)}
-          {results?.[question.id] && <p role="status">{results[question.id].correct ? 'Верно' :
-            `Неверно. Правильный ответ: ${question.options[question.originalIndices.indexOf(results[question.id].answer)]}`}</p>}
+          <div className="listening-options">
+            {question.options.map((option, optionIndex) => {
+              const isSelected = answers[question.id] === optionIndex;
+              const isCorrect = results?.[question.id]?.answer === question.originalIndices[optionIndex];
+              const outcome = results && isCorrect ? ' listening-option--correct'
+                : results && isSelected ? ' listening-option--incorrect'
+                  : isSelected ? ' listening-option--selected' : '';
+              return <label key={optionIndex} htmlFor={`answer-${question.id}-${optionIndex}`}
+                className={`listening-option${outcome}`}>
+                <input id={`answer-${question.id}-${optionIndex}`} className="listening-option-input" type="radio"
+                  name={`question-${question.id}`} value={optionIndex} required
+                  checked={isSelected} disabled={Boolean(results)}
+                  onChange={() => setAnswers((previous) => ({ ...previous, [question.id]: optionIndex }))} />
+                <span className="listening-option-letter" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span>
+                <span className="listening-option-text" lang="de">{option}</span>
+                {results && (isCorrect || isSelected) && <span className="listening-option-result">
+                  {isCorrect ? <Check size={18} aria-hidden="true" /> : <X size={18} aria-hidden="true" />}
+                  {isCorrect ? isSelected ? 'Верно' : 'Правильный ответ' : 'Ваш ответ'}
+                </span>}
+              </label>;
+            })}
+          </div>
         </fieldset>)}
-        {results ? <p role="status">Правильно: {Object.values(results).filter((result) => result.correct).length} из {quiz.length}</p>
+        {results ? <p className="listening-result-summary" role="status">Правильно: {Object.values(results).filter((result) => result.correct).length} из {quiz.length}</p>
           : <button type="submit" className="btn-primary" disabled={busy}>Проверить ответы</button>}
       </form>
     </div>}

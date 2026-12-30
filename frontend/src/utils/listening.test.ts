@@ -81,4 +81,17 @@ describe('listening progress', () => {
       __proto__: { listened: true, answeredIds: ['bad'] },
     } }).listening.p).toEqual({ listened: true, answeredIds: ['a', 'b'] });
   });
+  it('keeps a per-passage reset across devices and permits new answers afterward', () => {
+    const remote = emptySyncData();
+    const reset = emptySyncData();
+    remote.listening.p = { listened: true, answeredIds: ['a', 'b'], updatedAt: 10 };
+    reset.listening.p = { listened: false, answeredIds: [], resetAt: 20, updatedAt: 20 };
+    const merged = mergeSyncData(remote, reset);
+    expect(merged.listening.p).toEqual(reset.listening.p);
+    expect(mergeSyncData(merged, remote).listening.p).toEqual(reset.listening.p);
+    const fresh = emptySyncData();
+    fresh.listening.p = { listened: true, answeredIds: ['c'], resetAt: 20, updatedAt: 30 };
+    expect(mergeSyncData(merged, fresh).listening.p).toEqual(fresh.listening.p);
+    expect(mergeSyncData(sanitizeSyncData({ listening: { p: { listened: true, answeredIds: ['old'] } } }), reset).listening.p).toEqual(reset.listening.p);
+  });
 });

@@ -188,7 +188,7 @@ export interface SharedSyncData {
   scores: Record<ScoreTrainer, SharedScore>;
   daily: { day: string; count: number; updatedAt: number };
   onboardingSeen: boolean;
-  listening: Record<string, { listened: boolean; answeredIds: string[] }>;
+  listening: Record<string, { listened: boolean; answeredIds: string[]; updatedAt?: number; resetAt?: number }>;
 }
 
 export function sanitizeWeights(raw: unknown): number[] | null {
@@ -358,6 +358,8 @@ export function sanitizeSyncData(raw: unknown): SharedSyncData {
           ? [...new Set(value.answeredIds.filter((answer): answer is string =>
             typeof answer === "string" && answer.length > 0 && answer.length <= 200 && !forbiddenKeys.has(answer)))].slice(0, 1000)
           : [],
+        ...(count(value.updatedAt) > 0 ? { updatedAt: count(value.updatedAt) } : {}),
+        ...(count(value.resetAt) > 0 ? { resetAt: count(value.resetAt) } : {}),
       };
       accepted++;
     }
@@ -525,9 +527,15 @@ export function mergeSyncData(
   for (const id of new Set([...Object.keys(a.listening), ...Object.keys(b.listening)])) {
     const first = a.listening[id];
     const second = b.listening[id];
+    const resetAt = Math.max(first?.resetAt ?? 0, second?.resetAt ?? 0);
+    const newer = [first, second].filter((entry) =>
+      entry !== undefined && (resetAt === 0 || (entry.updatedAt ?? 0) > resetAt));
     merged.listening[id] = {
-      listened: Boolean(first?.listened || second?.listened),
-      answeredIds: [...new Set([...(first?.answeredIds ?? []), ...(second?.answeredIds ?? [])])],
+      listened: newer.some((entry) => entry?.listened),
+      answeredIds: [...new Set(newer.flatMap((entry) => entry?.answeredIds ?? []))],
+      ...(resetAt > 0 ? { resetAt } : {}),
+      ...(Math.max(first?.updatedAt ?? 0, second?.updatedAt ?? 0) > 0
+        ? { updatedAt: Math.max(first?.updatedAt ?? 0, second?.updatedAt ?? 0) } : {}),
     };
   }
   return merged;

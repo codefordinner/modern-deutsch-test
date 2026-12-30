@@ -47,7 +47,7 @@ export interface SrsSyncData {
   scores: Record<ScoreTrainer, SyncScore>;
   daily: SyncDaily;
   onboardingSeen: boolean;
-  listening: Record<string, { listened: boolean; answeredIds: string[] }>;
+  listening: Record<string, { listened: boolean; answeredIds: string[]; updatedAt?: number; resetAt?: number }>;
 }
 
 /** Learner settings shared by devices through the Telegram account. */

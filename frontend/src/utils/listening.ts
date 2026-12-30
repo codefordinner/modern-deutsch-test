@@ -49,7 +49,7 @@ export function buildListeningQuiz(questions: ListeningQuestion[], count: number
     });
 }
 
-export type ListeningProgress = { listened: boolean; answeredIds: string[] };
+export type ListeningProgress = { listened: boolean; answeredIds: string[]; updatedAt?: number; resetAt?: number };
 export type ListeningStatus = 'new' | 'listened' | 'partial' | 'completed';
 
 export function listeningCompletion(progress: ListeningProgress | undefined, questionIds: readonly string[]) {
