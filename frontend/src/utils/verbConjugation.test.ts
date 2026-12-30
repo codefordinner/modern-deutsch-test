@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Word } from '../types';
-import { getKnownPraesensForm } from './verbConjugation';
+import { getKnownPraesensForm, praesensAnswers } from './verbConjugation';
+import { answersMatch } from './answerMatch';
 
 const verb = (values: Partial<Word>): Word => ({
   id: 'verb',
@@ -8,6 +9,25 @@ const verb = (values: Partial<Word>): Word => ({
   ru: 'идти',
   categoryId: 'verbs',
   ...values,
+});
+
+describe('praesensAnswers', () => {
+  it('accepts a bare form or each third-person pronoun, not the slash-separated label', () => {
+    const accepted = praesensAnswers('er/sie/es', 'geht');
+    for (const answer of ['geht', 'er geht', 'sie geht', 'es geht']) {
+      expect(answersMatch(answer, accepted)).toBe(true);
+    }
+    expect(answersMatch('er/sie/es geht', accepted)).toBe(false);
+    expect(answersMatch('er gehen', accepted)).toBe(false);
+  });
+
+  it('accepts both meanings of sie/Sie with the existing case-insensitive comparison', () => {
+    const accepted = praesensAnswers('sie/Sie', 'gehen');
+    for (const answer of ['gehen', 'sie gehen', 'Sie gehen']) {
+      expect(answersMatch(answer, accepted)).toBe(true);
+    }
+    expect(answersMatch('sie/Sie gehen', accepted)).toBe(false);
+  });
 });
 
 describe('getKnownPraesensForm', () => {

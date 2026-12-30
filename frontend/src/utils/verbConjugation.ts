@@ -3,6 +3,11 @@ import type { Word } from '../types';
 export const PRAESENS_PRONOUNS = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'] as const;
 export type PraesensPronoun = (typeof PRAESENS_PRONOUNS)[number];
 
+/** A slash-separated prompt lists alternatives, not text to type literally. */
+export function praesensAnswers(pronoun: PraesensPronoun, form: string): string[] {
+  return [form, ...pronoun.split('/').map((part) => `${part} ${form}`)];
+}
+
 // "sein" is fully irregular, but its forms never change — they're safe to
 // hardcode rather than treat as "missing data".
 const SEIN_PRAESENS: Record<PraesensPronoun, string> = {

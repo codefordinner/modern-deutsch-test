@@ -15,6 +15,7 @@ import {
 } from '../utils/verbCards';
 import type { PraesensSubMode, VerbCard, VerbPracticeMode, VerbQuizMode } from '../utils/verbCards';
 import { buildPartizip2Options } from '../utils/verbQuiz';
+import { praesensAnswers } from '../utils/verbConjugation';
 import { markSyncSettingsChanged } from '../utils/srsSync';
 import type { Feedback, SRSRecord } from '../types';
 
@@ -161,7 +162,7 @@ export function useVerbsQuizEngine(onAnswer: (ok: boolean) => void) {
     }
     setEmptySubmitCount(0);
     const expected = card.form ?? '';
-    const ok = answersMatch(userInput, [expected, `${card.pronoun} ${expected}`], currentMatchOptions());
+    const ok = answersMatch(userInput, praesensAnswers(card.pronoun!, expected), currentMatchOptions());
     setFeedback({
       isCorrect: ok,
       message: `Верно: ${card.pronoun} ${expected}`,
