@@ -13,7 +13,7 @@ export const resetAudioSettings = () => request<AudioSettingsResponse>('/setting
 
 export interface AIModel { name: string; displayName: string; supportedGenerationMethods: string[] }
 export interface AIProfile { model: string; prompt: string; severity?: number; batchSize?: number }
-export interface AISettingsResponse { provider: 'gemini'; hasApiKey: boolean; isDefault: boolean; requestsPerMinute: number; profiles: Record<string, AIProfile> }
+export interface AISettingsResponse { provider: 'gemini'; hasApiKey: boolean; isDefault: boolean; requestsPerMinute: number; profiles: Record<string, AIProfile>; defaultPrompts: Record<string, string> }
 export interface AICheckResponse { ok: boolean; message: string; settings: AISettingsResponse }
 export const fetchAISettings = () => request<AISettingsResponse>('/settings/ai', { auth: true });
 export const fetchAIModels = () => request<{ models: AIModel[] }>('/settings/ai/models', { auth: true });

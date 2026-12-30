@@ -14,6 +14,7 @@ interface AIProfileEditorProps {
   promptLabel: string;
   showSeverity: boolean;
   value: AIProfileEditorValue;
+  defaultPrompt?: string;
   models: AIModel[];
   busy: boolean;
   onChange: (patch: Partial<AIProfileEditorValue>) => void;
@@ -32,6 +33,7 @@ export function AIProfileEditor({
   promptLabel,
   showSeverity,
   value,
+  defaultPrompt,
   models,
   busy,
   onChange,
@@ -41,6 +43,9 @@ export function AIProfileEditor({
     <details className="ai-profile-block">
       <summary className="ai-profile-summary">
         <span className="ai-profile-title">{title}</span>
+        {defaultPrompt !== undefined && value.prompt === defaultPrompt && (
+          <span className="ai-profile-default-badge">Промпт по умолчанию</span>
+        )}
         <span className="ai-profile-open-hint">Открыть</span>
       </summary>
       <div className="ai-profile-content">

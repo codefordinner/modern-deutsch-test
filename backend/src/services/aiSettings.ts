@@ -26,6 +26,7 @@ export interface AISettingsPublic {
   isDefault: boolean;
   requestsPerMinute: number;
   profiles: Record<string, { model: GeminiModel; prompt: string; severity?: number; batchSize?: number }>;
+  defaultPrompts: Record<string, string>;
 }
 
 export const AI_PROFILE_PICTURE_DESCRIPTION = 'pictureDescription';
@@ -179,6 +180,9 @@ export const PROFILES = {
   },
 } as const;
 export type AIProfileId = keyof typeof PROFILES;
+const DEFAULT_PROMPTS: Record<string, string> = Object.fromEntries(
+  Object.entries(PROFILES).map(([id, config]) => [id, config.defaultPrompt]),
+);
 
 export function isGeminiModel(value: unknown): value is GeminiModel {
   return (
@@ -315,6 +319,7 @@ export async function readAISettings(): Promise<AISettingsPublic> {
     isDefault: !stored,
     requestsPerMinute: stored?.requestsPerMinute ?? DEFAULT_AI_REQUESTS_PER_MINUTE,
     profiles: stored?.profiles ?? defaultProfiles(),
+    defaultPrompts: DEFAULT_PROMPTS,
   };
 }
 
@@ -391,6 +396,7 @@ export async function writeAISettings(input: {
     isDefault: false,
     requestsPerMinute,
     profiles: value.profiles,
+    defaultPrompts: DEFAULT_PROMPTS,
   };
 }
 
@@ -419,6 +425,7 @@ export async function resetAIProfile(profileId: string): Promise<AISettingsPubli
     isDefault: false,
     requestsPerMinute: value.requestsPerMinute,
     profiles: value.profiles,
+    defaultPrompts: DEFAULT_PROMPTS,
   };
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { prisma } from '../db';
-import { AI_SETTINGS_KEY, fetchGeminiModels, readStored, writeAISettings } from './aiSettings';
+import { AI_SETTINGS_KEY, fetchGeminiModels, readAISettings, readStored, writeAISettings } from './aiSettings';
 import { isEncryptedAISettingsApiKey } from './aiSettingsCrypto';
 
 test('fetchGeminiModels reads every Gemini catalog page', async () => {
@@ -56,7 +56,15 @@ test('AI settings migrate legacy plaintext keys and persist new keys encrypted',
     assert.equal(migratedApiKey.includes(legacyApiKey), false);
 
     const nextApiKey = 'new-gemini-secret-key';
-    await writeAISettings({ apiKey: nextApiKey, profiles: {}, requestsPerMinute: 10 });
+    const saved = await writeAISettings({
+      apiKey: nextApiKey,
+      profiles: { wordFill: { prompt: 'Свой текст' } },
+      requestsPerMinute: 10,
+    });
+    assert.equal(saved.profiles.wordFill.prompt, 'Свой текст');
+    assert.notEqual(saved.profiles.wordFill.prompt, saved.defaultPrompts.wordFill);
+    const loaded = await readAISettings();
+    assert.equal(loaded.defaultPrompts.wordFill, saved.defaultPrompts.wordFill);
     assert.equal((await readStored())?.apiKey, nextApiKey);
     row = await prisma.setting.findUniqueOrThrow({ where: { key: AI_SETTINGS_KEY } });
     assert.ok(isEncryptedAISettingsApiKey((JSON.parse(row.value) as { apiKey: string }).apiKey));

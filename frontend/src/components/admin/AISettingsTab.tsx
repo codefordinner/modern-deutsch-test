@@ -662,6 +662,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
 
         <AIProfileEditor
           id={PICTURE_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[PICTURE_PROFILE]}
           title="Профиль: описание картинок"
           promptLabel="Промпт для описания картинок"
           showSeverity={false}
@@ -675,6 +676,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={PICTURE_FORMAT_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[PICTURE_FORMAT_PROFILE]}
           title="Профиль: обработка голосового ответа"
           promptLabel="Промпт обработки голосового ответа"
           showSeverity={false}
@@ -688,6 +690,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={CHECK_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[CHECK_PROFILE]}
           title="Профиль: проверка ответа пользователя"
           promptLabel="Промпт проверки ответа"
           showSeverity
@@ -699,6 +702,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={WORD_FILL_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[WORD_FILL_PROFILE]}
           title="Профиль: заполнение слов"
           promptLabel="Промпт заполнения слов"
           showSeverity={false}
@@ -710,6 +714,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={CATEGORY_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[CATEGORY_PROFILE]}
           title="Профиль: перераспределение категорий"
           promptLabel="Промпт перераспределения категорий"
           showSeverity={false}
@@ -723,6 +728,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={REQUIRED_CASE_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[REQUIRED_CASE_PROFILE]}
           title="Профиль: определение падежей глаголов"
           promptLabel="Промпт определения падежей"
           showSeverity={false}
@@ -736,6 +742,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={WORD_CHECK_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[WORD_CHECK_PROFILE]}
           title="Профиль: полная проверка слов"
           promptLabel="Промпт полной проверки слова"
           showSeverity={false}
@@ -749,6 +756,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={LISTENING_TEXT_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[LISTENING_TEXT_PROFILE]}
           title="Профиль: текст для аудирования"
           promptLabel="Промпт генерации текста"
           showSeverity={false}
@@ -760,6 +768,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         />
         <AIProfileEditor
           id={LISTENING_QUESTIONS_PROFILE}
+          defaultPrompt={settings?.defaultPrompts[LISTENING_QUESTIONS_PROFILE]}
           title="Профиль: вопросы к аудированию"
           promptLabel="Промпт генерации вопросов"
           showSeverity={false}
