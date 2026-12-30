@@ -200,24 +200,6 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
       setIndex(nextIndex);
     }
     setIsRevealed(false); setStartedAt(null); setElapsed(0); setIsFinished(false); setHasTimedOut(false); setAnswer(''); answerRef.current = ''; setResult(null); setSelectedSegment(null); setInputMode(null);
-    setJobStatus(null); setJobError(''); setChecking(false);
-  };
-  const selectAnotherPicture = () => {
-    if (pictures.length < 2) return;
-    let nextIndex = index;
-    while (nextIndex === index) nextIndex = Math.floor(Math.random() * pictures.length);
-    setIndex(nextIndex);
-    stopSpeech();
-    setIsRevealed(false);
-    setStartedAt(null);
-    setElapsed(0);
-    setIsFinished(false);
-    setHasTimedOut(false);
-    setAnswer('');
-    answerRef.current = '';
-    setResult(null);
-    setSelectedSegment(null);
-    setInputMode(null);
     setDraftRestored(false);
     setJobStatus(null); setJobError(''); setChecking(false); setFormatting(false);
   };
@@ -407,8 +389,7 @@ export function PictureDescriptionTrainer({ learnerId }: { learnerId: string | n
               ? <button className="btn-primary" onClick={() => finish()}><Check size={17} /> Завершить</button>
               : <button className="btn-primary" disabled={checking || formatting || !answer.trim()} onClick={() => void submit()}><Send size={17} /> {checking ? (jobStatus === 'queued' ? 'В очереди…' : 'Проверяется…') : 'Отправить ответ'}</button>}
             {!checking && <>
-              <button className="btn-secondary" disabled={formatting || pictures.length < 2} onClick={selectAnotherPicture}><SkipForward size={17} /> Другая картинка</button>
-              <button className="btn-secondary" disabled={formatting} onClick={skip}><SkipForward size={17} /> Пропустить</button>
+              <button type="button" className="btn-secondary" disabled={formatting} onClick={skip}><SkipForward size={17} /> {pictures.length > 1 ? 'Другая картинка' : 'Начать заново'}</button>
             </>}
             {startedAt !== null && inputMode === 'voice' && speechState === 'listening' && <button className="btn-secondary" onClick={stopSpeech}>Остановить диктовку</button>}
             {startedAt !== null && inputMode === 'voice' && speechState === 'idle' && <button className="btn-secondary" onClick={() => { void startSpeech(); }}>Продолжить диктовку</button>}
