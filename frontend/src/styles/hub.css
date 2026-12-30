@@ -479,6 +479,29 @@
   color: var(--text-primary);
 }
 
+.profile-info {
+  margin-bottom: 16px;
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+}
+
+.profile-info h3 {
+  margin: 0 0 12px;
+  color: var(--text-primary);
+}
+
+.profile-info p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.profile-info p + p {
+  margin-top: 10px;
+}
+
 .profile-actions {
   display: grid;
   gap: 8px;

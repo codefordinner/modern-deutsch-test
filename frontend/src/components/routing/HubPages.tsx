@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { ArrowRight, LogOut, Target } from 'lucide-react';
+import { ArrowRight, LogOut, MessageCircle, Target } from 'lucide-react';
 import { APP_TABS } from '../../config/tabs';
 import type { AppTab } from '../../config/tabs';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
@@ -326,11 +326,21 @@ export function ProfilePage({ isAdmin, onLogout, hideLogout }: ProfilePageProps)
         <div className="hub-heading">
           <span className="hub-eyebrow">BlitzDeutsch</span>
           <h2 id="profile-title">Профиль</h2>
-          <p>Аккаунт и данные обучения.</p>
+          <p>Информация о приложении и ваш аккаунт.</p>
         </div>
         {isAdmin && <span className="profile-admin-badge">Администратор</span>}
       </div>
+      <section className="profile-info" aria-labelledby="profile-about-title">
+        <h3 id="profile-about-title">О приложении</h3>
+        <p>BlitzDeutsch — тренажёр немецкого языка для русскоязычных. Практикуйте слова, грамматику, числа и аудирование, а карточки для повторения помогут закрепить изученное.</p>
+        <p>Ваш прогресс синхронизируется с Telegram-аккаунтом.</p>
+      </section>
       <div className="profile-actions">
+        <a className="profile-action" href="https://t.me/garcheg" target="_blank" rel="noopener noreferrer">
+          <span className="profile-action-icon"><MessageCircle size={19} aria-hidden="true" /></span>
+          <span><strong>Обратная связь</strong><small>Напишите в Telegram: @garcheg</small></span>
+          <ArrowRight size={17} aria-hidden="true" />
+        </a>
         {!hideLogout && <button className="profile-action profile-action--danger" type="button" onClick={onLogout}>
           <span className="profile-action-icon"><LogOut size={19} aria-hidden="true" /></span>
           <span><strong>Выйти из аккаунта</strong><small>Завершить сеанс на этом устройстве</small></span>
