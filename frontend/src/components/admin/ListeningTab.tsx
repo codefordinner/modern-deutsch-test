@@ -7,7 +7,7 @@ import {
 import type { ListeningDraft, ListeningGeneration, ListeningPassage, ListeningQuestion } from '../../api/listening';
 import { getErrorMessage } from '../../api/request';
 import { showToast } from '../../utils/toast';
-import { questionCountLabel } from '../../utils/listening';
+import { actionableListeningGenerations, questionCountLabel } from '../../utils/listening';
 import { useConfirm } from '../../hooks/useConfirm';
 import { Modal } from '../Modal';
 
@@ -138,6 +138,7 @@ export function ListeningTab() {
     try { await deleteListeningPassage(item.id); await refresh(); }
     catch (failure) { setError(getErrorMessage(failure, 'Не удалось удалить текст')); }
   };
+  const visibleGenerations = actionableListeningGenerations(generations, items);
   return <section className="card listening-admin">
     <div className="listening-admin-heading">
       <h3>Тексты для аудирования</h3>
@@ -163,9 +164,9 @@ export function ListeningTab() {
         {generating ? 'Отправляем…' : 'Создать с ИИ'}
       </button>
     </form>
-    {generations.length > 0 && <div className="listening-generation-list" aria-live="polite">
+    {!loading && visibleGenerations.length > 0 && <div className="listening-generation-list" aria-live="polite">
       <h4>Задачи генерации</h4>
-      {generations.map((job) => <div key={job.id} className="listening-admin-item">
+      {visibleGenerations.map((job) => <div key={job.id} className="listening-admin-item">
         <div><strong>{job.topic}</strong><p>{job.level} · {questionCountLabel(job.count)} · {generationStatus[job.status]}</p>
           {job.status === 'failed' && <p role="alert">{generationErrors[job.error ?? ''] ?? generationErrors.AI_ERROR}</p>}
         </div>

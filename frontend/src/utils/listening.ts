@@ -1,4 +1,4 @@
-import type { ListeningQuestion } from '../api/listening';
+import type { ListeningGeneration, ListeningPassage, ListeningQuestion } from '../api/listening';
 
 export interface QuizQuestion {
   id: string;
@@ -12,6 +12,13 @@ const questionPlural = new Intl.PluralRules('ru-RU');
 export function questionCountLabel(value: number): string {
   const form = questionPlural.select(value);
   return `${value} ${form === 'one' ? 'вопрос' : form === 'few' ? 'вопроса' : 'вопросов'}`;
+}
+
+export function actionableListeningGenerations(
+  jobs: ListeningGeneration[], passages: ListeningPassage[],
+): ListeningGeneration[] {
+  const unpublished = new Set(passages.filter((passage) => !passage.isActive).map((passage) => passage.id));
+  return jobs.filter((job) => job.status !== 'completed' || (job.passageId && unpublished.has(job.passageId)));
 }
 
 export function shuffleItems<T>(items: readonly T[], random: () => number = Math.random): T[] {

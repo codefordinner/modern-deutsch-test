@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildListeningQuiz, listeningCompletion, questionCountLabel, remainingListeningQuestions } from './listening';
+import { actionableListeningGenerations, buildListeningQuiz, listeningCompletion, questionCountLabel, remainingListeningQuestions } from './listening';
+import type { ListeningGeneration, ListeningPassage } from '../api/listening';
 import { emptySyncData, mergeSyncData, sanitizeSyncData } from './srsSyncData';
 
 describe('buildListeningQuiz', () => {
@@ -26,6 +27,24 @@ describe('buildListeningQuiz', () => {
       expect(question.options).toEqual(question.originalIndices.map((index) => questions[0].options[index]));
       expect(new Set(question.originalIndices).size).toBe(4);
     }
+  });
+});
+
+describe('actionableListeningGenerations', () => {
+  it('hides published and deleted results while keeping unpublished drafts and pending or failed jobs', () => {
+    const job = (id: string, status: ListeningGeneration['status'], passageId: string | null = null) =>
+      ({ id, status, passageId }) as ListeningGeneration;
+    const passage = (id: string, isActive: boolean) => ({ id, isActive }) as ListeningPassage;
+    const jobs = [
+      job('draft', 'completed', 'draft-passage'),
+      job('published', 'completed', 'published-passage'),
+      job('deleted', 'completed', 'deleted-passage'),
+      job('pending', 'questions_generating'),
+      job('failed', 'failed'),
+    ];
+    expect(actionableListeningGenerations(jobs, [
+      passage('draft-passage', false), passage('published-passage', true),
+    ])).toEqual([jobs[0], jobs[3], jobs[4]]);
   });
 });
 
