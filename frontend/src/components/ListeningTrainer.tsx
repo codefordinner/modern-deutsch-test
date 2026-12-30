@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import { checkListeningAnswers, getListeningAudio, getListeningPassage, getListeningPassages } from '../api/listening';
+import type { ListeningPassage } from '../api/listening';
+import { getErrorMessage } from '../api/request';
+import { buildListeningQuiz, questionCountLabel } from '../utils/listening';
+import type { QuizQuestion } from '../utils/listening';
+import { getUISettings } from '../utils/uiSettings';
+import { ModeSwitch } from './ModeSwitch';
+
+type DisplayMode = 'audio' | 'text';
+
+export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) => void }) {
+  const [passages, setPassages] = useState<ListeningPassage[]>([]);
+  const [passageId, setPassageId] = useState('');
+  const [mode, setMode] = useState<DisplayMode>('audio');
+  const [sessionMode, setSessionMode] = useState<DisplayMode>('audio');
+  const [count, setCount] = useState(5);
+  const [passage, setPassage] = useState<ListeningPassage | null>(null);
+  const [quiz, setQuiz] = useState<QuizQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [results, setResults] = useState<Record<string, { correct: boolean; answer: number }> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [segment, setSegment] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const checking = useRef(false);
+  const url = useRef<string | null>(null);
+  const generation = useRef(0);
+  const segmentsRef = useRef<string[]>([]);
+  const passageIdRef = useRef('');
+  const loadSegmentRef = useRef<(index: number, play: boolean) => Promise<void>>(async () => undefined);
+  const segmentRef = useRef(0);
+
+  const stop = () => {
+    generation.current++;
+    audio.current?.pause();
+    if (url.current) URL.revokeObjectURL(url.current);
+    url.current = null;
+    if (audio.current) audio.current.removeAttribute('src');
+    setPlaying(false);
+    setSeconds(0);
+    setDuration(0);
+    setSegment(0);
+    segmentRef.current = 0;
+  };
+  useEffect(() => {
+    let active = true;
+    const requestGeneration = generation;
+    const media = audio.current;
+    const objectUrl = url;
+    void getListeningPassages().then((items) => {
+      if (active) { setPassages(items); setPassageId(items[0]?.id ?? ''); }
+    }).catch((failure) => { if (active) setError(getErrorMessage(failure, 'Не удалось загрузить тексты')); });
+    return () => { active = false; requestGeneration.current++; media?.pause(); if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); };
+  }, []);
+
+  const loadSegment = async (index: number, play: boolean) => {
+    const player = audio.current;
+    if (!player || index < 0 || index >= segmentsRef.current.length) return;
+    const current = ++generation.current;
+    player.pause();
+    setPlaying(false);
+    setSeconds(0);
+    setDuration(0);
+    setSegment(index);
+    segmentRef.current = index;
+    if (url.current) URL.revokeObjectURL(url.current);
+    url.current = null;
+    player.removeAttribute('src');
+    try {
+      const blob = await getListeningAudio(passageIdRef.current, index);
+      if (generation.current !== current) return;
+      url.current = URL.createObjectURL(blob);
+      player.src = url.current;
+      player.volume = getUISettings().audioVolume;
+      if (play) await player.play();
+    } catch (failure) {
+      if (generation.current === current) setError(getErrorMessage(failure, 'Не удалось воспроизвести текст'));
+    }
+  };
+  useEffect(() => { loadSegmentRef.current = loadSegment; });
+
+  const start = async () => {
+    if (!passageId || !Number.isInteger(count) || count < 1) {
+      setError('Выберите число вопросов от 1 до числа доступных');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    stop();
+    try {
+      const item = await getListeningPassage(passageId);
+      if (!item.segments?.length || !item.questions?.length) throw new Error('Empty passage');
+      setPassage(item);
+      setSessionMode(mode);
+      passageIdRef.current = item.id;
+      segmentsRef.current = item.segments;
+      setQuiz(buildListeningQuiz(item.questions, count));
+      setAnswers({});
+      setResults(null);
+      // Prepare the first WAV on "start", so the later Play tap can start
+      // synchronously even in Safari's stricter user-gesture audio policy.
+      await loadSegmentRef.current(0, false);
+    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось начать аудирование')); }
+    finally { setBusy(false); }
+  };
+
+  const play = async () => {
+    const player = audio.current;
+    if (!player) return;
+    if (player.ended) {
+      player.currentTime = 0;
+    }
+    if (url.current) {
+      try { await player.play(); } catch { setError('Не удалось воспроизвести текст'); }
+    } else await loadSegmentRef.current(segment, true);
+  };
+  const rewind = () => {
+    const player = audio.current;
+    if (!player) return;
+    if (player.currentTime >= 10) player.currentTime -= 10;
+    else if (segment > 0) void loadSegmentRef.current(segment - 1, playing);
+    else player.currentTime = 0;
+  };
+  const check = async () => {
+    if (checking.current || results) return;
+    if (!passage || quiz.some((question) => answers[question.id] === undefined)) {
+      setError('Ответьте на все вопросы');
+      return;
+    }
+    checking.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await checkListeningAnswers(passage.id, quiz.map((question) => ({
+        id: question.id, answer: question.originalIndices[answers[question.id]],
+      })));
+      setResults(Object.fromEntries(response.results.map((result) => [result.id, result])));
+      response.results.forEach((result) => onAnswer(result.correct));
+    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось проверить ответы')); }
+    finally { checking.current = false; setBusy(false); }
+  };
+
+  const selected = passages.find((item) => item.id === passageId);
+  const selectedCount = selected ? Math.min(count, selected.questionCount) : count;
+  return <section className="listening-layout">
+    <audio ref={(node) => {
+      if (!node || audio.current === node) return;
+      audio.current = node;
+      node.ontimeupdate = () => setSeconds(node.currentTime);
+      node.onloadedmetadata = () => setDuration(Number.isFinite(node.duration) ? node.duration : 0);
+      node.onplay = () => setPlaying(true);
+      node.onpause = () => setPlaying(false);
+      node.onended = () => {
+        if (segmentRef.current + 1 < segmentsRef.current.length) void loadSegmentRef.current(segmentRef.current + 1, true);
+        else setPlaying(false);
+      };
+      node.onerror = () => setError('Не удалось воспроизвести фрагмент');
+    }} preload="none" aria-label="Озвучка текста" />
+    <div className="card listening-card">
+      <h3>Аудирование</h3>
+      <label htmlFor="listening-passage">Текст</label>
+      <select id="listening-passage" name="passage" className="text-input" value={passageId} onChange={(event) => setPassageId(event.target.value)}>
+        {passages.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.level} · {questionCountLabel(item.questionCount)}</option>)}
+      </select>
+      <ModeSwitch ariaLabel="Режим аудирования" value={mode} onChange={setMode} options={[
+        { value: 'audio', label: 'Только аудио' }, { value: 'text', label: 'Аудио с текстом' },
+      ]} />
+      <label htmlFor="listening-count">Сколько вопросов: {selectedCount}</label>
+      <input id="listening-count" name="questionCount" type="number" className="text-input" min={1}
+        max={selected?.questionCount ?? 30} value={selectedCount}
+        onChange={(event) => setCount(Number(event.target.value))} />
+      <button type="button" className="btn-primary" disabled={busy || !selected || selectedCount < 1} onClick={() => void start()}>
+        {busy && !passage ? 'Загрузка…' : 'Начать заново'}
+      </button>
+      {!passages.length && !error && <p>Пока нет опубликованных текстов для аудирования.</p>}
+    </div>
+    {error && <p role="alert" className="status-msg status-msg--error">{error}</p>}
+    {passage && <div className="card listening-card">
+      <h3 lang="de">{passage.title}</h3>
+      <div className="listening-player" role="group" aria-label="Управление озвучкой">
+        <div className="listening-controls">
+          <button type="button" className="btn-secondary" onClick={rewind} aria-label="Назад на 10 секунд или к прошлому фрагменту"><SkipBack size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-primary" onClick={() => playing ? audio.current?.pause() : void play()}>
+            {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+            {playing ? 'Пауза' : 'Слушать'}
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => void loadSegmentRef.current(0, true)} aria-label="Слушать сначала"><RotateCcw size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={segment >= (passage.segments?.length ?? 0) - 1}
+            onClick={() => void loadSegmentRef.current(segment + 1, playing)} aria-label="Следующий фрагмент"><SkipForward size={18} aria-hidden="true" /></button>
+        </div>
+        <label htmlFor="listening-seek">Фрагмент {segment + 1} из {passage.segments?.length} · {Math.floor(seconds)} / {Math.floor(duration)} с</label>
+        <input id="listening-seek" type="range" min={0} max={Math.max(duration, 1)} step={0.1} value={Math.min(seconds, Math.max(duration, 1))}
+          onChange={(event) => {
+            if (audio.current && duration) {
+              const time = Number(event.target.value);
+              audio.current.currentTime = time;
+              setSeconds(time);
+            }
+          }} />
+      </div>
+      {(sessionMode === 'text' || results) && <div className="listening-transcript" lang="de">
+        <h4>Текст аудирования</h4><p>{passage.text}</p>
+      </div>}
+      <form onSubmit={(event) => { event.preventDefault(); void check(); }}>
+        {quiz.map((question, index) => <fieldset key={question.id} className="listening-question">
+          <legend>{index + 1}. {question.prompt}</legend>
+          {question.options.map((option, optionIndex) => <label key={optionIndex} htmlFor={`answer-${question.id}-${optionIndex}`} className="listening-option">
+            <input id={`answer-${question.id}-${optionIndex}`} type="radio" name={`question-${question.id}`} value={optionIndex} required
+              checked={answers[question.id] === optionIndex} disabled={Boolean(results)}
+              onChange={() => setAnswers((previous) => ({ ...previous, [question.id]: optionIndex }))} />
+            <span>{option}</span>
+          </label>)}
+          {results?.[question.id] && <p role="status">{results[question.id].correct ? 'Верно' :
+            `Неверно. Правильный ответ: ${question.options[question.originalIndices.indexOf(results[question.id].answer)]}`}</p>}
+        </fieldset>)}
+        {results ? <p role="status">Правильно: {Object.values(results).filter((result) => result.correct).length} из {quiz.length}</p>
+          : <button type="submit" className="btn-primary" disabled={busy}>Проверить ответы</button>}
+      </form>
+    </div>}
+  </section>;
+}

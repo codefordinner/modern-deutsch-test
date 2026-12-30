@@ -5,7 +5,7 @@ export async function getSpeechAudio(text: string, kind: 'word' | 'sentence' = '
   return request<Blob>(`/audio?${params.toString()}`, { responseType: 'blob', auth: true });
 }
 
-export interface AudioCacheStats { total: number; words: number; sentences: number }
+export interface AudioCacheStats { total: number; words: number; sentences: number; passages: number }
 export const getAudioCacheStats = () => request<AudioCacheStats>('/audio/admin/stats', { auth: true });
 export const clearAudioCache = () => request<{ count: number }>('/audio/admin/cache', { method: 'DELETE', auth: true });
 export interface AudioRegenerationJob { id: string; status: 'running' | 'completed' | 'failed'; total: number; generated: number; remaining: number; durationMs: number; averageMs: number | null; error: string | null; createdAt: string; updatedAt: string }

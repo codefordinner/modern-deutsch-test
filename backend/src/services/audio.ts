@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { prisma } from '../db';
 import { readAudioSettings, type AudioSettings } from './audioSettings';
+import { splitListeningText } from './listening';
 
 export const MAX_AUDIO_TEXT_LENGTH = 10_000;
 const DEFAULT_PIPER_URL = 'http://piper-tts:5000';
@@ -50,7 +51,7 @@ async function withAudioDbWriteLock<T>(operation: () => Promise<T>): Promise<T> 
   }
 }
 
-export type AudioKind = 'word' | 'sentence';
+export type AudioKind = 'word' | 'sentence' | 'passage';
 
 export const normalizeAudioText = (text: string): string => text.replace(/[()\[\]\/]/g, ' ').normalize('NFC').trim();
 
@@ -189,7 +190,10 @@ async function generateAudioWithRetry(text: string, kind: AudioKind): Promise<vo
  * A single audio item that fails does NOT abort the job: it is counted and reported at the end.
  */
 async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
-  const words = await prisma.word.findMany({ select: { de: true, exampleDe: true } });
+  const [words, passages] = await Promise.all([
+    prisma.word.findMany({ select: { de: true, exampleDe: true } }),
+    prisma.listeningPassage.findMany({ where: { isActive: true }, select: { text: true } }),
+  ]);
   const entries = new Map<string, { text: string; kind: AudioKind }>();
   for (const word of words) {
     const text = normalizeAudioText(word.de);
@@ -197,13 +201,19 @@ async function runRegeneration(jobId: string, fresh: boolean): Promise<void> {
     const example = normalizeAudioText(word.exampleDe ?? '');
     if (example) entries.set(`sentence\0${example}`, { text: example, kind: 'sentence' });
   }
+  for (const passage of passages) {
+    for (const segment of splitListeningText(passage.text)) {
+      const text = normalizeAudioText(segment);
+      if (text) entries.set(`passage\0${text}`, { text, kind: 'passage' });
+    }
+  }
   const items = [...entries.values()];
   const { settings } = await readAudioSettings();
 
   if (fresh) {
     const exampleTexts = items.filter((item) => item.kind === 'sentence').map((item) => item.text);
     await withAudioDbWriteLock(() => prisma.audioCache.deleteMany({
-      where: { OR: [{ kind: 'word' }, ...(exampleTexts.length ? [{ kind: 'sentence', text: { in: exampleTexts } }] : [])] },
+      where: { OR: [{ kind: 'word' }, { kind: 'passage' }, ...(exampleTexts.length ? [{ kind: 'sentence', text: { in: exampleTexts } }] : [])] },
     }));
   }
   const startedAt = Date.now();
@@ -285,7 +295,7 @@ async function startAudioJob(fresh: boolean): Promise<AudioRegenerationJob> {
   });
 }
 
-/** Drop existing dictionary audio and regenerate words and examples from scratch. */
+/** Drop existing dictionary and listening audio and regenerate from scratch. */
 export function startAudioRegeneration(): Promise<AudioRegenerationJob> {
   return startAudioJob(true);
 }
@@ -312,10 +322,11 @@ export async function resumeAudioRegeneration(): Promise<void> {
 }
 
 export async function audioCacheStats() {
-  const [total, words, sentences] = await Promise.all([
+  const [total, words, sentences, passages] = await Promise.all([
     prisma.audioCache.count(),
     prisma.audioCache.count({ where: { kind: 'word' } }),
     prisma.audioCache.count({ where: { kind: 'sentence' } }),
+    prisma.audioCache.count({ where: { kind: 'passage' } }),
   ]);
-  return { total, words, sentences };
+  return { total, words, sentences, passages };
 }

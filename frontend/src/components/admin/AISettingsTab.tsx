@@ -36,6 +36,8 @@ const WORD_FILL_PROFILE = "wordFill";
 const CATEGORY_PROFILE = "categoryRedistribution";
 const REQUIRED_CASE_PROFILE = "requiredCase";
 const WORD_CHECK_PROFILE = "wordCheck";
+const LISTENING_TEXT_PROFILE = "listeningText";
+const LISTENING_QUESTIONS_PROFILE = "listeningQuestions";
 const AI_OPERATION_LABELS: Record<string, string> = {
   models: "Список моделей",
   "settings-check": "Проверка настроек",
@@ -46,6 +48,8 @@ const AI_OPERATION_LABELS: Record<string, string> = {
   "category-redistribution": "Перераспределение категорий",
   "required-case": "Определение падежей глаголов",
   "word-check": "Проверка слов",
+  "listening-text": "Генерация текста для аудирования",
+  "listening-questions": "Генерация вопросов к тексту",
   "prompt-test": "Тест промпта",
 };
 const AI_ERROR_LABELS: Record<string, string> = {
@@ -156,6 +160,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
       severity: 3,
       batchSize: 40,
     },
+    [LISTENING_TEXT_PROFILE]: { model: "", prompt: "", severity: 3 },
+    [LISTENING_QUESTIONS_PROFILE]: { model: "", prompt: "", severity: 3 },
   });
 
   const setProfile = (id: string, patch: Partial<AIProfileEditorValue>) =>
@@ -175,6 +181,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
         CATEGORY_PROFILE,
         REQUIRED_CASE_PROFILE,
         WORD_CHECK_PROFILE,
+        LISTENING_TEXT_PROFILE,
+        LISTENING_QUESTIONS_PROFILE,
       ]) {
         next[id] = {
           model: result.profiles[id]?.model ?? "",
@@ -738,6 +746,28 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
           onReset={() =>
             void resetPrompt(WORD_CHECK_PROFILE, "полная проверка слова")
           }
+        />
+        <AIProfileEditor
+          id={LISTENING_TEXT_PROFILE}
+          title="Профиль: текст для аудирования"
+          promptLabel="Промпт генерации текста"
+          showSeverity={false}
+          value={profiles[LISTENING_TEXT_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(LISTENING_TEXT_PROFILE, patch)}
+          onReset={() => void resetPrompt(LISTENING_TEXT_PROFILE, "текст для аудирования")}
+        />
+        <AIProfileEditor
+          id={LISTENING_QUESTIONS_PROFILE}
+          title="Профиль: вопросы к аудированию"
+          promptLabel="Промпт генерации вопросов"
+          showSeverity={false}
+          value={profiles[LISTENING_QUESTIONS_PROFILE]}
+          models={models}
+          busy={busy}
+          onChange={(patch) => setProfile(LISTENING_QUESTIONS_PROFILE, patch)}
+          onReset={() => void resetPrompt(LISTENING_QUESTIONS_PROFILE, "вопросы к аудированию")}
         />
 
         <div className="backup-actions">

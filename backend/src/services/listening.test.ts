@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { MAX_SEGMENT_LENGTH, passageSchema, splitListeningText } from './listening';
+
+const question = {
+  prompt: 'Что произошло?',
+  options: ['Первое', 'Второе', 'Третье', 'Четвёртое'],
+  answer: 0,
+};
+
+test('splits passages without dropping words or punctuation', () => {
+  const text = `${'Ein langer Satz mit vielen Worten. '.repeat(15)}Noch ein Satz!`;
+  const chunks = splitListeningText(text);
+  assert.ok(chunks.length > 2);
+  assert.ok(chunks.every((chunk) => chunk.length <= MAX_SEGMENT_LENGTH));
+  assert.equal(chunks.join(' ').replace(/\s+/g, ' '), text.trim().replace(/\s+/g, ' '));
+});
+
+test('rejects unspeakably long tokens and invalid multiple choice questions', () => {
+  assert.throws(() => splitListeningText('a'.repeat(MAX_SEGMENT_LENGTH + 1)));
+  const valid = { title: 'Ein Text', text: 'Ein Text.', level: 'A2', isActive: true, questions: [question] };
+  assert.equal(passageSchema.safeParse(valid).success, true);
+  assert.equal(passageSchema.safeParse({ ...valid, questions: [{ ...question, options: ['gleich', 'gleich', 'andere', 'vier'] }] }).success, false);
+  assert.equal(passageSchema.safeParse({ ...valid, questions: [{ ...question, answer: 4 }] }).success, false);
+  assert.equal(passageSchema.safeParse({ ...valid, questions: Array(31).fill(question) }).success, false);
+  assert.equal(passageSchema.safeParse({ ...valid, text: 'a'.repeat(MAX_SEGMENT_LENGTH + 1) }).success, false);
+});

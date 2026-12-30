@@ -10,6 +10,7 @@ export const SCORE_TRAINERS = Object.freeze([
   "articles",
   "verbs",
   "pronouns",
+  "listening",
 ] as const);
 export const ANALYTICS_TRAINER_TYPES = Object.freeze([
   "numbers",
@@ -19,6 +20,7 @@ export const ANALYTICS_TRAINER_TYPES = Object.freeze([
   "time",
   "pictures",
   "pronouns",
+  "listening",
   "admin",
 ] as const);
 export const DEFAULT_SRS_WEIGHTS = Object.freeze([60, 15, 10, 5, 10] as const);
@@ -68,6 +70,7 @@ export const ADMIN_TABS = Object.freeze([
   "srs",
   "audio",
   "pictures",
+  "listening",
   "ai-settings",
   "ai-logs",
   "analytics",
@@ -241,6 +244,7 @@ export function emptySyncData(): SharedSyncData {
       articles: emptyScore(),
       verbs: emptyScore(),
       pronouns: emptyScore(),
+      listening: emptyScore(),
     },
     daily: { day: "", count: 0, updatedAt: 0 },
     onboardingSeen: false,

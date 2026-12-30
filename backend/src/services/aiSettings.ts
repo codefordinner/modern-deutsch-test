@@ -35,6 +35,8 @@ export const AI_PROFILE_WORD_FILL = 'wordFill';
 export const AI_PROFILE_CATEGORY_REDISTRIBUTION = 'categoryRedistribution';
 export const AI_PROFILE_REQUIRED_CASE = 'requiredCase';
 export const AI_PROFILE_WORD_CHECK = 'wordCheck';
+export const AI_PROFILE_LISTENING_TEXT = 'listeningText';
+export const AI_PROFILE_LISTENING_QUESTIONS = 'listeningQuestions';
 export type PictureCheckSeverity = 'neutral' | 'good' | 'style' | 'error' | 'lie';
 export interface PictureCheckResult {
   segments: Array<{ text: string; severity: PictureCheckSeverity; note?: string; correction?: string }>;
@@ -166,6 +168,14 @@ export const PROFILES = {
     hasBatch: true,
   },
   [AI_PROFILE_WORD_CHECK]: { defaultPrompt: DEFAULT_WORD_CHECK_PROMPT, hasSeverity: false, hasBatch: true },
+  [AI_PROFILE_LISTENING_TEXT]: {
+    defaultPrompt: 'Создай оригинальный связный немецкий текст для аудирования указанного уровня и темы, 120–250 слов. Верни JSON с полями title (краткое немецкое название) и text (немецкий текст). Без Markdown и дополнительных полей.',
+    hasSeverity: false, hasBatch: false,
+  },
+  [AI_PROFILE_LISTENING_QUESTIONS]: {
+    defaultPrompt: 'Составь вопросы на понимание данного немецкого текста. Верни JSON с массивом questions: каждый объект содержит prompt (вопрос на русском), options (ровно четыре разных кратких варианта на русском), answer (индекс правильного варианта от 0 до 3). Только один вариант верен; остальные правдоподобны, но не противоречат неоднозначным сведениям. Ничего не выдумывай сверх текста.',
+    hasSeverity: false, hasBatch: false,
+  },
 } as const;
 export type AIProfileId = keyof typeof PROFILES;
 

@@ -9,6 +9,7 @@ import { WordsTrainer } from '../WordsTrainer';
 import type { AppTab } from '../../config/tabs';
 import { PictureDescriptionTrainer } from '../PictureDescriptionTrainer';
 import { PronounsTrainer } from '../PronounsTrainer';
+import { ListeningTrainer } from '../ListeningTrainer';
 import { ProfilePage, ProgressPage, TrainerCatalog } from './HubPages';
 import { tabHref } from '../../hooks/useHashRoute';
 
@@ -55,7 +56,7 @@ export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }:
   if (activeTab === 'trainers') return <TrainerCatalog />;
   if (activeTab === 'progress') return <ProgressPage />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
-  if (activeTab === 'numbers' || activeTab === 'words' || activeTab === 'articles' || activeTab === 'verbs' || activeTab === 'pronouns' || activeTab === 'time' || activeTab === 'pictures') {
+  if (activeTab === 'numbers' || activeTab === 'words' || activeTab === 'articles' || activeTab === 'verbs' || activeTab === 'pronouns' || activeTab === 'time' || activeTab === 'pictures' || activeTab === 'listening') {
     const hasToolbar = activeTab !== 'pictures';
 
     return (
@@ -69,6 +70,7 @@ export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }:
           {activeTab === 'pronouns' && <PronounsTrainer onAnswer={onAnswer} />}
           {activeTab === 'time' && <TimeTrainer />}
           {activeTab === 'pictures' && <PictureDescriptionTrainer key={learnerId ?? 'anonymous'} learnerId={learnerId} />}
+          {activeTab === 'listening' && <ListeningTrainer onAnswer={onAnswer} />}
         </div>
       </>
     );

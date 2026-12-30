@@ -11,6 +11,7 @@ import picturesRoutes from './routes/pictures.routes';
 import internalRoutes from './routes/internal.routes';
 import telegramAuthRoutes from './routes/telegram-auth.routes';
 import usersAdminRoutes from './routes/users-admin.routes';
+import listeningRoutes from './routes/listening.routes';
 
 const router = Router();
 
@@ -29,6 +30,7 @@ router.use('/analytics', analyticsRoutes);
 router.use('/settings', settingsRoutes);
 router.use('/audio', audioRoutes);
 router.use('/pictures', picturesRoutes);
+router.use('/listening', listeningRoutes);
 // Token-authenticated local automation endpoints; mounted separately from browser admin auth.
 router.use('/internal', internalRoutes);
 

@@ -129,7 +129,7 @@ model AiErrorLog {
 model AudioCache {
   id        String   @id @default(cuid())
   cacheKey  String   @unique
-  kind      String   // word | sentence
+  kind      String   // word | sentence | passage
   text      String
   audio     Bytes
   mimeType  String   @default("audio/wav")
@@ -137,6 +137,29 @@ model AudioCache {
   updatedAt DateTime @updatedAt
 
   @@index([kind])
+}
+
+model ListeningPassage {
+  id        String   @id @default(cuid())
+  title     String
+  text      String
+  level     String   @default("A2")
+  isActive  Boolean  @default(false)
+  questions ListeningQuestion[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ListeningQuestion {
+  id        String   @id @default(cuid())
+  passageId String
+  passage   ListeningPassage @relation(fields: [passageId], references: [id], onDelete: Cascade)
+  prompt    String
+  options   String   // JSON array of four answer choices
+  answer    Int      // index in options
+  position  Int
+
+  @@index([passageId, position])
 }
 
 /// Durable status of the administrator's background word-audio regeneration.

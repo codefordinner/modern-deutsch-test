@@ -22,6 +22,7 @@ import { DuplicatesTab } from "./admin/DuplicatesTab";
 import { AnalyticsTab } from "./admin/AnalyticsTab";
 import { SrsSettingsTab } from "./admin/SrsSettingsTab";
 import { AudioCacheTab } from "./admin/AudioCacheTab";
+import { ListeningTab } from "./admin/ListeningTab";
 import { UsersTab } from "./admin/UsersTab";
 import { WordModal } from "./admin/WordModal";
 import { CategoryModal } from "./admin/CategoryModal";
@@ -85,6 +86,7 @@ const ADMIN_GROUPS: ReadonlyArray<{
     label: "Контент",
     tabs: [
       { value: "pictures", label: "Картинки", icon: <Images size={14} /> },
+      { value: "listening", label: "Аудирование", icon: <AudioLines size={14} /> },
       { value: "audio", label: "Озвучка", icon: <AudioLines size={14} /> },
     ],
   },
@@ -550,6 +552,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       {tab === "duplicates" && <DuplicatesTab onChanged={refreshAll} />}
       {tab === "srs" && <SrsSettingsTab />}
       {tab === "audio" && <AudioCacheTab />}
+      {tab === "listening" && <ListeningTab />}
       {tab === "pictures" && <PicturesTab />}
       {tab === "ai-settings" && <AISettingsTab view="settings" />}
       {tab === "ai-logs" && <AISettingsTab view="logs" />}

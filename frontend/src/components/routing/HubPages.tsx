@@ -31,12 +31,13 @@ const descriptions: Partial<Record<AppTab, string>> = {
   numbers: 'Учитесь читать и записывать числа по-немецки.',
   time: 'Практикуйтесь на часах и времени.',
   pictures: 'Описывайте изображения на немецком языке.',
+  listening: 'Слушайте немецкие тексты и отвечайте на вопросы.',
 };
 
 const groups: { title: string; tabs: AppTab[] }[] = [
   { title: 'Слова и грамматика', tabs: ['words', 'articles', 'verbs', 'pronouns'] },
   { title: 'Основы', tabs: ['numbers', 'time'] },
-  { title: 'Практика', tabs: ['pictures'] },
+  { title: 'Практика', tabs: ['pictures', 'listening'] },
 ];
 
 export function TrainerCatalog() {

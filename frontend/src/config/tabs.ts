@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, Clock, Hash, Images, LayoutGrid, ShieldCheck, Type, UserRound, Zap, ChartNoAxesColumn, Languages } from 'lucide-react';
+import { BookOpen, Clock, Hash, Images, LayoutGrid, ShieldCheck, Type, UserRound, Zap, ChartNoAxesColumn, Languages, Headphones } from 'lucide-react';
 
 export const APP_TABS = [
   { id: 'trainers', label: 'Тренажёры', title: 'Тренажёры', pageTitle: 'Тренажёры', icon: LayoutGrid, scored: false, srs: false, surface: 'primary' },
@@ -12,6 +12,7 @@ export const APP_TABS = [
   { id: 'pronouns', label: 'Местоимения', title: '👤 Личные местоимения по падежам', pageTitle: 'Местоимения', icon: Languages, scored: true, srs: true, surface: 'trainer' },
   { id: 'time', label: 'Время', title: '⏰ Немецкое время (Uhrzeit)', pageTitle: 'Время', icon: Clock, scored: false, srs: false, surface: 'trainer' },
   { id: 'pictures', label: 'Картинки', title: '🖼️ Описание картинки', pageTitle: 'Описание картинки', icon: Images, scored: false, srs: false, surface: 'trainer' },
+  { id: 'listening', label: 'Аудирование', title: '🎧 Аудирование', pageTitle: 'Аудирование', icon: Headphones, scored: true, srs: false, surface: 'trainer' },
   { id: 'admin', label: 'Админка', title: '⚙️ Панель управления', pageTitle: 'Админка', icon: ShieldCheck, scored: false, srs: false, surface: 'admin' },
 ] as const satisfies readonly {
   id: string;

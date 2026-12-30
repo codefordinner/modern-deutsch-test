@@ -21,7 +21,7 @@ export interface SRSRecord {
 export type SrsTrainer = 'words' | 'verbs' | 'articles' | 'pronouns';
 
 /** Trainers that keep a score and whose score is synced (the scored tabs of config/tabs.ts). */
-export type ScoreTrainer = 'numbers' | 'words' | 'articles' | 'verbs' | 'pronouns';
+export type ScoreTrainer = 'numbers' | 'words' | 'articles' | 'verbs' | 'pronouns' | 'listening';
 
 /** A trainer's score as exchanged with the server; `updatedAt` (ms) decides which device's score wins. */
 export interface SyncScore {
