@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AdminNavigation, type AdminGroupDefinition } from "./AdminNavigation";
+import { shouldHandleAdminLinkClick } from "./adminLinkClick";
 
 const groups: AdminGroupDefinition[] = [
   {
@@ -22,6 +23,16 @@ const groups: AdminGroupDefinition[] = [
 ];
 
 describe("AdminNavigation", () => {
+  it("leaves modified clicks to the browser and handles ordinary clicks locally", () => {
+    const click = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+    expect(shouldHandleAdminLinkClick(click)).toBe(true);
+    expect(shouldHandleAdminLinkClick({ ...click, ctrlKey: true })).toBe(false);
+    expect(shouldHandleAdminLinkClick({ ...click, metaKey: true })).toBe(false);
+    expect(shouldHandleAdminLinkClick({ ...click, shiftKey: true })).toBe(false);
+    expect(shouldHandleAdminLinkClick({ ...click, altKey: true })).toBe(false);
+    expect(shouldHandleAdminLinkClick({ ...click, button: 1 })).toBe(false);
+  });
+
   it("shows all groups and direct links with the current section marked", () => {
     const markup = renderToStaticMarkup(
       <AdminNavigation groups={groups} tab="categories" activeAITasks={3} onTabChange={() => {}} />,

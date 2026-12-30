@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { SharedAdminTab } from "@sprachfunke/shared";
+import { shouldHandleAdminLinkClick } from "./adminLinkClick";
 
 export type AdminGroup = "dictionary" | "content" | "ai" | "system";
 export type AdminTab = SharedAdminTab;
@@ -51,6 +52,7 @@ export function AdminNavigation({
                     href={item.value === "words" ? "#/admin" : `#/admin?tab=${item.value}`}
                     aria-current={tab === item.value ? "page" : undefined}
                     onClick={(event) => {
+                      if (!shouldHandleAdminLinkClick(event)) return;
                       event.preventDefault();
                       onTabChange(item.value);
                       setIsOpen(false);
