@@ -30,7 +30,6 @@
 }
 .listening-controls > button { min-block-size: 2.75rem; }
 .listening-player { display: grid; gap: .5rem; min-inline-size: 0; }
-.listening-player input[type="range"] { inline-size: 100%; }
 .listening-transcript {
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
