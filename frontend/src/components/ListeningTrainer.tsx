@@ -4,6 +4,7 @@ import { checkListeningAnswers, getListeningAudio, getListeningPassage, getListe
 import type { ListeningPassage } from '../api/listening';
 import { getErrorMessage } from '../api/request';
 import { buildListeningQuiz, formatListeningTime, listeningCompletion, questionCountLabel, remainingListeningQuestions } from '../utils/listening';
+import { joinListeningAudio } from '../utils/listeningAudio';
 import type { QuizQuestion } from '../utils/listening';
 import { readListeningProgress, resetListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
 import { SRS_SYNCED_EVENT } from '../utils/srsSync';
@@ -30,17 +31,13 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [segmentIndex, setSegmentIndex] = useState(0);
   const [progress, setProgress] = useState(readListeningProgress);
   const confirm = useConfirm();
   const audio = useRef<HTMLAudioElement | null>(null);
   const checking = useRef(false);
   const url = useRef<string | null>(null);
   const generation = useRef(0);
-  const segmentsRef = useRef<string[]>([]);
   const passageIdRef = useRef('');
-  const loadSegmentRef = useRef<(index: number, play: boolean) => Promise<void>>(async () => undefined);
-  const segmentRef = useRef(0);
 
   const stop = () => {
     generation.current++;
@@ -52,9 +49,6 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     setLoadingAudio(false);
     setCurrentTime(0);
     setDuration(0);
-    setSegmentIndex(0);
-    segmentRef.current = 0;
-    segmentsRef.current = [];
     passageIdRef.current = '';
   };
   useEffect(() => {
@@ -73,32 +67,41 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     return () => window.removeEventListener(SRS_SYNCED_EVENT, refresh);
   }, []);
 
-  const loadSegment = async (index: number, play: boolean) => {
+  const loadRecording = async (id: string, count: number) => {
     const player = audio.current;
-    if (!player || index < 0 || index >= segmentsRef.current.length) return;
+    if (!player) return;
     const current = ++generation.current;
     player.pause();
     setPlaying(false);
     setLoadingAudio(true);
     setCurrentTime(0);
     setDuration(0);
-    setSegmentIndex(index);
-    segmentRef.current = index;
     if (url.current) URL.revokeObjectURL(url.current);
     url.current = null;
     player.removeAttribute('src');
     try {
-      const blob = await getListeningAudio(passageIdRef.current, index);
+      const blobs = new Array<Blob>(count);
+      let next = 0;
+      await Promise.all(Array.from({ length: Math.min(3, count) }, async () => {
+        while (next < count && generation.current === current) {
+          const index = next++;
+          blobs[index] = await getListeningAudio(id, index);
+        }
+      }));
+      if (generation.current !== current) return;
+      const blob = await joinListeningAudio(blobs);
       if (generation.current !== current) return;
       url.current = URL.createObjectURL(blob);
       player.src = url.current;
       player.volume = getUISettings().audioVolume;
-      if (play) await player.play();
     } catch (failure) {
-      if (generation.current === current) setError(getErrorMessage(failure, 'Не удалось воспроизвести текст'));
+      if (generation.current === current) {
+        generation.current++;
+        setError(getErrorMessage(failure, 'Не удалось воспроизвести текст'));
+        setLoadingAudio(false);
+      }
     } finally { if (generation.current === current) setLoadingAudio(false); }
   };
-  useEffect(() => { loadSegmentRef.current = loadSegment; });
 
   const start = async () => {
     if (!passageId || !Number.isInteger(count) || count < 1) {
@@ -115,13 +118,12 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       setPassage(item);
       setShowText(mode === 'text');
       passageIdRef.current = item.id;
-      segmentsRef.current = item.segments;
       setQuiz(buildListeningQuiz(available, count));
       setAnswers({});
       setResults(null);
-      // Prepare the first WAV on "start", so the later Play tap can start
+      // Prepare the complete WAV on "start", so the later Play tap can start
       // synchronously even in Safari's stricter user-gesture audio policy.
-      await loadSegmentRef.current(0, false);
+      await loadRecording(item.id, item.segments.length);
     } catch (failure) { setError(getErrorMessage(failure, 'Не удалось начать аудирование')); }
     finally { setBusy(false); }
   };
@@ -145,16 +147,10 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const play = async () => {
     const player = audio.current;
     if (!player) return;
-    if (player.ended) {
-      if (segmentRef.current === segmentsRef.current.length - 1) {
-        await loadSegmentRef.current(0, true);
-        return;
-      }
-      player.currentTime = 0;
-    }
+    if (player.ended) player.currentTime = 0;
     if (url.current) {
       try { await player.play(); } catch { setError('Не удалось воспроизвести текст'); }
-    } else await loadSegmentRef.current(segmentRef.current, true);
+    } else if (passage?.segments?.length) await loadRecording(passage.id, passage.segments.length);
   };
   const check = async () => {
     if (checking.current || results) return;
@@ -199,16 +195,13 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       node.onloadedmetadata = () => setDuration(Number.isFinite(node.duration) ? node.duration : 0);
       node.ondurationchange = () => setDuration(Number.isFinite(node.duration) ? node.duration : 0);
       node.onended = () => {
-        if (segmentRef.current + 1 < segmentsRef.current.length) void loadSegmentRef.current(segmentRef.current + 1, true);
-        else {
-          setPlaying(false);
-          if (passageIdRef.current) {
-            updateListeningProgress(passageIdRef.current, { listened: true });
-            setProgress(readListeningProgress());
-          }
+        setPlaying(false);
+        if (passageIdRef.current) {
+          updateListeningProgress(passageIdRef.current, { listened: true });
+          setProgress(readListeningProgress());
         }
       };
-      node.onerror = () => setError('Не удалось воспроизвести фрагмент');
+      node.onerror = () => setError('Не удалось воспроизвести текст');
     }} preload="none" aria-label="Озвучка текста" />
     {!passage && <div className="card listening-card">
       <h3>Аудирование</h3>
@@ -263,11 +256,11 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
             {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
             {playing ? 'Пауза' : loadingAudio ? 'Загрузка…' : currentTime > 0 ? 'Продолжить' : 'Слушать'}
           </button>
-          <button type="button" className="btn-secondary" disabled={loadingAudio || segmentIndex === 0} onClick={() => void loadSegmentRef.current(segmentIndex - 1, playing)} aria-label="Предыдущий фрагмент"><SkipBack size={18} aria-hidden="true" /></button>
-          <button type="button" className="btn-secondary" disabled={loadingAudio || segmentIndex === (passage.segments?.length ?? 1) - 1} onClick={() => void loadSegmentRef.current(segmentIndex + 1, playing)} aria-label="Следующий фрагмент"><SkipForward size={18} aria-hidden="true" /></button>
-          <button type="button" className="btn-secondary" disabled={loadingAudio} onClick={() => void loadSegmentRef.current(0, true)} aria-label="Слушать сначала"><RotateCcw size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={loadingAudio || !duration} onClick={() => { if (audio.current) audio.current.currentTime = Math.max(0, audio.current.currentTime - 10); }} aria-label="Назад на 10 секунд"><SkipBack size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={loadingAudio || !duration} onClick={() => { if (audio.current) audio.current.currentTime = Math.min(duration, audio.current.currentTime + 10); }} aria-label="Вперёд на 10 секунд"><SkipForward size={18} aria-hidden="true" /></button>
+          <button type="button" className="btn-secondary" disabled={loadingAudio || !duration} onClick={() => { if (audio.current) { audio.current.currentTime = 0; void audio.current.play().catch(() => setError('Не удалось воспроизвести текст')); } }} aria-label="Слушать сначала"><RotateCcw size={18} aria-hidden="true" /></button>
         </div>
-        <label htmlFor="listening-seek">Фрагмент {segmentIndex + 1} из {passage.segments?.length ?? 1} · {formatListeningTime(currentTime)} / {formatListeningTime(duration)}</label>
+        <label htmlFor="listening-seek">Текст · {formatListeningTime(currentTime)} / {formatListeningTime(duration)}</label>
         <input id="listening-seek" type="range" min={0} max={duration || 1} step={0.1}
           value={Math.min(currentTime, duration || 1)} disabled={loadingAudio || !duration}
           onChange={(event) => {
