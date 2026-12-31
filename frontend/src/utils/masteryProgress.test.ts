@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Word } from '../types';
 import type { ListeningPassage } from '../api/listening';
-import { buildMasterySectors, countMasteredCards, masteryRadius, type MasterySrs } from './masteryProgress';
+import { buildMasterySectors, countMasteredCards, formatMasteryPercent, masteryRadius, type MasterySrs } from './masteryProgress';
 
 const word = (values: Partial<Word> & Pick<Word, 'id' | 'de' | 'ru'>): Word =>
   ({ categoryId: 'daily', ...values });
@@ -50,5 +50,14 @@ describe('mastery progress', () => {
     expect(masteryRadius(100, 10000)).toBeGreaterThan(70);
     expect(masteryRadius(10000, 10000)).toBe(158);
     expect(masteryRadius(20000, 10000)).toBe(158);
+  });
+
+  it('formats the overall percentage without losing small progress or claiming early completion', () => {
+    expect(formatMasteryPercent(260, 9367)).toBe('2,8%');
+    expect(formatMasteryPercent(1, 100000)).toBe('<0,1%');
+    expect(formatMasteryPercent(0, 100)).toBe('0%');
+    expect(formatMasteryPercent(99999, 100000)).toBe('99,9%');
+    expect(formatMasteryPercent(100, 100)).toBe('100%');
+    expect(formatMasteryPercent(0, 0)).toBe('—');
   });
 });

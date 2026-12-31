@@ -4,7 +4,7 @@ import { useQuery } from '../api/queryCache';
 import { getListeningPassages } from '../api/listening';
 import { getCompletedPictureIds, getPictures } from '../api/pictures';
 import { useWords } from '../hooks/useDictionary';
-import { buildMasterySectors, masteryRadius, readMasterySrs } from '../utils/masteryProgress';
+import { buildMasterySectors, formatMasteryPercent, masteryRadius, readMasterySrs } from '../utils/masteryProgress';
 import { readListeningProgress } from '../utils/listeningProgress';
 import { SRS_SYNCED_EVENT } from '../utils/srsSync';
 
@@ -49,6 +49,7 @@ export function MasteryChart() {
     || (!passages.data && passages.error);
   const completed = sectors?.reduce((sum, sector) => sum + sector.completed, 0) ?? 0;
   const total = sectors?.reduce((sum, sector) => sum + sector.total, 0) ?? 0;
+  const overallPercent = formatMasteryPercent(completed, total);
 
   return (
     <section className="mastery-card" aria-labelledby="mastery-title">
@@ -71,6 +72,13 @@ export function MasteryChart() {
         </div>
       ) : !sectors ? <p role="status">Загружаем карту знаний…</p> : (
         <figure className="mastery-figure">
+          <progress
+            className="sr-only"
+            value={completed}
+            max={Math.max(1, total)}
+            aria-label="Общий прогресс изучения"
+            aria-valuetext={total ? `${overallPercent} освоено` : 'Пока нет доступных заданий'}
+          />
           <div className="mastery-visual" aria-hidden="true">
             <svg className="mastery-wheel" viewBox="0 0 360 360" focusable="false">
               <circle cx="180" cy="180" r="158" className="mastery-guide" />
@@ -85,8 +93,8 @@ export function MasteryChart() {
               <circle cx="180" cy="180" r="47" className="mastery-core" />
             </svg>
             <div className="mastery-center">
-              <strong>{completed}</strong>
-              <span>из {total}</span>
+              <strong>{overallPercent}</strong>
+              <span>освоено</span>
             </div>
           </div>
           <figcaption className="mastery-caption">

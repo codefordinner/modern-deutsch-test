@@ -40,6 +40,16 @@ export function masteryRadius(completed: number, total: number, inner = 52, oute
   return inner + (outer - inner) * (0.18 + 0.82 * Math.sqrt(fraction));
 }
 
+/** Keep small but nonzero progress visible without rounding unfinished work up to 100%. */
+export function formatMasteryPercent(completed: number, total: number): string {
+  if (total <= 0) return '—';
+  if (completed <= 0) return '0%';
+  if (completed >= total) return '100%';
+  const percent = completed / total * 100;
+  if (percent < 0.1) return '<0,1%';
+  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(Math.min(99.9, percent))}%`;
+}
+
 export function buildMasterySectors(
   words: Word[],
   states: MasterySrs,
