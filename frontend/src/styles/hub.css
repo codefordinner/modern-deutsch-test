@@ -201,6 +201,155 @@
   background: var(--bg-secondary);
 }
 
+.mastery-card {
+  margin-top: 24px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  background: var(--bg-secondary);
+}
+
+.mastery-heading h3 {
+  margin: 4px 0;
+  font-size: 1.4rem;
+}
+
+.mastery-heading p,
+.mastery-caption > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.mastery-figure {
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 48px);
+  margin: 12px 0 0;
+}
+
+.mastery-visual {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+.mastery-wheel {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mastery-guide {
+  fill: none;
+  stroke: var(--border-color);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+}
+
+.mastery-track {
+  fill: var(--bg-tertiary);
+}
+
+.mastery-fill,
+.mastery-swatch {
+  fill: var(--sector-color);
+  background-color: var(--sector-color);
+}
+
+.mastery-sector--words { --sector-color: var(--mastery-words); }
+.mastery-sector--articles { --sector-color: var(--mastery-articles); }
+.mastery-sector--verbs { --sector-color: var(--mastery-verbs); }
+.mastery-sector--pronouns { --sector-color: var(--mastery-pronouns); }
+.mastery-sector--pictures { --sector-color: var(--mastery-pictures); }
+.mastery-sector--listening { --sector-color: var(--mastery-listening); }
+
+.mastery-core {
+  fill: var(--bg-secondary);
+  stroke: var(--border-color);
+  stroke-width: 1;
+}
+
+.mastery-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.mastery-center strong {
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.mastery-center span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mastery-caption > p {
+  margin-bottom: 18px;
+}
+
+.mastery-legend {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mastery-legend-item {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+  font-size: 0.9rem;
+}
+
+.mastery-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.mastery-legend-item strong,
+.mastery-legend-percent {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mastery-legend-percent {
+  color: var(--text-muted);
+  text-align: right;
+}
+
+@media (max-width: 700px) {
+  .mastery-figure {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .mastery-legend-item {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 0.8rem;
+  }
+}
+
 .progress-goal-content {
   flex: 1;
   min-width: 0;

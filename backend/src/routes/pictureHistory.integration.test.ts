@@ -59,6 +59,14 @@ test('picture history is learner-owned, paginated, and marks entries viewed', as
 
   const anonymous = await fetch(`${base}/api/pictures/history`);
   assert.equal(anonymous.status, 401);
+  const anonymousCompleted = await fetch(`${base}/api/pictures/history/completed-ids`);
+  assert.equal(anonymousCompleted.status, 401);
+  const ownCompleted = await fetch(`${base}/api/pictures/history/completed-ids`, { headers: { cookie } });
+  assert.equal(ownCompleted.status, 200);
+  assert.equal(ownCompleted.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await ownCompleted.json(), [picture.id]);
+  const otherCompleted = await fetch(`${base}/api/pictures/history/completed-ids`, { headers: { cookie: otherCookie } });
+  assert.deepEqual(await otherCompleted.json(), []);
 
   const firstPageAuthResponse = await fetch(`${base}/api/pictures/history`, {
     headers: { cookie },

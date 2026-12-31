@@ -99,6 +99,7 @@ export const getPictureHistory = (cursor?: string | null, unread = false) => req
   `/pictures/history?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${unread ? '&unread=true' : ''}`,
   { auth: true },
 );
+export const getCompletedPictureIds = () => request<string[]>('/pictures/history/completed-ids', { auth: true });
 export const getPictureHistoryDetail = (id: string) => request<PictureHistoryDetail>(`/pictures/history/${encodeURIComponent(id)}`, { auth: true });
 export const markPictureHistoryViewed = (id: string) => request<{ success: boolean; unreadCount: number }>(
   `/pictures/history/${encodeURIComponent(id)}/viewed`, { method: 'POST', auth: true },

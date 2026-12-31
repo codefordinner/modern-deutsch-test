@@ -169,6 +169,20 @@ router.get('/history', requireLearner, async (req: Request, res: Response) => {
   }
 });
 
+router.get('/history/completed-ids', requireLearner, async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const rows = await prisma.pictureDescriptionHistory.findMany({
+      where: { learnerId: res.locals.learner.id, pictureId: { not: null } },
+      select: { pictureId: true },
+      distinct: ['pictureId'],
+    });
+    return res.json(rows.flatMap((row) => row.pictureId ? [row.pictureId] : []));
+  } catch {
+    return res.status(500).json({ error: 'Не удалось загрузить прогресс по картинкам' });
+  }
+});
+
 router.get('/history/:id', requireLearner, async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   try {

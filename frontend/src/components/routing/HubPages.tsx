@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../api/request';
 import { getLearnerProgress, type LearnerProgressDay } from '../../api/analytics';
 import { ModeSwitch } from '../ModeSwitch';
 import { ReminderSettingsSection } from '../ReminderSettingsSection';
+import { MasteryChart } from '../MasteryChart';
 
 const answerPlural = new Intl.PluralRules('ru-RU');
 const answerForms: Record<Intl.LDMLPluralRule, string> = {
@@ -200,7 +201,8 @@ export function ProgressPage() {
           {goalStatus && <p className="status-msg status-msg--success" role="status">{goalStatus}</p>}
         </div>
        </section>
-        <ReminderSettingsSection />
+         <MasteryChart />
+         <ReminderSettingsSection />
         <section className="settings-card settings-sync" aria-labelledby="progress-sync-title">
           <h3 id="progress-sync-title" className="setting-toggle-title">Синхронизация прогресса</h3>
           <span className="setting-toggle-desc">Прогресс синхронизируется с вашим Telegram-аккаунтом.</span>
