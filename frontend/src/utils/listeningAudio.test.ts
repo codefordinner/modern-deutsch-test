@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { joinListeningAudio } from './listeningAudio';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { joinPcmWav } from '@sprachfunke/shared';
+import { loadListeningRecording } from './listeningAudio';
 
-function wav(samples: number[], rate = 8000, extra = false): Blob {
+function wav(samples: number[], rate = 8000, extra = false) {
   const buffer = new ArrayBuffer(44 + samples.length * 2 + (extra ? 12 : 0));
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
@@ -27,12 +28,22 @@ function wav(samples: number[], rate = 8000, extra = false): Blob {
   write(offset, 'data');
   view.setUint32(offset + 4, samples.length * 2, true);
   samples.forEach((sample, index) => view.setInt16(offset + 8 + index * 2, sample, true));
-  return new Blob([buffer], { type: 'audio/wav' });
+  return bytes;
 }
 
-describe('joinListeningAudio', () => {
-  it('joins audio in order, ignoring unrelated WAV chunks', async () => {
-    const result = await joinListeningAudio([wav([1, 2], 8000, true), wav([3])]);
+describe('loadListeningRecording', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('joins out-of-order responses in playback order, ignoring unrelated WAV chunks', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/0')) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return new Response(wav([1, 2], 8000, true));
+      }
+      return new Response(wav([3]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await loadListeningRecording('text', 2, new AbortController().signal);
     const view = new DataView(await result.arrayBuffer());
     expect(result.type).toBe('audio/wav');
     expect(view.byteLength).toBe(50);
@@ -40,8 +51,21 @@ describe('joinListeningAudio', () => {
     expect([44, 46, 48].map((offset) => view.getInt16(offset, true))).toEqual([1, 2, 3]);
   });
 
-  it('rejects mismatched sample rates and broken files', async () => {
-    await expect(joinListeningAudio([wav([1]), wav([2], 16000)])).rejects.toThrow('Incompatible');
-    await expect(joinListeningAudio([new Blob(['not a wav'])])).rejects.toThrow('Invalid');
+  it('passes cancellation to active requests and discards late responses without starting more', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+      expect(options.signal).toBe(controller.signal);
+      return new Response(wav([1]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const pending = loadListeningRecording('old', 25, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects mismatched sample rates and broken files', () => {
+    expect(() => joinPcmWav([wav([1]), wav([2], 16000)])).toThrow('Incompatible');
+    expect(() => joinPcmWav([new Uint8Array(1)])).toThrow('Invalid');
   });
 });

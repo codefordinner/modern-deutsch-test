@@ -1,3 +1,5 @@
+export { joinPcmWav } from './listeningAudio.js';
+
 export const SRS_TRAINERS = Object.freeze([
   "words",
   "verbs",

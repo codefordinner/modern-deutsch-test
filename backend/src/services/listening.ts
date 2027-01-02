@@ -27,24 +27,42 @@ export const passageSchema = z.object({
     message: 'Слишком длинное слово для озвучки',
   });
 
-/** Split on sentence boundaries, then at whitespace. Never truncate spoken text. */
+/** Keep sentences intact when possible, splitting oversized ones only between words. */
 export function splitListeningText(text: string): string[] {
   const sentences = text.trim().split(/(?<=[.!?]["“”»«')\]]*)\s+/u);
   const chunks: string[] = [];
+  function append(part: string) {
+    const last = chunks.at(-1);
+    if (last && last.length + 1 + part.length <= MAX_SEGMENT_LENGTH)
+      chunks[chunks.length - 1] = `${last} ${part}`;
+    else chunks.push(part);
+  }
   for (const sentence of sentences) {
     let current = '';
     for (const token of sentence.trim().split(/\s+/u)) {
       if (!token) continue;
       if (token.length > MAX_SEGMENT_LENGTH) throw new Error('SEGMENT_TOO_LONG');
       if (current && `${current} ${token}`.length > MAX_SEGMENT_LENGTH) {
-        chunks.push(current);
+        append(current);
         current = '';
       }
       current = current ? `${current} ${token}` : token;
     }
-    if (current) chunks.push(current);
+    if (current) append(current);
   }
   return chunks;
+}
+
+/** Adjacent fragments cannot fit in 200 characters, so 10,000 characters
+ * yield at most 99 fragments and 25 requests, even for awkward word lengths. */
+export function listeningAudioSegments(text: string): string[][] {
+  const fragments = splitListeningText(text);
+  const segments: string[][] = [];
+  const perRequest = 4;
+  for (let i = 0; i < fragments.length; i += perRequest) {
+    segments.push(fragments.slice(i, i + perRequest));
+  }
+  return segments;
 }
 
 export function parseQuestionOptions(value: string): string[] {

@@ -1,10 +1,11 @@
 import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { joinPcmWav } from '@sprachfunke/shared';
 import { prisma } from '../db';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
-import { getOrCreateAudioWithKey } from '../services/audio';
+import { getOrCreateAudio } from '../services/audio';
 import { createListeningGeneration, listListeningGenerations, retryListeningGeneration } from '../services/listeningGeneration';
-import { MAX_LISTENING_QUESTIONS, parseQuestionOptions, passageSchema, splitListeningText } from '../services/listening';
+import { listeningAudioSegments, MAX_LISTENING_QUESTIONS, parseQuestionOptions, passageSchema, splitListeningText } from '../services/listening';
 
 const router = Router();
 const audioLimiter = rateLimit({
@@ -86,7 +87,8 @@ router.get('/:id', requireLearner, async (req, res) => {
       return res.status(404).json({ error: 'Текст не найден' });
     res.set('Cache-Control', 'no-store');
     return res.json({
-      ...serialize(passage, false), text: passage.text, segments: splitListeningText(passage.text),
+      ...serialize(passage, false), text: passage.text,
+      segments: listeningAudioSegments(passage.text).map((parts) => parts.join(' ')),
       questions: passage.questions.map((question) => ({
         id: question.id, prompt: question.prompt, options: parseQuestionOptions(question.options),
       })),
@@ -101,11 +103,17 @@ router.get('/:id/audio/:index', requireLearner, audioLimiter, async (req: Reques
     });
     if (!passage?.isActive) return res.status(404).json({ error: 'Текст не найден' });
     const index = Number(req.params.index);
-    const segments = splitListeningText(passage.text);
+    const segments = listeningAudioSegments(passage.text);
     if (!Number.isInteger(index) || index < 0 || index >= segments.length)
       return res.status(404).json({ error: 'Фрагмент не найден' });
-    const result = await getOrCreateAudioWithKey(segments[index], 'passage');
-    return res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(result.audio);
+    const recordings: Buffer[] = [];
+    for (const fragment of segments[index]) {
+      if (res.destroyed) return;
+      recordings.push(await getOrCreateAudio(fragment, 'passage'));
+    }
+    if (res.destroyed) return;
+    const audio = recordings.length === 1 ? recordings[0] : Buffer.from(joinPcmWav(recordings).buffer);
+    return res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(audio);
   } catch { return res.status(502).json({ error: 'Не удалось озвучить текст' }); }
 });
 

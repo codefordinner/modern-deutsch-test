@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { MAX_PASSAGE_LENGTH, MAX_SEGMENT_LENGTH, splitListeningText } from '../services/listening';
 
 test('listening drafts and answer keys are admin-only; learners get server-checked answers', async (t) => {
   const [{ createApp }, { prisma }, { createUserSession, USER_SESSION_COOKIE },
@@ -137,4 +138,70 @@ test('listening drafts and answer keys are admin-only; learners get server-check
   assert.equal((await prisma.listeningPassage.count({
     where: { generationJobs: { some: { id: invalid.id } } },
   })), 0);
+});
+
+test('short sentences and maximum-length audio fit the request budget on cold and warm caches', async (t) => {
+  const [{ createApp }, { prisma }, { createUserSession, USER_SESSION_COOKIE }] = await Promise.all([
+    import('../app'), import('../db'), import('../services/telegramAuth'),
+  ]);
+  const synthesized: string[] = [];
+  const piper = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const { text } = JSON.parse(body);
+    // One PCM sample identifies the exact fragment in the returned recording.
+    const wav = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000', 'hex');
+    wav.writeUInt16LE(synthesized.push(text), 44);
+    res.end(wav);
+  });
+  const server = createServer(createApp());
+  const previousUrl = process.env.PIPER_URL;
+  t.after(async () => {
+    if (previousUrl === undefined) delete process.env.PIPER_URL;
+    else process.env.PIPER_URL = previousUrl;
+    server.close();
+    piper.close();
+    await prisma.$disconnect();
+  });
+  async function listen(app: typeof server) {
+    await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve));
+    const address = app.address();
+    assert.ok(address && typeof address === 'object');
+    return `http://127.0.0.1:${address.port}`;
+  }
+  process.env.PIPER_URL = await listen(piper);
+  const base = `${await listen(server)}/api/listening`;
+  const learner = await prisma.telegramUser.create({ data: { telegramId: `audio-${Date.now()}` } });
+  const headers = { cookie: `${USER_SESSION_COOKIE}=${await createUserSession(learner.id)}` };
+  const short = Array.from({ length: 61 }, (_, i) => `Satz ${i}.`).join(' ');
+  const longest = Array.from({ length: 99 }, (_, i) => String(i).padEnd(99, 'a') + '.').join(' ') + '!!';
+  assert.equal(longest.length, MAX_PASSAGE_LENGTH);
+  for (const text of [short, longest]) {
+    const passage = await prisma.listeningPassage.create({ data: {
+      title: 'Test', level: 'A1', text, isActive: true,
+      questions: { create: { prompt: 'Was?', options: '["a","b","c","d"]', answer: 0, position: 0 } },
+    } });
+    const url = `${base}/${passage.id}`;
+    assert.equal((await fetch(`${url}/audio/0`)).status, 401);
+    const { segments } = await fetch(url, { headers }).then((res) => res.json()) as { segments: string[] };
+    assert.equal(segments.join(' '), text);
+    const fragments = splitListeningText(text);
+    assert.ok(fragments.every((part) => part.length <= MAX_SEGMENT_LENGTH));
+    const before = synthesized.length;
+    for (const cache of ['cold', 'warm']) {
+      const heard: string[] = [];
+      for (const index of segments.keys()) {
+        const response = await fetch(`${url}/audio/${index}`, { headers });
+        assert.equal(response.status, 200, `${cache} cache, segment ${index + 1}`);
+        const recording = Buffer.from(await response.arrayBuffer());
+        assert.equal(recording.readUInt32LE(40), recording.length - 44);
+        for (let offset = 44; offset < recording.length; offset += 2)
+          heard.push(synthesized[recording.readUInt16LE(offset) - 1]);
+      }
+      assert.deepEqual(heard, fragments);
+      assert.equal(heard.join(' '), text);
+      assert.equal(synthesized.length - before, new Set(fragments).size);
+    }
+    assert.ok(segments.length <= 25);
+  }
 });

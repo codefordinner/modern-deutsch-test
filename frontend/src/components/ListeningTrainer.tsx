@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react';
-import { checkListeningAnswers, getListeningAudio, getListeningPassage, getListeningPassages } from '../api/listening';
+import { checkListeningAnswers, getListeningPassage, getListeningPassages } from '../api/listening';
 import type { ListeningPassage } from '../api/listening';
 import { getErrorMessage } from '../api/request';
 import { buildListeningQuiz, formatListeningTime, listeningCompletion, questionCountLabel, remainingListeningQuestions } from '../utils/listening';
-import { joinListeningAudio } from '../utils/listeningAudio';
+import { loadListeningRecording } from '../utils/listeningAudio';
 import type { QuizQuestion } from '../utils/listening';
 import { readListeningProgress, resetListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
 import { SRS_SYNCED_EVENT } from '../utils/srsSync';
@@ -36,15 +36,17 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const audio = useRef<HTMLAudioElement | null>(null);
   const checking = useRef(false);
   const url = useRef<string | null>(null);
-  const generation = useRef(0);
+  const pending = useRef<AbortController | null>(null);
   const passageIdRef = useRef('');
 
   const stop = () => {
-    generation.current++;
+    pending.current?.abort();
+    pending.current = null;
     audio.current?.pause();
     if (url.current) URL.revokeObjectURL(url.current);
     url.current = null;
     if (audio.current) audio.current.removeAttribute('src');
+    setBusy(false);
     setPlaying(false);
     setLoadingAudio(false);
     setCurrentTime(0);
@@ -52,14 +54,20 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     passageIdRef.current = '';
   };
   useEffect(() => {
-    let active = true;
-    const requestGeneration = generation;
+    const list = new AbortController();
+    const requests = pending;
     const media = audio.current;
     const objectUrl = url;
-    void getListeningPassages().then((items) => {
-      if (active) { setPassages(items); setPassageId(items[0]?.id ?? ''); }
-    }).catch((failure) => { if (active) setError(getErrorMessage(failure, 'Не удалось загрузить тексты')); });
-    return () => { active = false; requestGeneration.current++; media?.pause(); if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); };
+    void getListeningPassages(list.signal).then((items) => {
+      if (!list.signal.aborted) { setPassages(items); setPassageId(items[0]?.id ?? ''); }
+    }).catch((failure) => { if (!list.signal.aborted) setError(getErrorMessage(failure, 'Не удалось загрузить тексты')); });
+    return () => {
+      list.abort();
+      requests.current?.abort();
+      requests.current = null;
+      media?.pause();
+      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    };
   }, []);
   useEffect(() => {
     const refresh = () => setProgress(readListeningProgress());
@@ -70,37 +78,27 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const loadRecording = async (id: string, count: number) => {
     const player = audio.current;
     if (!player) return;
-    const current = ++generation.current;
-    player.pause();
-    setPlaying(false);
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    setError('');
     setLoadingAudio(true);
-    setCurrentTime(0);
-    setDuration(0);
-    if (url.current) URL.revokeObjectURL(url.current);
-    url.current = null;
-    player.removeAttribute('src');
     try {
-      const blobs = new Array<Blob>(count);
-      let next = 0;
-      await Promise.all(Array.from({ length: Math.min(3, count) }, async () => {
-        while (next < count && generation.current === current) {
-          const index = next++;
-          blobs[index] = await getListeningAudio(id, index);
-        }
-      }));
-      if (generation.current !== current) return;
-      const blob = await joinListeningAudio(blobs);
-      if (generation.current !== current) return;
+      const blob = await loadListeningRecording(id, count, controller.signal);
+      if (controller.signal.aborted) return;
       url.current = URL.createObjectURL(blob);
       player.src = url.current;
       player.volume = getUISettings().audioVolume;
     } catch (failure) {
-      if (generation.current === current) {
-        generation.current++;
-        setError(getErrorMessage(failure, 'Не удалось воспроизвести текст'));
+      if (controller.signal.aborted) return;
+      controller.abort();
+      setError(getErrorMessage(failure, 'Не удалось воспроизвести текст'));
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
         setLoadingAudio(false);
       }
-    } finally { if (generation.current === current) setLoadingAudio(false); }
+    }
   };
 
   const start = async () => {
@@ -108,11 +106,14 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       setError('Выберите число вопросов от 1 до числа доступных');
       return;
     }
+    stop();
+    const controller = new AbortController();
+    pending.current = controller;
     setBusy(true);
     setError('');
-    stop();
     try {
-      const item = await getListeningPassage(passageId);
+      const item = await getListeningPassage(passageId, controller.signal);
+      if (controller.signal.aborted) return;
       if (!item.segments?.length || !item.questions?.length) throw new Error('Empty passage');
       const available = remainingListeningQuestions(item.questions, progress[item.id]);
       setPassage(item);
@@ -123,9 +124,11 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       setResults(null);
       // Prepare the complete WAV on "start", so the later Play tap can start
       // synchronously even in Safari's stricter user-gesture audio policy.
-      await loadRecording(item.id, item.segments.length);
-    } catch (failure) { setError(getErrorMessage(failure, 'Не удалось начать аудирование')); }
-    finally { setBusy(false); }
+      pending.current = null;
+      void loadRecording(item.id, item.segments.length);
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(getErrorMessage(failure, 'Не удалось начать аудирование'));
+    } finally { if (!controller.signal.aborted) setBusy(false); }
   };
   const closeSession = () => {
     stop();
@@ -149,7 +152,8 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     if (!player) return;
     if (player.ended) player.currentTime = 0;
     if (url.current) {
-      try { await player.play(); } catch { setError('Не удалось воспроизвести текст'); }
+      const source = url.current;
+      try { await player.play(); } catch { if (url.current === source) setError('Не удалось воспроизвести текст'); }
     } else if (passage?.segments?.length) await loadRecording(passage.id, passage.segments.length);
   };
   const check = async () => {
@@ -306,7 +310,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
           </div>
         </fieldset>)}
         {results ? <p className="listening-result-summary" role="status">Правильно: {Object.values(results).filter((result) => result.correct).length} из {quiz.length}</p>
-          : <button type="submit" className="btn-primary" disabled={busy}>Проверить ответы</button>}
+          : <button type="submit" className="btn-primary" disabled={busy || loadingAudio}>Проверить ответы</button>}
       </form>
     </div>}
   </section>;

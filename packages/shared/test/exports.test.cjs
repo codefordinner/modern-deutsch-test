@@ -18,3 +18,19 @@ test('ES module entry exposes the same runtime API', async () => {
     commonjs.mergeSyncData(commonjs.emptySyncData(), commonjs.emptySyncData()),
   );
 });
+
+test('both builds join PCM samples from slices with non-zero byte offsets', async () => {
+  const wav = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000', 'hex');
+  const storage = Buffer.concat([Buffer.alloc(7), wav, wav]);
+  const first = storage.subarray(7, 7 + wav.length);
+  const second = storage.subarray(7 + wav.length);
+  first.writeInt16LE(42, 44);
+  second.writeInt16LE(-42, 44);
+  for (const { joinPcmWav } of [commonjs, await import('@sprachfunke/shared')]) {
+    const result = Buffer.from(joinPcmWav([first, second]));
+    assert.equal(result.readUInt32LE(4), result.length - 8);
+    assert.equal(result.readUInt32LE(40), 4);
+    assert.equal(result.readInt16LE(44), 42);
+    assert.equal(result.readInt16LE(46), -42);
+  }
+});
