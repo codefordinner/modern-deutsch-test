@@ -61,19 +61,20 @@ router.post('/bulk/category', requireAdmin, async (req: Request, res: Response) 
       return res.status(404).json({ error: 'Категория не найдена' });
     }
 
-    let count = 0;
-    for (const chunk of chunked(ids)) {
-      const existing = await prisma.word.findMany({ where: { id: { in: chunk } }, select: { id: true } });
-      await prisma.$transaction(
-        existing.map((w) =>
-          prisma.word.update({
-            where: { id: w.id },
+    const count = await prisma.$transaction(async (tx) => {
+      let updated = 0;
+      for (const chunk of chunked(ids)) {
+        const existing = await tx.word.findMany({ where: { id: { in: chunk } }, select: { id: true } });
+        for (const word of existing) {
+          await tx.word.update({
+            where: { id: word.id },
             data: { category: { connect: { id: categoryId } }, extraCategories: { set: [] } },
-          })
-        )
-      );
-      count += existing.length;
-    }
+          });
+        }
+        updated += existing.length;
+      }
+      return updated;
+    }, { timeout: 120_000 });
     res.json({ success: true, count });
   } catch (error) {
     res.status(500).json({ error: 'Не удалось изменить категорию' });
@@ -87,10 +88,13 @@ router.post('/bulk/part-of-speech', requireAdmin, async (req: Request, res: Resp
     if (!ids) return res.status(400).json({ error: 'Нужен список ids' });
     if (value !== null && !isPartOfSpeech(value)) return res.status(400).json({ error: 'Недопустимая часть речи' });
 
-    let count = 0;
-    for (const chunk of chunked(ids)) {
-      count += (await prisma.word.updateMany({ where: { id: { in: chunk } }, data: { partOfSpeech: value } })).count;
-    }
+    const count = await prisma.$transaction(async (tx) => {
+      let updated = 0;
+      for (const chunk of chunked(ids)) {
+        updated += (await tx.word.updateMany({ where: { id: { in: chunk } }, data: { partOfSpeech: value } })).count;
+      }
+      return updated;
+    });
     res.json({ success: true, count });
   } catch (error) {
     res.status(500).json({ error: 'Не удалось изменить часть речи' });
@@ -102,10 +106,13 @@ router.post('/bulk/delete', requireAdmin, async (req: Request, res: Response) =>
     const ids = readIds(req.body?.ids);
     if (!ids) return res.status(400).json({ error: 'Нужен список ids' });
 
-    let count = 0;
-    for (const chunk of chunked(ids)) {
-      count += (await prisma.word.deleteMany({ where: { id: { in: chunk } } })).count;
-    }
+    const count = await prisma.$transaction(async (tx) => {
+      let deleted = 0;
+      for (const chunk of chunked(ids)) {
+        deleted += (await tx.word.deleteMany({ where: { id: { in: chunk } } })).count;
+      }
+      return deleted;
+    });
     res.json({ success: true, count });
   } catch (error) {
     res.status(500).json({ error: 'Не удалось удалить слова' });
