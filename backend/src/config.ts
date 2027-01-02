@@ -57,8 +57,16 @@ export function parseConfig(env: NodeJS.ProcessEnv) {
     return value;
   }
 
+  function opaque(name: string) {
+    const value = env[name];
+    // Podman secrets may include a final newline. Do not normalize these bytes:
+    // Telegram digests and internal authentication previously used them as-is.
+    if (value !== undefined && value.length === 0) invalid(name, 'задайте непустое значение или уберите переменную');
+    return value;
+  }
+
   function secret(name: string, required: boolean) {
-    const value = optional(name);
+    const value = opaque(name);
     if ((required || value !== undefined) && Buffer.byteLength(value ?? '') < 32) {
       invalid(name, 'нужен отдельный секрет длиной не менее 32 байт');
     }
@@ -106,8 +114,8 @@ export function parseConfig(env: NodeJS.ProcessEnv) {
     sqliteBackupEncryptionKey: encryptionKey('SQLITE_BACKUP_ENCRYPTION_KEY', !!backupDir),
     allowedOrigins,
     statsTimeZone: timeZone(env.STATS_TIMEZONE),
-    hermesWordImportToken: optional('HERMES_WORD_IMPORT_TOKEN'),
-    telegramBotToken: optional('TELEGRAM_BOT_TOKEN'),
+    hermesWordImportToken: opaque('HERMES_WORD_IMPORT_TOKEN'),
+    telegramBotToken: opaque('TELEGRAM_BOT_TOKEN'),
     telegramBotUsername: username,
     telegramAuthPepper: secret('TELEGRAM_AUTH_PEPPER', !!username),
     telegramBotApiSecret: secret('TELEGRAM_BOT_API_SECRET', !!username),

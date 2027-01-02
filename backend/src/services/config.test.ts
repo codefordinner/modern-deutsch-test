@@ -86,3 +86,18 @@ test('enabling backups or Telegram codes requires the corresponding secrets', ()
   assert.equal(settings.telegramBotUsername, 'example_bot');
   assert.equal(settings.sqliteBackupDir, '/backups');
 });
+
+test('Podman secrets with a trailing newline retain their exact bytes', () => {
+  const pepper = `${'p'.repeat(32)}\n`;
+  const botSecret = `${'s'.repeat(32)}\n`;
+  const botToken = 'bot-token\n';
+  const settings = parseConfig({
+    TELEGRAM_BOT_USERNAME: 'example_bot',
+    TELEGRAM_AUTH_PEPPER: pepper,
+    TELEGRAM_BOT_API_SECRET: botSecret,
+    TELEGRAM_BOT_TOKEN: botToken,
+  });
+  assert.equal(settings.telegramAuthPepper, pepper);
+  assert.equal(settings.telegramBotApiSecret, botSecret);
+  assert.equal(settings.telegramBotToken, botToken);
+});
