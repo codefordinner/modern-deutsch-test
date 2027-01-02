@@ -1,11 +1,13 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { config } from '../config';
 
 const PREFIX = 'enc:v1:';
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
 
-function getEncryptionKey(value = process.env.AI_SETTINGS_ENCRYPTION_KEY): Buffer {
-  if (!value || !/^[\da-f]{64}$/i.test(value)) {
+function getEncryptionKey(): Buffer {
+  const value = config.aiSettingsEncryptionKey;
+  if (!value) {
     throw new Error('AI_SETTINGS_ENCRYPTION_KEY_REQUIRED');
   }
   return Buffer.from(value, 'hex');

@@ -1,15 +1,12 @@
 import { prisma } from '../db';
+import { AUDIO_VOICES, config } from '../config';
 
 export const AUDIO_SETTINGS_KEY = 'audioSettings';
 export const AUDIO_KINDS = ['word', 'sentence', 'passage'] as const;
 export type AudioKind = (typeof AUDIO_KINDS)[number];
 export const isAudioKind = (value: unknown): value is AudioKind =>
   typeof value === 'string' && (AUDIO_KINDS as readonly string[]).includes(value);
-export const DEFAULT_AUDIO_VOICE = process.env.PIPER_VOICE || 'de_DE-thorsten-medium';
-
-// The Piper container must have the selected model available. Keep this list
-// deliberately small and explicit instead of accepting arbitrary user input.
-export const AUDIO_VOICES = ['de_DE-thorsten-medium', 'de_DE-thorsten-high'] as const;
+export { AUDIO_VOICES };
 export type AudioVoice = (typeof AUDIO_VOICES)[number];
 
 export interface AudioSettings {
@@ -25,7 +22,7 @@ export interface AudioSettings {
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
-  voice: isAudioVoice(DEFAULT_AUDIO_VOICE) ? DEFAULT_AUDIO_VOICE : 'de_DE-thorsten-medium',
+  voice: config.piperVoice,
   lengthScale: 1,
   noiseScale: 0.667,
   noiseWScale: 0.8,

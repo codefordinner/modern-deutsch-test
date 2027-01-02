@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { execSync } from 'child_process';
 import { createServer as createViteServer } from 'vite';
+import { config, serverOptions } from './backend/src/config';
 import { createApp } from './backend/src/app';
 import { tuneSqlite } from './backend/src/db';
 import { backfillPartOfSpeech } from './backend/src/services/backfillPartOfSpeech';
@@ -14,37 +15,22 @@ import { backfillProgressCounters } from './backend/src/services/learnerProgress
 import { readStored as readAIStoredSettings } from './backend/src/services/aiSettings';
 import { resumeListeningGenerations } from './backend/src/services/listeningGeneration';
 
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = 'file:./dev.db';
-}
-
 function ensureDatabase() {
   try {
-    const dbUrl = process.env.DATABASE_URL || '';
-    if (dbUrl.startsWith('file:')) {
-      const dbPath = decodeURIComponent(dbUrl.replace(/^file:/, '').split('?')[0]);
-      // Prisma resolves SQLite paths relative to backend/prisma/schema.prisma,
-      // not to the process working directory.
-      const resolved = path.resolve(process.cwd(), 'backend', 'prisma', dbPath);
-      const databaseIsEmpty = !fs.existsSync(resolved) || fs.statSync(resolved).size === 0;
-      // Always apply the current schema. Previously this ran only for a new
-      // database, so an existing dev.db never received newly added tables
-      // such as AiErrorLog. The error logger then failed while recording and
-      // its caller intentionally ignored that secondary failure.
-      execSync('npx prisma db push --schema=backend/prisma/schema.prisma --accept-data-loss --skip-generate', {
-        stdio: 'inherit',
-        env: { ...process.env, DATABASE_URL: dbUrl },
-      });
-      if (databaseIsEmpty) {
-        console.log('[db] Initializing SQLite database schema...');
-        try {
-          execSync('npx tsx backend/prisma/seed.ts', {
-            stdio: 'inherit',
-            env: { ...process.env, DATABASE_URL: dbUrl },
-          });
-        } catch (seedErr) {
-          console.warn('[db] Seed warning:', seedErr);
-        }
+    const dbPath = decodeURIComponent(config.databaseUrl.slice(5).split('?')[0]);
+    // Prisma resolves relative paths from the schema directory.
+    const resolved = path.resolve(process.cwd(), 'backend', 'prisma', dbPath);
+    const databaseIsEmpty = !fs.existsSync(resolved) || fs.statSync(resolved).size === 0;
+    const env = { ...process.env, DATABASE_URL: config.databaseUrl };
+    execSync('npx prisma db push --schema=backend/prisma/schema.prisma --accept-data-loss --skip-generate', {
+      stdio: 'inherit', env,
+    });
+    if (databaseIsEmpty) {
+      console.log('[db] Initializing SQLite database schema...');
+      try {
+        execSync('npx tsx backend/prisma/seed.ts', { stdio: 'inherit', env });
+      } catch (seedErr) {
+        console.warn('[db] Seed warning:', seedErr);
       }
     }
   } catch (err) {
@@ -56,17 +42,12 @@ async function startServer() {
   try {
     ensureDatabase();
 
-    const app = createApp();
-    const PORT = Number(process.env.PORT ?? 3000);
-    const HOST = process.env.HOST ?? '0.0.0.0';
-
-    // A single Cloudflare Tunnel proxy is the default in this entry point.
-    const trustProxy = Number(process.env.TRUST_PROXY ?? 1);
-    if (trustProxy > 0) app.set('trust proxy', trustProxy);
+    const { port, host, trustProxy } = serverOptions('combined');
+    const app = createApp(trustProxy);
     app.use('/api', (_req, res) => res.status(404).json({ error: 'API-маршрут не найден' }));
 
     // Serve Vite Dev Server or Production Static Build
-    if (process.env.NODE_ENV !== 'production') {
+    if (!config.production) {
       const vite = await createViteServer({
         server: { middlewareMode: true },
         appType: 'spa',
@@ -81,8 +62,8 @@ async function startServer() {
       });
     }
 
-    app.listen(PORT, HOST, () => {
-      console.log(`Server running on http://${HOST}:${PORT}`);
+    app.listen({ port, host }, () => {
+      console.log(`Server running on http://${host}:${port}`);
       tuneSqlite()
         .catch((error) => console.error('[db] sqlite tuning failed:', error))
         .then(() => {

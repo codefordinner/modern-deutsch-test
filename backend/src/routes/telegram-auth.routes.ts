@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { prisma } from '../db';
+import { config } from '../config';
 import { syncLearnerProgress } from '../services/learnerProgress';
 import { getWordIds } from '../services/wordIdCache';
 import { getReminderPreferences, saveReminderPreferences } from '../services/reminders';
@@ -57,10 +58,10 @@ const asyncRoute = (handler: (req: Request, res: Response) => Promise<unknown>) 
 
 router.get('/config', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const username = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
+  const username = config.telegramBotUsername;
   return res.json({
     required: true,
-    botUrl: username && /^[A-Za-z0-9_]{5,32}$/.test(username) ? `https://t.me/${encodeURIComponent(username)}` : null,
+    botUrl: username ? `https://t.me/${encodeURIComponent(username)}` : null,
   });
 });
 
@@ -78,12 +79,8 @@ router.post('/telegram/mini-app', miniAppLimiter, asyncRoute(async (req, res) =>
 
 router.post('/telegram/challenge', issueLimiter, asyncRoute(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const telegramUsername = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
-  if (
-    !telegramUsername
-    || !/^[A-Za-z0-9_]{5,32}$/.test(telegramUsername)
-    || Buffer.byteLength(process.env.TELEGRAM_AUTH_PEPPER || '') < 32
-  ) {
+  const telegramUsername = config.telegramBotUsername;
+  if (!telegramUsername) {
     return res.status(503).json({ error: 'Вход через Telegram временно не настроен.' });
   }
 

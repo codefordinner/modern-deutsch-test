@@ -1,4 +1,5 @@
 import { prisma } from '../db';
+import { config } from '../config';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
@@ -33,10 +34,9 @@ export async function cleanupExpiredTelegramAuth(): Promise<void> {
 
 /** Optional local SQLite maintenance. Daily backups are encrypted and retain only the seven newest dates. */
 async function backupSqlite(): Promise<void> {
-  const dbUrl = process.env.DATABASE_URL ?? '';
-  const backupDir = process.env.SQLITE_BACKUP_DIR;
-  if (!dbUrl.startsWith('file:') || !backupDir) return;
-  const key = parseSqliteBackupKey(process.env.SQLITE_BACKUP_ENCRYPTION_KEY);
+  const backupDir = config.sqliteBackupDir;
+  if (!backupDir) return;
+  const key = parseSqliteBackupKey(config.sqliteBackupEncryptionKey);
   const targetDir = path.resolve(backupDir);
   await fs.mkdir(targetDir, { recursive: true });
   const date = new Date().toISOString().slice(0, 10);

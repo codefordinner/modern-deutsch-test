@@ -4,17 +4,6 @@ import { describeUserAgent } from './userAgent';
 
 export const MAX_EVENTS = 200_000;
 
-export function statsTimeZone(configured = process.env.STATS_TIMEZONE): string {
-  if (configured) {
-    try {
-      return new Intl.DateTimeFormat('en', { timeZone: configured }).resolvedOptions().timeZone;
-    } catch {
-      // Keep using the server zone if the configured name is invalid.
-    }
-  }
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-}
-
 function localTime(date: Date, timeZone: string) {
   return Temporal.Instant.fromEpochMilliseconds(date.getTime()).toZonedDateTimeISO(timeZone);
 }

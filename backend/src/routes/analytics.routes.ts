@@ -2,7 +2,8 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../db';
 import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
-import { adminStats, learnerHistory, MAX_EVENTS, statsPeriod, statsTimeZone } from '../services/analytics';
+import { adminStats, learnerHistory, MAX_EVENTS, statsPeriod } from '../services/analytics';
+import { config } from '../config';
 import { rateLimit } from 'express-rate-limit';
 import { ANALYTICS_TRAINER_TYPES } from '@sprachfunke/shared';
 
@@ -16,7 +17,7 @@ const analyticsLimiter = rateLimit({
 });
 const EVENT_TYPES = new Set(['visit', 'tab_switch', 'quiz_answer']);
 const TRAINER_TYPES = new Set<string>(ANALYTICS_TRAINER_TYPES);
-const timeZone = statsTimeZone();
+const timeZone = config.statsTimeZone;
 
 // Personal answer history for the learner's progress screen.
 router.get('/progress', requireLearner, async (req: Request, res: Response) => {

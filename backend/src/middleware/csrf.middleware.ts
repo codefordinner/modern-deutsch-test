@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { config } from '../config';
 
 /**
  * CSRF protection for cookie-authenticated requests, done by checking where the
@@ -30,12 +31,6 @@ const parseOrigin = (value: string | undefined): URL | null => {
   }
 };
 
-const allowedOrigins = (): string[] =>
-  (process.env.ALLOWED_ORIGINS ?? '')
-    .split(',')
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
-
 export const requireSameOrigin = (req: Request, res: Response, next: NextFunction) => {
   if (SAFE_METHODS.has(req.method)) return next();
 
@@ -46,7 +41,7 @@ export const requireSameOrigin = (req: Request, res: Response, next: NextFunctio
   const source = parseOrigin(originHeader ?? refererHeader);
   if (source) {
     const hosts = [firstValue(req.headers['x-forwarded-host']), firstValue(req.headers.host)];
-    if (hosts.includes(source.host) || allowedOrigins().includes(source.origin)) return next();
+    if (hosts.includes(source.host) || config.allowedOrigins.includes(source.origin)) return next();
   }
 
   return res.status(403).json({ error: 'Cross-origin request blocked' });

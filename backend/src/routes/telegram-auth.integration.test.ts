@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
+import { config } from '../config';
 
 const headerOrigin = (origin: string) => ({ Origin: origin });
 const cookieValue = (header: string | null, name: string): string => {
@@ -46,19 +47,13 @@ test('Telegram challenge is browser-bound, one-use, and sessions can be revoked'
     botUrl: 'https://t.me/test_sprachfunke_bot',
   });
 
-  const previousCookieSecure = process.env.TELEGRAM_COOKIE_SECURE;
-  process.env.TELEGRAM_COOKIE_SECURE = 'true';
-  let issueResponse: Response;
-  try {
-    issueResponse = await fetch(`${base}/api/learner-auth/telegram/challenge`, {
-      method: 'POST',
-      headers: { ...headerOrigin(base), 'content-type': 'application/json' },
-      body: '{}',
-    });
-  } finally {
-    if (previousCookieSecure === undefined) delete process.env.TELEGRAM_COOKIE_SECURE;
-    else process.env.TELEGRAM_COOKIE_SECURE = previousCookieSecure;
-  }
+  const secure = t.mock.property(config, 'telegramCookieSecure', true);
+  const issueResponse = await fetch(`${base}/api/learner-auth/telegram/challenge`, {
+    method: 'POST',
+    headers: { ...headerOrigin(base), 'content-type': 'application/json' },
+    body: '{}',
+  });
+  secure.mock.restore();
   assert.equal(issueResponse.status, 200);
   assert.match(issueResponse.headers.get('set-cookie') ?? '', /SameSite=None/i);
   assert.match(issueResponse.headers.get('set-cookie') ?? '', /;\s*Secure/i);

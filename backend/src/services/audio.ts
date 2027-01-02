@@ -1,23 +1,21 @@
 import crypto from 'crypto';
+import { config } from '../config';
 import { prisma } from '../db';
 import { readAudioSettings, type AudioSettings, type AudioKind } from './audioSettings';
 import { splitListeningText } from './listening';
 
 export const MAX_AUDIO_TEXT_LENGTH = 10_000;
-const DEFAULT_PIPER_URL = 'http://piper-tts:5000';
 const inFlight = new Map<string, Promise<Buffer>>();
 const AUDIO_DB_RETRIES = 6;
 const AUDIO_DB_RETRY_DELAY_MS = 250;
 const WORD_ATTEMPTS = 2;
-const PIPER_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.PIPER_CONCURRENCY) || 2));
-/** Сколько слов Piper синтезирует одновременно при массовой генерации (CPU-bound, 2 обычно достаточно). */
-const REGEN_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.AUDIO_REGEN_CONCURRENCY) || 2));
+const REGEN_CONCURRENCY = config.audioRegenConcurrency;
 
 // SQLite allows only one writer at a time. Piper generation can stay parallel,
 // but writing several (potentially large) WAV blobs and job updates in parallel
 // makes the Prisma SQLite connector wait for its busy timeout.
 let audioDbWriteQueue: Promise<void> = Promise.resolve();
-let piperSlots = PIPER_CONCURRENCY;
+let piperSlots = config.piperConcurrency;
 const piperWaiters: Array<() => void> = [];
 
 async function withPiperSlot<T>(operation: () => Promise<T>): Promise<T> {
@@ -70,9 +68,9 @@ export async function generateAudioPreview(text: string, settings: AudioSettings
 
 async function generateAudioPreviewUnbounded(text: string, settings: AudioSettings): Promise<Buffer> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Number(process.env.PIPER_TIMEOUT_MS || 30_000));
+  const timer = setTimeout(() => controller.abort(), config.piperTimeoutMs);
   try {
-    const response = await fetch(`${(process.env.PIPER_URL || DEFAULT_PIPER_URL).replace(/\/$/, '')}/synthesize`, {
+    const response = await fetch(`${config.piperUrl}/synthesize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

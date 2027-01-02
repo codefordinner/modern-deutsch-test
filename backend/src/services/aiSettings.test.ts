@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { config } from '../config';
 import { prisma } from '../db';
 import { AI_SETTINGS_KEY, fetchGeminiModels, readAISettings, readStored, writeAISettings } from './aiSettings';
 import { isEncryptedAISettingsApiKey } from './aiSettingsCrypto';
@@ -36,9 +37,8 @@ test('fetchGeminiModels reads every Gemini catalog page', async () => {
   }
 });
 
-test('AI settings migrate legacy plaintext keys and persist new keys encrypted', async () => {
-  const previousKey = process.env.AI_SETTINGS_ENCRYPTION_KEY;
-  process.env.AI_SETTINGS_ENCRYPTION_KEY = 'ab'.repeat(32);
+test('AI settings migrate legacy plaintext keys and persist new keys encrypted', async (t) => {
+  const key = t.mock.property(config, 'aiSettingsEncryptionKey', 'ab'.repeat(32));
   await prisma.setting.deleteMany({ where: { key: AI_SETTINGS_KEY } });
   try {
     const legacyApiKey = 'legacy-gemini-secret-key';
@@ -69,11 +69,9 @@ test('AI settings migrate legacy plaintext keys and persist new keys encrypted',
     row = await prisma.setting.findUniqueOrThrow({ where: { key: AI_SETTINGS_KEY } });
     assert.ok(isEncryptedAISettingsApiKey((JSON.parse(row.value) as { apiKey: string }).apiKey));
 
-    delete process.env.AI_SETTINGS_ENCRYPTION_KEY;
+    key.mock.mockImplementation(undefined);
     await assert.rejects(readStored(), /AI_SETTINGS_ENCRYPTION_KEY_REQUIRED/);
   } finally {
     await prisma.setting.deleteMany({ where: { key: AI_SETTINGS_KEY } });
-    if (previousKey === undefined) delete process.env.AI_SETTINGS_ENCRYPTION_KEY;
-    else process.env.AI_SETTINGS_ENCRYPTION_KEY = previousKey;
   }
 });

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { config } from '../../config';
 import { AI_SETTINGS_KEY, writeAISettings } from '../aiSettings';
 import { prisma } from '../../db';
 import { detectRequiredCases } from './words';
 
-test('detectRequiredCases accepts a mocked Gemini response', async () => {
-  const previousEncryptionKey = process.env.AI_SETTINGS_ENCRYPTION_KEY;
+test('detectRequiredCases accepts a mocked Gemini response', async (t) => {
+  t.mock.property(config, 'aiSettingsEncryptionKey', 'cd'.repeat(32));
   const originalFetch = globalThis.fetch;
-  process.env.AI_SETTINGS_ENCRYPTION_KEY = 'cd'.repeat(32);
   try {
     await prisma.setting.deleteMany({ where: { key: AI_SETTINGS_KEY } });
     await writeAISettings({
@@ -25,7 +25,5 @@ test('detectRequiredCases accepts a mocked Gemini response', async () => {
   } finally {
     globalThis.fetch = originalFetch;
     await prisma.setting.deleteMany({ where: { key: AI_SETTINGS_KEY } });
-    if (previousEncryptionKey === undefined) delete process.env.AI_SETTINGS_ENCRYPTION_KEY;
-    else process.env.AI_SETTINGS_ENCRYPTION_KEY = previousEncryptionKey;
   }
 });

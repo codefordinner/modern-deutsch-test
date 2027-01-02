@@ -1,9 +1,8 @@
 import { prisma } from '../db';
+import { config } from '../config';
 
-const configuredLearnerCap = Number(process.env.AI_DAILY_LEARNER_CAP ?? 50);
-const LEARNER_DAILY_CAP = Number.isFinite(configuredLearnerCap) && configuredLearnerCap > 0 ? Math.floor(configuredLearnerCap) : 50;
-const configuredGlobalCap = Number(process.env.AI_DAILY_GLOBAL_CAP ?? process.env.AI_DAILY_CHECK_CAP ?? 500);
-const GLOBAL_DAILY_CAP = Number.isFinite(configuredGlobalCap) && configuredGlobalCap > 0 ? Math.floor(configuredGlobalCap) : 500;
+const LEARNER_DAILY_CAP = config.aiDailyLearnerCap;
+const GLOBAL_DAILY_CAP = config.aiDailyGlobalCap;
 const GLOBAL_USER_ID = '__global__';
 
 const localDay = (date: Date): string => {

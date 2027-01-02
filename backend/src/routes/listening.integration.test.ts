@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { config } from '../config';
 import { MAX_PASSAGE_LENGTH, MAX_SEGMENT_LENGTH, splitListeningText } from '../services/listening';
 
 test('listening drafts and answer keys are admin-only; learners get server-checked answers', async (t) => {
@@ -155,10 +156,7 @@ test('short sentences and maximum-length audio fit the request budget on cold an
     res.end(wav);
   });
   const server = createServer(createApp());
-  const previousUrl = process.env.PIPER_URL;
   t.after(async () => {
-    if (previousUrl === undefined) delete process.env.PIPER_URL;
-    else process.env.PIPER_URL = previousUrl;
     server.close();
     piper.close();
     await prisma.$disconnect();
@@ -169,7 +167,7 @@ test('short sentences and maximum-length audio fit the request budget on cold an
     assert.ok(address && typeof address === 'object');
     return `http://127.0.0.1:${address.port}`;
   }
-  process.env.PIPER_URL = await listen(piper);
+  t.mock.property(config, 'piperUrl', await listen(piper));
   const base = `${await listen(server)}/api/listening`;
   const learner = await prisma.telegramUser.create({ data: { telegramId: `audio-${Date.now()}` } });
   const headers = { cookie: `${USER_SESSION_COOKIE}=${await createUserSession(learner.id)}` };

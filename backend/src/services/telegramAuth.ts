@@ -1,25 +1,19 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { prisma } from '../db';
+import { config } from '../config';
 
 export const USER_SESSION_COOKIE = 'learner_session';
 export const CHALLENGE_COOKIE = 'telegram_challenge';
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-const getPepper = () => process.env.TELEGRAM_AUTH_PEPPER || '';
 const keyedDigest = (value: string) => {
-  const pepper = getPepper();
-  if (Buffer.byteLength(pepper) < 32) throw new Error('TELEGRAM_AUTH_PEPPER must contain at least 32 bytes');
+  const pepper = config.telegramAuthPepper;
+  if (!pepper) throw new Error('TELEGRAM_AUTH_PEPPER is required for login codes');
   return createHmac('sha256', pepper).update(value).digest('hex');
 };
-export const getSessionTtlSeconds = () => {
-  const configured = Number(process.env.TELEGRAM_SESSION_TTL_SECONDS || SESSION_TTL_SECONDS);
-  return Number.isSafeInteger(configured) && configured >= 60 && configured <= 90 * 24 * 60 * 60
-    ? configured
-    : SESSION_TTL_SECONDS;
-};
+export const getSessionTtlSeconds = () => config.telegramSessionTtlSeconds;
 
 export const createOpaqueToken = (bytes = 32) => randomBytes(bytes).toString('base64url');
 export const digestSessionToken = (token: string) => digest(token);
@@ -39,17 +33,14 @@ export const normalizeTelegramUsername = (value: unknown): string | null =>
 
 export const telegramUserFromInitData = (
   initData: unknown,
-  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  botToken = config.telegramBotToken,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): { telegramId: string; username: string | null } | null => {
   if (typeof initData !== 'string' || initData.length > 16_384 || !botToken) return null;
   const params = new URLSearchParams(initData);
   const receivedHash = params.get('hash');
   const authDate = Number(params.get('auth_date'));
-  const configuredAge = Number(process.env.TELEGRAM_INIT_DATA_MAX_AGE_SECONDS || 300);
-  const maxAgeSeconds = Number.isSafeInteger(configuredAge) && configuredAge >= 60 && configuredAge <= 86_400
-    ? configuredAge
-    : 300;
+  const maxAgeSeconds = config.telegramInitDataMaxAgeSeconds;
   if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) return null;
   if (!Number.isSafeInteger(authDate) || authDate > nowSeconds + 30 || nowSeconds - authDate > maxAgeSeconds) return null;
 
@@ -91,13 +82,11 @@ export const getCookies = (req: Request, name: string): string[] => {
 };
 
 export const shouldUseSecureTelegramCookies = (req: Request): boolean => {
-  const configuredSecure = process.env.TELEGRAM_COOKIE_SECURE;
-  return configuredSecure === 'true'
-    || (configuredSecure !== 'false' && (
-      process.env.NODE_ENV === 'production'
-      || req.secure
-      || String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https'
-    ));
+  return config.telegramCookieSecure ?? (
+    config.production
+    || req.secure
+    || String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https'
+  );
 };
 
 const cookieOptions = (req: Request, maxAgeSeconds: number) => {

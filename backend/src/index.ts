@@ -1,3 +1,4 @@
+import { serverOptions } from './config';
 import { createApp } from './app';
 import { tuneSqlite } from './db';
 import { backfillPartOfSpeech } from './services/backfillPartOfSpeech';
@@ -9,17 +10,11 @@ import { backfillProgressCounters } from './services/learnerProgress';
 import { readStored as readAIStoredSettings } from './services/aiSettings';
 import { resumeListeningGenerations } from './services/listeningGeneration';
 
-const PORT = process.env.PORT || 3001;
+const { port, host, trustProxy } = serverOptions('backend');
+const app = createApp(trustProxy);
 
-// Backend behind nginx and Cloudflare Tunnel: trust both proxy hops. Override
-// TRUST_PROXY when the deployment has a different topology.
-const trustProxy = Number(process.env.TRUST_PROXY ?? 2);
-
-const app = createApp();
-if (trustProxy > 0) app.set('trust proxy', trustProxy);
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen({ port, host }, () => {
+  console.log(`Server running on port ${port}`);
   // WAL + busy_timeout first, then the startup data fixes and the audio job.
   tuneSqlite()
     .catch((error) => console.error('[db] sqlite tuning failed:', error))

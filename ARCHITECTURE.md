@@ -12,9 +12,10 @@
 ├─ backend/
 │  ├─ prisma/schema.prisma   Category, Word, Picture, PictureDescriptionHistory, AnalyticsEvent, Setting, AiDailyUsage, AiErrorLog, AiBulkJob, ListeningPassage, ListeningQuestion, ListeningGenerationJob, AudioCache, AudioRegenerationJob, LearnerProgress, ReminderSettings, TelegramUser, TelegramChallenge, UserSession (SQLite)
 │  ├─ prisma/seed.ts         стартовые категории/слова (только в пустую БД)
-│  ├─ entrypoint.sh          prisma db push → node dist/index.js
+│  ├─ entrypoint.sh          scripts/applySchema.js (проверка окружения → prisma db push) → node dist/index.js
 │  └─ src/
 │     ├─ index.ts            отдельный запуск бэкенда (порт 3001, за nginx)
+│     ├─ config.ts           проверка окружения и параметры запуска обоих серверов
 │     ├─ api.ts              сборка роутера /api (порядок монтирования важен)
 │     ├─ db.ts               PrismaClient
 │     ├─ middleware/         auth (Telegram session cookie), csrf (Origin/Referer), normalizeWordBody
@@ -68,36 +69,38 @@
 - Галочка синхронизации категорий в настройках слов, глаголов и артиклей хранится в `trainerPrefs.syncCategories` (по умолчанию выключена). При включении выбор текущего тренажёра применяется ко всем трём; дальнейшие изменения категорий общие. Тренажёры без выбора категорий не затрагиваются.
 
 ## Переменные окружения
-См. `.env.example`. Приложение `.env` само не читает — передавайте переменные окружением (docker, `node --env-file`).
+См. `.env.example`. Приложение `.env` само не читает — передавайте переменные окружением (docker, `node --env-file`). `backend/src/config.ts` проверяет окружение при загрузке процесса. При ошибке до применения схемы и открытия порта выводятся имя переменной и требование к ней без исходного значения. После изменения настроек перезапустите сервер.
 
 | Переменная | Назначение | По умолчанию |
 |---|---|---|
+| `NODE_ENV` | `production` включает раздачу статики в `server.ts` и защищённые cookie | не задан |
 | `DATABASE_URL` | SQLite | `file:./dev.db` |
-| `ALLOWED_ORIGINS` | доп. Origin для CSRF, через запятую | пусто |
-| `TRUST_PROXY` | число доверенных прокси перед приложением | `backend/`: 2 (nginx + Cloudflare Tunnel); `server.ts`: 1 (один tunnel) |
+| `ALLOWED_ORIGINS` | дополнительные HTTP(S) Origin для CSRF через запятую, без путей и учётных данных | пусто |
+| `TRUST_PROXY` | целое число доверенных прокси перед приложением, 0 отключает доверие | `backend/`: 2 (nginx + Cloudflare Tunnel); `server.ts`: 1 (один tunnel) |
 | `STATS_TIMEZONE` | часовой пояс «дня» в статистике | часовой пояс сервера |
 | `HERMES_WORD_IMPORT_TOKEN` | Bearer-токен локального endpoint `/api/internal/word-import` | не задан (endpoint выключен) |
 | `TELEGRAM_BOT_TOKEN` | Telegram Bot API token для проверки Mini App initData и работы общего Sprachfunke-бота | не задан |
-| `TELEGRAM_BOT_USERNAME` | публичный username общего Sprachfunke-бота без `@` | не задан |
-| `TELEGRAM_BOT_API_SECRET` | отдельная runtime-аутентификация bot → backend; не bot token | не задан |
-| `TELEGRAM_AUTH_PEPPER` | HMAC pepper для digest кодов и browser binding | не задан |
-| `TELEGRAM_INIT_DATA_MAX_AGE_SECONDS` | максимальный возраст Mini App initData | `300` |
-| `TELEGRAM_SESSION_TTL_SECONDS` | срок сессии ученика в секундах | `2592000` |
+| `TELEGRAM_BOT_USERNAME` | имя бота включает вход по коду; нужны оба секрета ниже | не задан |
+| `TELEGRAM_BOT_API_SECRET` | отдельный секрет bot → backend, минимум 32 байта | не задан |
+| `TELEGRAM_AUTH_PEPPER` | HMAC pepper для кодов и привязки браузера, минимум 32 байта | не задан |
+| `TELEGRAM_INIT_DATA_MAX_AGE_SECONDS` | максимальный возраст Mini App initData (60–86400 с) | `300` |
+| `TELEGRAM_SESSION_TTL_SECONDS` | срок сессии ученика (60–7776000 с) | `2592000` |
 | `TELEGRAM_COOKIE_SECURE` | настройка `Secure` для ученических cookie за HTTPS tunnel | автоматически в production и для HTTPS; `false` — только для локального HTTP |
-| `PORT` | порт отдельного backend | 3001 (`server.ts` — всегда 3000) |
+| `PORT` | порт HTTP-сервера (1–65535) | `backend/`: 3001; `server.ts`: 3000 |
+| `HOST` | IP-адрес или имя хоста без порта | `backend/`: все интерфейсы (выбор Node.js); `server.ts`: `0.0.0.0` |
 | `PIPER_URL` | URL Piper в Podman-сети | `http://piper-tts:5000` |
- | `PIPER_VOICE` | голос Piper по умолчанию | `de_DE-thorsten-medium` |
-| `PIPER_TIMEOUT_MS` | таймаут генерации WAV | `30000` |
-| `PIPER_CONCURRENCY` | общий лимит одновременных запросов Piper | `2` |
+| `PIPER_VOICE` | голос Piper: `de_DE-thorsten-medium` или `de_DE-thorsten-high` | `de_DE-thorsten-medium` |
+| `PIPER_TIMEOUT_MS` | таймаут генерации WAV (1–2147483647 мс) | `30000` |
+| `PIPER_CONCURRENCY` | общий лимит одновременных запросов Piper (1–8) | `2` |
 | `AUDIO_REGEN_CONCURRENCY` | параллельность массовой регенерации аудио (1–8) | `2` |
-| `AI_QUEUE_CONCURRENCY` | число одновременных запросов Gemini | `2` |
+| `AI_QUEUE_CONCURRENCY` | число одновременных запросов Gemini (2–8) | `2` |
 | `AI_DAILY_LEARNER_CAP` | дневной лимит платных AI-запросов на одного ученика | `50` |
-| `AI_DAILY_GLOBAL_CAP` | общий дневной лимит платных AI-запросов | `500` |
+| `AI_DAILY_GLOBAL_CAP` | общий дневной лимит платных AI-запросов; при отсутствии читается старое имя `AI_DAILY_CHECK_CAP` | `500` |
 | `SQLITE_BACKUP_DIR` | каталог ежедневных SQLite-бэкапов; сохраняются 7 последних шифрованных файлов, Litestream настраивается отдельно | не задан (бэкапы выключены) |
 | `SQLITE_BACKUP_ENCRYPTION_KEY` | обязательный для бэкапов ключ AES-256-GCM (64 hex-символа), создать `openssl rand -hex 32`; хранить отдельно от бэкапов | не задан |
 | `AI_SETTINGS_ENCRYPTION_KEY` | ключ AES-256-GCM для Gemini API-ключа в БД (64 hex-символа); создать `openssl rand -hex 32`, хранить отдельно от БД и бэкапов | не задан; без него сохранённый ключ не используется |
 
-Пустое значение (`TRUST_PROXY=`) не равно «не задано» — оно превращается в 0. Необязательные переменные не оставляйте пустыми.
+Необязательные переменные можно опустить. Пустое значение числового параметра, например `TRUST_PROXY=`, останавливает запуск. Дневные лимиты ИИ — положительные целые числа. Сервер запускается и без Telegram, ИИ и бэкапов; доступ к тренажёрам по-прежнему требует входа. Для проверки Mini App достаточно `TELEGRAM_BOT_TOKEN`.
 
 ## Backend
 - Express 5: JSON-лимит 100 КБ по умолчанию, 1 МБ для авторизованных bulk-действий со словами, 6 МБ для импорта/картинок, 20 МБ для авторизованного полного SRS-снимка. Эти крупные тела разбираются только после проверки сессии (или токена внутреннего импорта); nginx задаёт такие же пределы.

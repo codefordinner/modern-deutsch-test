@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminStats, learnerHistory, statsPeriod, statsTimeZone } from './analytics';
+import { adminStats, learnerHistory, statsPeriod } from './analytics';
 
 const answer = (time: string, learnerId = 'a', isCorrect = true) => ({
   timestamp: new Date(time), learnerId, isCorrect, eventType: 'quiz_answer', trainerType: 'words', userAgent: null,
@@ -73,8 +73,4 @@ test('the event cap only flags missing events, including in a partial first week
   assert.equal(partial.totals.answers, 1);
   assert.equal(partial.totals.returningLearners, 0);
   assert.equal(partial.daily[0].answers, 0);
-});
-
-test('unknown time zones fall back to the server zone', () => {
-  assert.equal(statsTimeZone('invalid/zone'), Intl.DateTimeFormat().resolvedOptions().timeZone);
 });

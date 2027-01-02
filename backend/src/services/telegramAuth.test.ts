@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { config } from '../config';
 import {
   createLoginCode,
   digestChallengeCode,
@@ -43,8 +44,8 @@ test('rejects tampered, expired, future and malformed Mini App initData', () => 
   assert.equal(telegramUserFromInitData('not-init-data', 'test-bot-token', now), null);
 });
 
-test('generates six-digit codes including leading zeroes and stores keyed digests', () => {
-  process.env.TELEGRAM_AUTH_PEPPER = 'test-only-pepper-with-enough-entropy-0123456789';
+test('generates six-digit codes including leading zeroes and stores keyed digests', (t) => {
+  t.mock.property(config, 'telegramAuthPepper', 'test-only-pepper-with-enough-entropy-0123456789');
   const code = createLoginCode();
   assert.match(code, /^\d{6}$/);
   assert.match(digestChallengeCode(code), /^[a-f0-9]{64}$/);
@@ -58,20 +59,11 @@ test('reads every valid duplicate cookie and skips malformed values', () => {
   assert.deepEqual(getCookies(request, 'learner_session'), ['old-token', 'new token']);
 });
 
-test('uses secure Telegram cookies by default in production behind an HTTP-terminating proxy', () => {
-  const originalNodeEnv = process.env.NODE_ENV;
-  const originalSecureSetting = process.env.TELEGRAM_COOKIE_SECURE;
-  process.env.NODE_ENV = 'production';
-  delete process.env.TELEGRAM_COOKIE_SECURE;
-  try {
-    const request = { secure: false, headers: { 'x-forwarded-proto': 'http' } } as unknown as Request;
-    assert.equal(shouldUseSecureTelegramCookies(request), true);
-    process.env.TELEGRAM_COOKIE_SECURE = 'false';
-    assert.equal(shouldUseSecureTelegramCookies(request), false);
-  } finally {
-    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = originalNodeEnv;
-    if (originalSecureSetting === undefined) delete process.env.TELEGRAM_COOKIE_SECURE;
-    else process.env.TELEGRAM_COOKIE_SECURE = originalSecureSetting;
-  }
+test('uses secure Telegram cookies by default in production behind an HTTP-terminating proxy', (t) => {
+  t.mock.property(config, 'production', true);
+  const secure = t.mock.property(config, 'telegramCookieSecure', undefined);
+  const request = { secure: false, headers: { 'x-forwarded-proto': 'http' } } as unknown as Request;
+  assert.equal(shouldUseSecureTelegramCookies(request), true);
+  secure.mock.mockImplementation(false);
+  assert.equal(shouldUseSecureTelegramCookies(request), false);
 });

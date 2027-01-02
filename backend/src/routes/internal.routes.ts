@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../db';
+import { config } from '../config';
 import { generateWordFill } from '../services/aiSettings';
 import { recordAIError } from '../services/aiErrorLog';
 import { isPartOfSpeech } from '../services/partOfSpeech';
@@ -11,7 +12,7 @@ import { markReminderSent, snoozeReminder, takeDueReminders } from '../services/
 
 const router = Router();
 export const requireHermesToken = (req: Request, res: Response, next: NextFunction) => {
-  const configured = process.env.HERMES_WORD_IMPORT_TOKEN;
+  const configured = config.hermesWordImportToken;
   const header = req.headers.authorization;
   const supplied = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : '';
 
@@ -76,11 +77,11 @@ router.post('/word-import', requireHermesToken, async (req, res) => {
 });
 
 const requireTelegramBotSecret = (req: Request, res: Response, next: NextFunction) => {
-  const configured = process.env.TELEGRAM_BOT_API_SECRET;
+  const configured = config.telegramBotApiSecret;
   const supplied = req.headers['x-telegram-bot-secret'];
   const expected = Buffer.from(configured || '');
   const actual = Buffer.from(typeof supplied === 'string' ? supplied : '');
-  if (!configured || expected.length < 32 || expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+  if (!configured || expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
     return res.status(401).json({ error: 'Недействительные внутренние учётные данные' });
   }
   return next();

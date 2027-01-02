@@ -1,8 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = 'file:./dev.db';
-}
+import { config } from './config';
 
 /**
  * SQLite допускает одного писателя. Чтобы запросы не падали с
@@ -11,7 +8,6 @@ if (!process.env.DATABASE_URL) {
  * действуют на все запросы. Параметры из DATABASE_URL имеют приоритет.
  */
 function withSqliteParams(url: string): string {
-  if (!url.startsWith('file:')) return url;
   const [base, query = ''] = url.split('?');
   const params = new URLSearchParams(query);
   if (!params.has('connection_limit')) params.set('connection_limit', '1');
@@ -20,7 +16,7 @@ function withSqliteParams(url: string): string {
   return `${base}?${params.toString()}`;
 }
 
-export const prisma = new PrismaClient({ datasourceUrl: withSqliteParams(process.env.DATABASE_URL) });
+export const prisma = new PrismaClient({ datasourceUrl: withSqliteParams(config.databaseUrl) });
 
 /**
  * WAL: читатели не блокируют писателя и наоборот (раньше чтение WAV-blob'ов
@@ -28,7 +24,6 @@ export const prisma = new PrismaClient({ datasourceUrl: withSqliteParams(process
  * Вызывайте один раз при старте.
  */
 export async function tuneSqlite(): Promise<void> {
-  if (!(process.env.DATABASE_URL ?? '').startsWith('file:')) return;
   await prisma.$queryRawUnsafe('PRAGMA journal_mode = WAL');
   await prisma.$queryRawUnsafe('PRAGMA busy_timeout = 60000');
   await prisma.$queryRawUnsafe('PRAGMA synchronous = NORMAL');

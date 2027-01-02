@@ -10,11 +10,10 @@ import { invalidateWordIdCache } from './services/wordIdCache';
  * points (server.ts for dev / single-process and index.ts for the Docker image),
  * so middleware, body limits, mount paths and the error handler can't drift apart.
  */
-export function createApp() {
+export function createApp(trustProxy = 0) {
   const app = express();
+  if (trustProxy > 0) app.set('trust proxy', trustProxy);
 
-  // TRUST_PROXY is configured by the caller BEFORE createApp, because each entry
-  // point has a different default (0 for server.ts, 1 behind nginx in index.ts).
   // Large payloads are confined to the routes that accept bulk imports or
   // base64-encoded pictures; unrelated API requests keep Express's small limit.
   app.use('/api/internal/telegram/confirm', express.json({ limit: '1kb' }));

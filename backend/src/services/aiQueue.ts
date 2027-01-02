@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { config } from '../config';
 import { AIServiceError, normalizeAIError, recordAIError } from './aiErrorLog';
 import { wasAIErrorLogged } from './aiErrorState';
 
@@ -34,10 +35,7 @@ const listeners = new Set<(snapshot: AIQueueItem[]) => void>();
 const MAX_HISTORY = 100;
 let active = 0;
 let starting = 0;
-const configuredConcurrency = Number(process.env.AI_QUEUE_CONCURRENCY ?? 2);
-const CONCURRENCY = Number.isFinite(configuredConcurrency)
-  ? Math.max(2, Math.min(8, Math.floor(configuredConcurrency)))
-  : 2;
+const CONCURRENCY = config.aiQueueConcurrency;
 const DEFAULT_REQUESTS_PER_MINUTE = 10;
 let requestsPerMinute = DEFAULT_REQUESTS_PER_MINUTE;
 const requestStarts: number[] = [];
