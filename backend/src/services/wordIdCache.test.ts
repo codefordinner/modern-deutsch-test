@@ -39,6 +39,24 @@ test('an in-flight load cannot overwrite IDs after invalidation', async () => {
   assert.equal(calls, 2);
 });
 
+test('detached callers share one retry when the cache is invalidated during a load', async () => {
+  let calls = 0;
+  const { get: getWordIds, invalidate } = createWordIdCache(async () => {
+    calls += 1;
+    return calls === 1 ? ['kept', 'deleted'] : ['kept'];
+  });
+
+  const first = getWordIds();
+  const second = getWordIds();
+  invalidate();
+
+  for (const ids of await Promise.all([first, second])) {
+    assert.deepEqual([...ids], ['kept']);
+  }
+  assert.deepEqual([...await getWordIds()], ['kept']);
+  assert.equal(calls, 2);
+});
+
 test('reloads IDs after the cache TTL expires', async () => {
   let calls = 0;
   const cache = createWordIdCache(async () => [`load-${++calls}`], 5);

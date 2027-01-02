@@ -6,12 +6,11 @@ export function createWordIdCache(load: () => Promise<Iterable<string>>, ttlMs =
   let generation = 0;
   let pending: { generation: number; promise: Promise<Set<string>> } | undefined;
 
-  return {
-    async get(): Promise<ReadonlySet<string>> {
-      if (cachedIds && Date.now() - cachedAt < ttlMs) return cachedIds;
-      const currentGeneration = generation;
-      if (pending?.generation !== currentGeneration) {
-        const request = load()
+  async function get(): Promise<ReadonlySet<string>> {
+    if (cachedIds && Date.now() - cachedAt < ttlMs) return cachedIds;
+    const currentGeneration = generation;
+    if (pending?.generation !== currentGeneration) {
+      const request = load()
         .then((ids) => {
           const result = new Set(ids);
           if (generation === currentGeneration) {
@@ -23,11 +22,14 @@ export function createWordIdCache(load: () => Promise<Iterable<string>>, ttlMs =
         .finally(() => {
           if (pending?.generation === currentGeneration) pending = undefined;
         });
-        pending = { generation: currentGeneration, promise: request };
-      }
-      const result = await pending.promise;
-      return generation === currentGeneration ? result : this.get();
-    },
+      pending = { generation: currentGeneration, promise: request };
+    }
+    const result = await pending.promise;
+    return generation === currentGeneration ? result : get();
+  }
+
+  return {
+    get,
     invalidate(): void {
       generation += 1;
       cachedIds = undefined;
