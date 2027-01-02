@@ -36,7 +36,7 @@ export interface ListeningGeneration {
   createdAt: string;
   updatedAt: string;
 }
-export const getListeningPassages = () => request<ListeningPassage[]>('/listening', { auth: true });
+export const getListeningPassages = (signal?: AbortSignal) => request<ListeningPassage[]>('/listening', { auth: true, signal });
 export const getListeningPassage = (id: string) => request<ListeningPassage>(`/listening/${encodeURIComponent(id)}`, { auth: true });
 export const getListeningAudio = (id: string, index: number) =>
   request<Blob>(`/listening/${encodeURIComponent(id)}/audio/${index}`, { auth: true, responseType: 'blob' });

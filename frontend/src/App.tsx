@@ -6,7 +6,8 @@ import { trackEvent } from './api/analytics';
 import { isTelegramMiniAppHash, tabHref, useHashRoute } from './hooks/useHashRoute';
 import { useServiceWorkerUpdates } from './hooks/useServiceWorkerUpdates';
 import { useScores } from './hooks/useScores';
-import { useSrsWeightsSync } from './hooks/useSrsWeightsSync';
+import { QueryStoreContext } from './api/queryCache';
+import { QueryStore } from './api/queryStore';
 import { useSrsSync } from './hooks/useSrsSync';
 import { getSyncStatus, hasSeenLearnerOnboarding, markLearnerOnboardingSeen, prepareLearnerSyncUser, setLearnerSyncUser, syncNow } from './utils/srsSync';
 import { clearAccountTrainerSettings, hasAccountTrainerSettings } from './utils/trainerSettingsStore';
@@ -22,15 +23,15 @@ import {
   loginWithMiniApp,
   logoutLearner,
 } from './api/telegramAuth';
-import { ApiError, getErrorMessage, UNAUTHORIZED_EVENT } from './api/request';
+import { advanceApiSession, ApiError, getErrorMessage, UNAUTHORIZED_EVENT } from './api/request';
 import type { LearnerSession } from './api/telegramAuth';
 import { clearPictureProgress } from './utils/pictureProgress';
 import { clearDictionaryCache } from './utils/dictionaryCache';
 
 function AppContent() {
-  useServiceWorkerUpdates();
   const activeTab = useHashRoute();
-  const [learner, setLearner] = useState<LearnerSession['user'] | null>(null);
+  const [learner, setLearner] = useState<(LearnerSession['user'] & { queries: QueryStore }) | null>(null);
+  useServiceWorkerUpdates(learner?.queries);
   const [authRequired, setAuthRequired] = useState(true);
   const [authLoading, setAuthLoading] = useState(true);
   const [authUnavailable, setAuthUnavailable] = useState(false);
@@ -53,7 +54,9 @@ function AppContent() {
   });
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const clearSessionClientData = useCallback(async () => {
-    await clearDictionaryCache();
+    advanceApiSession();
+    learner?.queries.dispose();
+    setLearner(null);
     clearAccountTrainerSettings(learner?.id);
     resetAccountStudyPrefs();
     try {
@@ -63,7 +66,8 @@ function AppContent() {
       // Session data will not persist when browser storage is unavailable.
     }
     clearPictureProgress();
-  }, [learner?.id]);
+    await clearDictionaryCache();
+  }, [learner]);
   const closeOnboarding = () => {
     markLearnerOnboardingSeen();
     setIsOnboardingOpen(false);
@@ -71,6 +75,7 @@ function AppContent() {
   };
 
   const handleLearnerAuthenticated = useCallback(async (user: LearnerSession['user']) => {
+    advanceApiSession();
     prepareLearnerSyncUser(user.id);
     setLearnerSyncUser(user.id);
     // Hydrate account-owned trainer preferences before any trainer is mounted.
@@ -80,7 +85,7 @@ function AppContent() {
       throw new Error(status.state === 'error' ? status.message : 'Не удалось загрузить настройки аккаунта.');
     }
     setIsOnboardingOpen(!hasSeenLearnerOnboarding());
-    setLearner(user);
+    setLearner({ ...user, queries: new QueryStore() });
     setAuthUnavailable(false);
     setAuthError('');
     setAuthLoading(false);
@@ -160,7 +165,6 @@ function AppContent() {
   useEffect(() => {
     const handleUnauthorized = () => {
       void clearSessionClientData();
-      setLearner(null);
       setAuthRequired(true);
       setAuthUnavailable(false);
       setAuthError('Сеанс завершён. Войдите снова, чтобы продолжить.');
@@ -175,7 +179,6 @@ function AppContent() {
       await syncNow();
       await logoutLearner();
       await clearSessionClientData();
-      setLearner(null);
     } catch (error) {
       setLogoutError(getErrorMessage(error, 'Не удалось завершить сеанс. Попробуйте ещё раз.'));
     }
@@ -183,9 +186,6 @@ function AppContent() {
 
   const { recordAnswer } = useScores();
   const scoredTab: ScoredTab | null = getTabDefinition(activeTab).scored ? activeTab as ScoredTab : null;
-
-  // Leitner box probabilities configured by the admin (defaults until loaded).
-  useSrsWeightsSync();
 
   // Keeps SRS progress in step with the learner's other devices through their Telegram account.
   useSrsSync(learner?.id ?? null);
@@ -293,16 +293,18 @@ function AppContent() {
       />
 
        <main className="app-container" id="main" tabIndex={-1}>
+          <QueryStoreContext key={learner?.id} value={learner?.queries ?? null}>
             <TrainerContent
-                activeTab={activeTab}
-                learnerId={learner?.id ?? null}
-               onAnswer={handleAnswer}
-                profileProps={{
-                  isAdmin: Boolean(learner?.isAdmin),
-                  onLogout: () => { void handleLearnerLogout(); },
-                 hideLogout: isMiniApp,
+              activeTab={activeTab}
+              learnerId={learner?.id ?? null}
+              onAnswer={handleAnswer}
+              profileProps={{
+                isAdmin: Boolean(learner?.isAdmin),
+                onLogout: () => { void handleLearnerLogout(); },
+                hideLogout: isMiniApp,
               }}
             />
+          </QueryStoreContext>
        </main>
 
       {isOnboardingOpen && <OnboardingModal onClose={closeOnboarding} />}

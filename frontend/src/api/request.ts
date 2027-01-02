@@ -1,6 +1,12 @@
 /** Dispatched on `window` when an authenticated API request returns 401. */
 export const UNAUTHORIZED_EVENT = 'api:unauthorized';
 
+// Uncached requests may still be reading a response when the user logs in again.
+let sessionGeneration = 0;
+export function advanceApiSession() {
+  sessionGeneration++;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -44,6 +50,7 @@ export async function request<T>(path: string, {
   signal,
   keepalive = false,
 }: RequestOptions = {}): Promise<T> {
+  const generation = sessionGeneration;
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const serialized = body === undefined ? undefined : JSON.stringify(body);
@@ -85,7 +92,9 @@ export async function request<T>(path: string, {
   }
 
   if (!res.ok) {
-    if (res.status === 401 && auth) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    if (res.status === 401 && auth && !signal?.aborted && generation === sessionGeneration) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
     const serverMessage = (data as { error?: unknown } | null)?.error;
     throw new ApiError(
       typeof serverMessage === 'string' && serverMessage ? serverMessage : `Ошибка сервера (${res.status})`,
