@@ -1,3 +1,4 @@
+import type { LearnerSrsSyncResponse } from '@sprachfunke/shared';
 import {
   emptySyncData,
   mergeSyncData,
@@ -66,7 +67,7 @@ export async function syncLearnerProgress(
   incomingRaw: unknown,
   sinceRevision = -1,
   validWordIds?: ReadonlySet<string>,
-): Promise<{ data: SyncData; revision: number; removedWordIds: string[] }> {
+): Promise<LearnerSrsSyncResponse> {
   const incoming = sanitizeSyncData(incomingRaw);
   const removedWordIds = new Set(validWordIds ? removeUnknownWordProgress(incoming, validWordIds) : []);
 

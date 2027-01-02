@@ -1,11 +1,8 @@
+import type { LearnerSrsSyncResponse } from '@sprachfunke/shared';
 import type { SrsSyncData } from '../types';
 import { request } from './request';
 
-export interface LearnerSrsSyncResponse {
-  data: SrsSyncData;
-  revision: number;
-  removedWordIds: string[];
-}
+export type { LearnerSrsSyncResponse };
 
 export const syncLearnerSrs = (data: SrsSyncData, sinceRevision = -1, keepalive = false) =>
   request<LearnerSrsSyncResponse>('/learner-auth/progress/srs', {

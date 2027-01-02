@@ -11,7 +11,7 @@ import {
   setAccountTrainerSettings,
 } from './trainerSettingsStore';
 
-// Syncs progress through Telegram accounts. Pure merge logic lives in srsSyncData.ts;
+// Syncs progress through Telegram accounts. Pure merge logic lives in @sprachfunke/shared;
 // this file handles local cache I/O, server requests and the status store for the UI.
 //
 // What is synced: SRS boxes, the score of every trainer (app_scores), "answers today", the daily

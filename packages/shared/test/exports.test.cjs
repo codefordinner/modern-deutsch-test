@@ -3,6 +3,22 @@ const { test } = require('node:test');
 
 const commonjs = require('@sprachfunke/shared');
 
+test('both package entry points preserve the public exports', async () => {
+  const names = [
+    'ADMIN_TABS', 'ANALYTICS_TRAINER_TYPES', 'DEFAULT_NUMBER_CATEGORIES', 'DEFAULT_SRS_WEIGHTS',
+    'MAX_BOX_WEIGHT', 'NUMBER_CATEGORIES', 'PARTS_OF_SPEECH', 'REQUIRED_CASES', 'SCORE_TRAINERS',
+    'SRS_BOX_COUNT', 'SRS_TRAINERS', 'WORD_TEXT_FIELDS', 'emptySyncData', 'findCaseTarget',
+    'isDailyReset', 'joinPcmWav', 'mergeDaily', 'mergeSyncData', 'sanitizeDaily',
+    'sanitizeNumberCategories', 'sanitizeSyncData', 'sanitizeWeights',
+  ];
+  const esm = await import('@sprachfunke/shared');
+  for (const name of names) {
+    assert.notEqual(commonjs[name], undefined, name);
+    if (typeof commonjs[name] === 'function') assert.equal(typeof esm[name], 'function', name);
+    else assert.deepEqual(esm[name], commonjs[name], name);
+  }
+});
+
 test('CommonJS entry exposes shared runtime API', () => {
   assert.deepEqual(commonjs.SRS_TRAINERS, ['words', 'verbs', 'articles', 'pronouns']);
   assert.deepEqual(commonjs.sanitizeWeights([20, 20, 20, 20, 20]), [20, 20, 20, 20, 20]);

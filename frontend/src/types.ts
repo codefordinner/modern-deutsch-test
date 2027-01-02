@@ -1,4 +1,7 @@
-import type { SharedCategory, SharedPartOfSpeech, SharedRequiredCase, SharedWord } from '@sprachfunke/shared';
+import type {
+  SharedCategory, SharedPartOfSpeech, SharedRequiredCase, SharedWord,
+  SharedScore, SharedTrainerPrefs,
+} from '@sprachfunke/shared';
 
 export type Category = SharedCategory;
 
@@ -8,78 +11,21 @@ export type RequiredCase = SharedRequiredCase;
 
 export type Word = SharedWord;
 
-export interface SRSRecord {
-  box: number; // 1 to 5
-  streak: number;
-  mistakes: number;
-  lastReviewed: string; // ISO
-  nextReview: string; // ISO — a card is "due" once this has passed (see utils/srsDue.ts)
-  promotedOn?: string; // local day YYYY-MM-DD of the last promotion (max one box up per day)
-}
+export type {
+  SrsTrainer,
+  ScoreTrainer,
+  SharedRecord as SRSRecord,
+  SharedScore as SyncScore,
+  SharedDaily as SyncDaily,
+  SharedSyncData as SrsSyncData,
+  SharedSyncSettings as SyncSettings,
+} from '@sprachfunke/shared';
 
-/** Trainers whose SRS progress can be synced between devices (see utils/srsSync.ts). */
-export type SrsTrainer = 'words' | 'verbs' | 'articles' | 'pronouns';
-
-/** Trainers that keep a score and whose score is synced (the scored tabs of config/tabs.ts). */
-export type ScoreTrainer = 'numbers' | 'words' | 'articles' | 'verbs' | 'pronouns' | 'listening';
-
-/** A trainer's score as exchanged with the server; `updatedAt` (ms) decides which device's score wins. */
-export interface SyncScore {
-  correct: number;
-  total: number;
-  streak: number;
-  bestStreak: number;
-  updatedAt: number;
-}
-
-/** Local day (YYYY-MM-DD); an empty day with a positive timestamp marks an admin reset. */
-export interface SyncDaily {
-  day: string;
-  count: number;
-  updatedAt: number;
-}
-
-/** The SRS snapshot exchanged with the server: progress per trainer + the time of its last reset (ms, 0 = never). */
-export interface SrsSyncData {
-  srs: Record<SrsTrainer, Record<string, SRSRecord>>;
-  resetAt: Record<SrsTrainer | 'listening', number>;
-  settings: SyncSettings;
-  scores: Record<ScoreTrainer, SyncScore>;
-  daily: SyncDaily;
-  onboardingSeen: boolean;
-  listening: Record<string, { listened: boolean; answeredIds: string[]; correctIds?: string[]; updatedAt?: number; resetAt?: number }>;
-}
-
-/** Learner settings shared by devices through the Telegram account. */
-export interface SyncSettings {
-  dailyGoal: number;
-  wordsCategories: string[];
-  verbsCategories: string[];
-  articlesCategories: string[];
-  updatedAt: number;
-  trainerPrefsUpdatedAt: number;
-  trainerPrefs: {
-    syncCategories: boolean;
-    words: { directionMode: 'ru_to_de' | 'de_to_ru' | 'mixed' | 'de_to_ru_audio'; requireArticle: boolean; enableBase: boolean; enablePlural: boolean; enableFeminine: boolean };
-    numbers: { directionMode: 'de_to_num' | 'num_to_de' | 'mixed'; range: NumberRangeSettings };
-    verbs: { mode: 'praesens' | 'stammformen' | 'multiple_choice' | 'required_case'; praesensSubMode: 'praesens' | 'form_to_infinitive' | 'both' };
-    time: { displayMode: 'analog' | 'digital' | 'both'; stepMode: 'any' | '5min' };
-    pronouns: { caseMode: 'mixed' | 'nominativ' | 'akkusativ' | 'dativ' | 'genitiv' };
-    srs: Record<SrsTrainer, boolean> & { dueOnly: boolean };
-  };
-}
-
-export interface NumberRangeSettings {
-  selected: import('@sprachfunke/shared').NumberCategoryId[];
-}
+export type NumberRangeSettings = SharedTrainerPrefs['numbers']['range'];
 
 export type { AppTab, TrainerTab } from './config/tabs';
 
-export interface ScoreState {
-  correct: number;
-  total: number;
-  streak: number;
-  bestStreak: number;
+export interface ScoreState extends Omit<SharedScore, 'updatedAt'> {
   /** When the score last changed (ms); used by the cross-device sync. Absent = never synced. */
   updatedAt?: number;
 }

@@ -1,3 +1,4 @@
+import type { SharedListeningProgress } from '@sprachfunke/shared';
 import type { ListeningGeneration, ListeningPassage, ListeningQuestion } from '../api/listening';
 
 export interface QuizQuestion {
@@ -49,7 +50,7 @@ export function buildListeningQuiz(questions: ListeningQuestion[], count: number
     });
 }
 
-export type ListeningProgress = { listened: boolean; answeredIds: string[]; correctIds?: string[]; updatedAt?: number; resetAt?: number };
+export type ListeningProgress = SharedListeningProgress;
 export type ListeningStatus = 'new' | 'listened' | 'partial' | 'completed';
 
 export function listeningCompletion(progress: ListeningProgress | undefined, questionIds: readonly string[]) {

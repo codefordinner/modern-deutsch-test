@@ -20,7 +20,14 @@
 │     ├─ middleware/         auth (Telegram session cookie), csrf (Origin/Referer), normalizeWordBody
 │     ├─ routes/             telegram-auth, users-admin, words, words-admin, categories, pictures, audio, analytics, settings, internal
 │     └─ services/           audio, audioSettings, aiSettings + ai/{gemini,picture,words}, aiBulkJobs, aiUsage, wordImport, wordImportService, wordCategories, partOfSpeech, hilfsverb, backfill*, reminders, srs*, userAgent
-├─ packages/shared/            @sprachfunke/shared (TypeScript, CJS/ESM): SRS-синхронизация/веса, типы Word, enum’ы, общие списки и объединение PCM WAV
+├─ packages/shared/src/        @sprachfunke/shared (TypeScript, CJS/ESM)
+│  ├─ index.ts                 публичные экспорты пакета
+│  ├─ progress/                типы снимка и ответа API, начальные значения, настройки, нормализация и слияние
+│  ├─ trainers.ts              списки тренажёров, разделов аналитики и админки
+│  ├─ dictionary.ts            типы словаря, поля слов и поиск дополнения в примере
+│  ├─ numberCategories.ts      категории чисел и поддержка старых диапазонов
+│  ├─ srsWeights.ts            веса ящиков, ограничения и проверка значений
+│  └─ listeningAudio.ts        объединение PCM WAV
 ├─ packages/telegram-bot/       общий long-polling бот; обработчик подтверждения входа, без доступа к SQLite
 ├─ deploy/                       примеры Quadlet и runbook (не применяются автоматически)
 └─ frontend/
@@ -179,12 +186,16 @@
 | `answerMatch.ts`, `answerDiff.ts` | сравнение ответов; посимвольная подсветка ошибок (LCS) |
 | `numbers-generator.ts`, `numberCategories.ts`, `time-generator.ts` | немецкие числительные, выбор чисел из отмеченных категорий и время |
 | `srs.ts`, `srsDue.ts`, `srsWeights.ts` | Лейтнер: ключи, выбор карточки, «к повторению», веса ящиков |
-| `srsSync.ts`, `srsSyncData.ts` | синхронизация SRS (ввод-вывод / чистое слияние) |
+| `srsSync.ts`, `srsSyncData.ts` | обмен с сервером и локальным кэшем / реэкспорт функций `@sprachfunke/shared` |
 | `studyPrefs.ts`, `uiSettings.ts` | настройки обучения и интерфейса |
 | `verbCards.ts`, `verbConjugation.ts`, `verbQuiz.ts`, `wordCards.ts`, `wordHint.ts`, `wordCategories.ts`, `articles.ts`, `pronouns.ts`, `partOfSpeech.ts` | колоды карточек, иерархия категорий и правила тренажёров |
 | `random.ts`, `audio.ts`, `toast.ts`, `scrollGuard.ts` | служебное; аудио кэшируется на сервере, URL-файлы браузера живут только во время воспроизведения |
 
 ### SRS (Лейтнер)
+Типы снимка `SharedSyncData` и ответа `LearnerSrsSyncResponse` определены в `packages/shared/src/progress/types.ts`. Клиент и сервер импортируют их из `@sprachfunke/shared`. Прежние имена типов и функций сохранены в `frontend/src/types.ts`, `frontend/src/utils/srsSyncData.ts` и `backend/src/services/srsSync.ts`.
+
+Начальный снимок создаёт `progress/defaults.ts`. Чтение старых и неполных снимков выполняет `progress/normalize.ts`, правила слияния двух устройств задаёт `progress/merge.ts`. Настройки профиля и режимов обрабатываются в `progress/settings.ts` с отдельными метками времени. При изменении формата проверяйте чтение старых данных и повторную отправку через `npm --workspace @sprachfunke/shared test` (обе сборки, CJS и ESM).
+
 - 5 ящиков; веса выбора ящика по умолчанию `[60,15,10,5,10]` (`DEFAULT_SRS_BOX_WEIGHTS` в `utils/srsWeights.ts`; он же `SRS_BOX_WEIGHTS` в `srs.ts`), пустые ящики пропускаются, остальные пересчитываются.
 - Для управления глаголов старый ключ `${verbId}:required_case` сохранён без изменения для legacy-карточек. Новые дополнения получают отдельные ключи `${verbId}:required_case:${encodeURIComponent(modelId)}:${encodeURIComponent(complementId)}`; поэтому перенос старого прогресса автоматом не выполняется и существующий прогресс не сбрасывается.
 - **Веса и порог настраивает админ** (вкладка «Ящики SRS»), значения хранятся на сервере (`Setting`) и общие для всех. После входа `TrainerContent` вызывает `hooks/useSrsWeightsSync.ts` и загружает настройки в `utils/srsWeights.ts`. Веса используются в `pickCardBySRS`, порог применяется при каждой записи ответа ко всем ученикам независимо от личных настроек. Порог по умолчанию — 1, диапазон — 1–10. Нет ответа сервера → действуют значения по умолчанию.

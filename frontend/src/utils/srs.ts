@@ -1,11 +1,12 @@
+import { SRS_BOX_COUNT, type SharedSrsMap } from '@sprachfunke/shared';
 import type { SRSRecord, VerbFormSource, WordDirection, WordFormType } from '../types';
 import { pickRandom } from './random';
 import { DEFAULT_SRS_BOX_WEIGHTS, getSrsWeights } from './srsWeights';
 
 /** Leitner progress keyed by card id (build keys with `srsKeys` below). */
-export type SRSMap = Record<string, SRSRecord>;
+export type SRSMap = SharedSrsMap;
 
-export const SRS_BOX_COUNT = 5;
+export { SRS_BOX_COUNT };
 
 /**
  * The built-in (default) box weights. The ACTIVE weights are configurable by the
