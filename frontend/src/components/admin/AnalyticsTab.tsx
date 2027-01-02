@@ -197,7 +197,10 @@ export const AnalyticsTab: React.FC = () => {
 
       {stats.truncated && (
         <div className="panel panel--warning">
-          Событий слишком много: сервер учёл только самые свежие, поэтому старые дни периода могут быть занижены.
+          {stats.eventLimit
+            ? `Учтены только последние ${stats.eventLimit.toLocaleString('ru-RU')} событий за период.`
+            : 'Учтена только часть событий за период.'}{' '}
+          Данные в начале периода могут быть неполными. Это влияет на графики и итоговые показатели активности.
         </div>
       )}
 
@@ -248,6 +251,7 @@ export const AnalyticsTab: React.FC = () => {
 
           <div className="card panel-card">
             <h4 className="panel-card-title"><CalendarDays size={16} /> По неделям (с понедельника)</h4>
+            <p className="muted-note">В первой и последней неделе учтены только дни выбранного периода.</p>
             <ColumnChart items={weeklyItems} unit={unit} ariaLabel="График по неделям" />
           </div>
 

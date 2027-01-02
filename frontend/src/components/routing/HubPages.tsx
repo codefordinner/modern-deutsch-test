@@ -93,8 +93,8 @@ export function ProgressPage() {
   const historySummary = useMemo(() => history.reduce((summary, day) => ({
     answers: summary.answers + day.answers,
     correct: summary.correct + day.correct,
-    activeDays: summary.activeDays + (day.answers > 0 ? 1 : 0),
-  }), { answers: 0, correct: 0, activeDays: 0 }), [history]);
+    activePeriods: summary.activePeriods + (day.answers > 0 ? 1 : 0),
+  }), { answers: 0, correct: 0, activePeriods: 0 }), [history]);
   const chartScale = Math.max(1, dailyGoal, ...history.map((day) => day.answers));
   const peakAnswers = Math.max(0, ...history.map((day) => day.answers));
   const showGoalLine = dailyGoal > 0 && historyRange !== 'all';
@@ -217,10 +217,12 @@ export function ProgressPage() {
         <div className="progress-history-heading">
           <div>
             <h3 id="progress-history-title">{historyRange === 'all' ? 'Вся доступная история' : historyRange === '7' ? 'Последние 7 дней' : 'Последние 30 дней'}</h3>
-            <p>{historyRange === 'all' ? 'Не более 365 дней · ответы по месяцам' : 'Ответы по дням'}</p>
+            <p>{historyRange === 'all' ? 'Ответы хранятся 365 дней. Первый месяц на графике может быть неполным.' : 'Ответы по дням'}</p>
           </div>
           {!historyLoading && !historyError && (
-            <strong>{historySummary.answers} ответов · {historySummary.activeDays} активных дней</strong>
+            <strong>
+              {formatAnswerCount(historySummary.answers)} · {historyRange === 'all' ? 'Месяцев' : 'Дней'} с ответами: {historySummary.activePeriods}
+            </strong>
           )}
         </div>
         <div className="progress-history-range">
@@ -264,7 +266,7 @@ export function ProgressPage() {
                     : historyRange === 'all'
                     ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' })
                     : day.date.slice(8);
-                  const details = `${historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}: ${day.answers} ответов, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
+                  const details = `${historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}: ${formatAnswerCount(day.answers)}, верных ${day.correct}, ошибок ${day.answers - day.correct}, точность ${percent}%`;
                   return (
                     <button
                       type="button"
@@ -284,7 +286,7 @@ export function ProgressPage() {
                       <span className="progress-chart-label">{periodLabel}</span>
                       <span className="progress-chart-tooltip" aria-hidden="true">
                         <strong>{historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}</strong>
-                        <span>{day.answers} ответов · верно {day.correct}</span>
+                        <span>{formatAnswerCount(day.answers)} · верно {day.correct}</span>
                         <span>Ошибок {day.answers - day.correct} · точность {percent}%</span>
                       </span>
                     </button>
@@ -300,7 +302,7 @@ export function ProgressPage() {
                 const percent = day.answers ? Math.round(day.correct / day.answers * 100) : 0;
                 return (
                   <p className="progress-chart-selection" role="status">
-                    <strong>{historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}</strong>: {day.answers} ответов · верно {day.correct} · ошибок {day.answers - day.correct} · точность {percent}%
+                    <strong>{historyRange === 'all' ? new Date(`${day.date}T00:00:00`).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : day.date}</strong>: {formatAnswerCount(day.answers)} · верно {day.correct} · ошибок {day.answers - day.correct} · точность {percent}%
                   </p>
                 );
               })()}

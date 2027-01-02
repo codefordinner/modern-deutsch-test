@@ -208,6 +208,7 @@ export interface AnalyticsStats {
   generatedAt: string;
   /** true = the server hit its event cap, the oldest events are missing. */
   truncated: boolean;
+  eventLimit?: number;
   totals: AnalyticsTotals;
   daily: DailyStat[];
   weekly: WeeklyStat[];
