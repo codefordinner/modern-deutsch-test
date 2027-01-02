@@ -341,7 +341,10 @@ function sanitizeScore(raw: unknown): SharedScore {
   };
 }
 
-function sanitizeDaily(raw: unknown): SharedSyncData["daily"] {
+export function sanitizeDaily(raw: unknown): SharedSyncData["daily"] {
+  // An explicit reset has no calendar day, but its timestamp must survive sync.
+  if (isRecord(raw) && raw.day === "" && raw.count === 0)
+    return { day: "", count: 0, updatedAt: count(raw.updatedAt) };
   return isRecord(raw) &&
     typeof raw.day === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(raw.day)
@@ -501,15 +504,21 @@ const pickScore = (a: SharedScore, b: SharedScore): SharedScore =>
   a.updatedAt !== b.updatedAt
     ? { ...(a.updatedAt > b.updatedAt ? a : b) }
     : { ...(b.total > a.total ? b : a) };
-const mergeDaily = (
+
+export function isDailyReset(daily: SharedSyncData["daily"]): boolean {
+  return daily.day === "" && daily.count === 0 && daily.updatedAt > 0;
+}
+
+export function mergeDaily(
   a: SharedSyncData["daily"],
   b: SharedSyncData["daily"],
-): SharedSyncData["daily"] =>
-  a.updatedAt !== b.updatedAt && Math.max(a.updatedAt, b.updatedAt) > 0
-    ? { ...(a.updatedAt > b.updatedAt ? a : b) }
-    : a.day === b.day
-      ? { ...a, count: Math.max(a.count, b.count) }
-      : { ...(a.day > b.day ? a : b) };
+): SharedSyncData["daily"] {
+  if (a.updatedAt !== b.updatedAt) return { ...(a.updatedAt > b.updatedAt ? a : b) };
+  if (isDailyReset(a)) return { ...a };
+  if (isDailyReset(b)) return { ...b };
+  if (a.day === b.day) return { ...a, count: Math.max(a.count, b.count) };
+  return { ...(a.day > b.day ? a : b) };
+}
 
 export function mergeSyncData(
   a: SharedSyncData,

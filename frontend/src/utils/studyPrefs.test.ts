@@ -7,6 +7,57 @@ import {
 } from './trainerSettingsStore';
 import { getStudyPrefs, resetAccountStudyPrefs, setStudyPrefs } from './studyPrefs';
 
+describe('daily progress', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('keeps an admin reset across reloads and starts the next answer at one', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 2, 10, 12));
+    const day = '2026-03-10';
+    const resetAt = Date.now();
+    let stored = JSON.stringify({ day, count: 12, updatedAt: resetAt - 1 });
+    vi.stubGlobal('localStorage', {
+      getItem: () => stored,
+      setItem: (_key: string, value: string) => { stored = value; },
+    });
+    vi.resetModules();
+    const prefs = await import('./studyPrefs');
+    expect(prefs.getDailyCount()).toBe(12);
+    prefs.applySyncedDailyProgress('', 0, resetAt);
+    expect(prefs.getDailyCount()).toBe(0);
+
+    vi.resetModules();
+    const reloaded = await import('./studyPrefs');
+    reloaded.applySyncedDailyProgress(day, 12, resetAt - 1);
+    expect(reloaded.getDailyProgress()).toEqual({ day: '', count: 0, updatedAt: resetAt });
+    reloaded.incrementDailyCount();
+    expect(reloaded.getDailyProgress()).toEqual({ day, count: 1, updatedAt: resetAt + 1 });
+    reloaded.applySyncedDailyProgress('', 0, resetAt);
+    expect(reloaded.getDailyCount()).toBe(1);
+  });
+
+  it('keeps midnight rollover and account replacement separate from admin resets', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 2, 10, 23, 59));
+    const prefs = await import('./studyPrefs');
+    prefs.incrementDailyCount();
+    prefs.applySyncedDailyProgress('', 0, 0);
+    expect(prefs.getDailyCount()).toBe(1);
+    vi.setSystemTime(new Date(2026, 2, 11));
+    expect(prefs.getDailyProgress()).toEqual({ day: '2026-03-11', count: 0, updatedAt: 0 });
+    const resetAt = Date.now();
+    prefs.applySyncedDailyProgress('', 0, resetAt);
+    vi.setSystemTime(new Date(2026, 2, 12));
+    expect(prefs.getDailyProgress()).toEqual({ day: '', count: 0, updatedAt: resetAt });
+    prefs.applySyncedDailyProgress('2026-03-12', 3, 0, true);
+    expect(prefs.getDailyCount()).toBe(3);
+  });
+});
+
 describe('study preferences', () => {
   afterEach(() => {
     resetAccountStudyPrefs();

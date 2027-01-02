@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import type { SyncDaily } from '../services/srsSync';
 
 const originHeaders = (base: string) => ({ Origin: base, 'content-type': 'application/json' });
 
@@ -21,7 +22,11 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   const base = `http://127.0.0.1:${address.port}`;
   const admin = await prisma.telegramUser.create({ data: { telegramId: 'users-admin', isAdmin: true } });
   const learner = await prisma.telegramUser.create({ data: { telegramId: 'users-learner', username: 'learner_test' } });
-  await prisma.learnerProgress.create({ data: { userId: learner.id, data: JSON.stringify({ onboardingSeen: true }) } });
+  const stale = { day: '2026-03-10', count: 12, updatedAt: Date.now() - 1000 };
+  const initial = { onboardingSeen: true, daily: stale };
+  await prisma.learnerProgress.create({ data: {
+    userId: learner.id, data: JSON.stringify(initial), dailyDay: stale.day, dailyCount: stale.count,
+  } });
   const adminToken = await createUserSession(admin.id);
   const learnerToken = await createUserSession(learner.id);
   const adminCookie = `learner_session=${adminToken}`;
@@ -36,7 +41,7 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
 
   const snapshot = await fetch(`${base}/api/users/${learner.id}/progress`, { headers: { Cookie: adminCookie } });
   assert.equal(snapshot.status, 200);
-  assert.deepEqual((await snapshot.json() as { progress: { data: { onboardingSeen: boolean } } }).progress.data, { onboardingSeen: true });
+  assert.deepEqual((await snapshot.json() as { progress: { data: unknown } }).progress.data, initial);
 
   const reset = await fetch(`${base}/api/users/${learner.id}/progress`, {
     method: 'DELETE', headers: { Origin: base, Cookie: adminCookie },
@@ -58,6 +63,24 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   assert.equal(resetData.settings.dailyGoal, 0);
   assert.ok(resetData.settings.updatedAt > 0 && resetData.settings.trainerPrefsUpdatedAt > 0);
   assert.deepEqual(resetData.daily, { day: '', count: 0, updatedAt: resetData.settings.updatedAt });
+
+  await t.test('a stale device cannot undo the daily reset or the first new answer', async () => {
+    const sync = async (cookie: string, daily?: SyncDaily) => {
+      const response = await fetch(`${base}/api/learner-auth/progress/srs`, {
+        method: 'POST', headers: { ...originHeaders(base), Cookie: cookie },
+        body: JSON.stringify({ data: { daily }, sinceRevision: -1 }),
+      });
+      assert.equal(response.status, 200);
+      return (await response.json() as { data: { daily: SyncDaily } }).data.daily;
+    };
+    const secondDevice = `learner_session=${await createUserSession(learner.id)}`;
+    assert.deepEqual(await sync(secondDevice, stale), resetData.daily);
+    assert.deepEqual(await sync(secondDevice, stale), resetData.daily);
+    const firstAnswer = { day: stale.day, count: 1, updatedAt: resetData.daily.updatedAt + 1 };
+    assert.deepEqual(await sync(learnerCookie, firstAnswer), firstAnswer);
+    assert.deepEqual(await sync(secondDevice, stale), firstAnswer);
+    assert.deepEqual(await sync(`learner_session=${await createUserSession(learner.id)}`), firstAnswer);
+  });
 
   const banned = await fetch(`${base}/api/users/${learner.id}/ban`, {
     method: 'PATCH', headers: { ...originHeaders(base), Cookie: adminCookie }, body: JSON.stringify({ isBanned: true }),

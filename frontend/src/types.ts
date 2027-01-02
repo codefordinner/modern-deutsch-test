@@ -32,7 +32,7 @@ export interface SyncScore {
   updatedAt: number;
 }
 
-/** "Answers today": the learner's local day (YYYY-MM-DD) and the counter; '' = no data. */
+/** Local day (YYYY-MM-DD); an empty day with a positive timestamp marks an admin reset. */
 export interface SyncDaily {
   day: string;
   count: number;

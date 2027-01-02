@@ -1,4 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { isDailyReset, mergeDaily, sanitizeDaily } from '@sprachfunke/shared';
+import type { SyncDaily } from '../types';
 import { localDayKey } from './srs';
 import {
   hasAccountTrainerSettings,
@@ -75,29 +77,17 @@ export function useStudyPrefs(): [StudyPrefs, typeof setStudyPrefs] {
 
 // ---- Answers today ----------------------------------------------------------------
 
-interface DailyProgress {
-  day: string;
-  count: number;
-  updatedAt: number;
-}
-
-function loadDaily(): DailyProgress {
-  const today = localDayKey(new Date());
+function loadDaily(): SyncDaily {
   try {
     const raw = localStorage.getItem(DAILY_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<DailyProgress>;
-      if (parsed.day === today && Number.isInteger(parsed.count) && (parsed.count as number) >= 0) {
-        return { day: today, count: parsed.count as number, updatedAt: Number.isFinite(parsed.updatedAt) ? Number(parsed.updatedAt) : 0 };
-      }
-    }
+    if (raw) return sanitizeDaily(JSON.parse(raw));
   } catch {
     // fall through to a fresh day
   }
-  return { day: today, count: 0, updatedAt: 0 };
+  return { day: localDayKey(new Date()), count: 0, updatedAt: 0 };
 }
 
-let daily: DailyProgress = loadDaily();
+let daily = loadDaily();
 
 function persistDaily(): void {
   try {
@@ -113,34 +103,33 @@ export function getDailyCount(): number {
   return daily.day === today ? daily.count : 0;
 }
 
-/** Today's counter together with its day, for the cross-device sync. */
-export function getDailyProgress(): { day: string; count: number; updatedAt: number } {
-  const today = localDayKey(new Date());
-  return daily.day === today ? { day: today, count: daily.count, updatedAt: daily.updatedAt ?? 0 } : { day: today, count: 0, updatedAt: 0 };
+/** Keep an explicit reset until the first new answer, even across local midnight. */
+function dailyForDay(day: string): SyncDaily {
+  return daily.day === day || isDailyReset(daily) ? { ...daily } : { day, count: 0, updatedAt: 0 };
+}
+
+export function getDailyProgress(): SyncDaily {
+  return dailyForDay(localDayKey(new Date()));
 }
 
 export function incrementDailyCount(): void {
-  const today = localDayKey(new Date());
-  const count = getDailyCount() + 1;
-  daily = { day: today, count, updatedAt: Date.now() };
+  const now = new Date();
+  const day = localDayKey(now);
+  const current = dailyForDay(day);
+  // A new answer must sort after the reset even if the device clock lags behind.
+  daily = { day, count: current.count + 1, updatedAt: Math.max(now.getTime(), current.updatedAt + 1) };
   persistDaily();
   notify();
 }
 
-/**
- * Applies "answers today" received from another device: only for the current local day and only
- * upwards (the counter never decreases), so answers given here are never lost.
- */
+/** Account switches replace the cache; normal sync uses the server's merge rules. */
 export function applySyncedDailyProgress(day: string, count: number, updatedAt = 0, replace = false): void {
-  if (replace) {
-    daily = { day, count, updatedAt };
-    persistDaily();
-    notify();
-    return;
-  }
-  if (day !== localDayKey(new Date())) return;
-  if (updatedAt <= (daily.updatedAt ?? 0) && count <= getDailyCount()) return;
-  daily = { day, count: updatedAt > (daily.updatedAt ?? 0) ? count : Math.max(count, getDailyCount()), updatedAt: Math.max(updatedAt, daily.updatedAt ?? 0) };
+  const incoming = { day, count, updatedAt };
+  const today = localDayKey(new Date());
+  if (!replace && day !== today && !isDailyReset(incoming)) return;
+  const next = replace ? incoming : mergeDaily(dailyForDay(today), incoming);
+  if (!replace && next.day === daily.day && next.count === daily.count && next.updatedAt === daily.updatedAt) return;
+  daily = next;
   persistDaily();
   notify();
 }

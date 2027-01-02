@@ -150,12 +150,21 @@ describe('score and daily counter sync', () => {
     expect(mergeSyncData(next, a).daily).toEqual({ day: '2026-03-11', count: 1, updatedAt: 2 });
   });
 
-  it('a newer daily reset beats an older snapshot from another device', () => {
-    const reset = emptySyncData();
-    reset.daily = { day: '', count: 0, updatedAt: 20 };
-    const stale = emptySyncData();
-    stale.daily = { day: '2026-03-10', count: 17, updatedAt: 10 };
-    expect(mergeSyncData(reset, stale).daily).toEqual(reset.daily);
+  it('preserves a daily reset through normalization and rejects stale or legacy counts', () => {
+    const daily = { day: '', count: 0, updatedAt: 20 };
+    const reset = sanitizeSyncData({ daily });
+    expect(reset.daily).toEqual(daily);
+    for (const updatedAt of [undefined, 10, 20]) {
+      const stale = sanitizeSyncData({ daily: { day: '2026-03-10', count: 12, updatedAt } });
+      expect(mergeSyncData(reset, stale).daily).toEqual(daily);
+      expect(mergeSyncData(stale, reset).daily).toEqual(daily);
+    }
+  });
+
+  it('does not interpret missing data or a malformed date as a reset', () => {
+    const legacy = sanitizeSyncData({ daily: { day: '2026-03-10', count: 12 } });
+    const invalid = sanitizeSyncData({ daily: { day: 'yesterday', count: 0, updatedAt: 20 } });
+    expect(mergeSyncData(invalid, legacy).daily).toEqual({ day: '2026-03-10', count: 12, updatedAt: 0 });
   });
 
   it('clamps impossible scores and ignores junk', () => {
