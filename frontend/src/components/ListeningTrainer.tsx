@@ -168,7 +168,10 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       })));
       setResults(Object.fromEntries(response.results.map((result) => [result.id, result])));
       setShowText(true);
-      updateListeningProgress(passage.id, { answeredIds: response.results.map((result) => result.id) });
+      updateListeningProgress(passage.id, {
+        answeredIds: response.results.map((result) => result.id),
+        correctIds: response.results.filter((result) => result.correct).map((result) => result.id),
+      });
       setProgress(readListeningProgress());
       response.results.forEach((result) => onAnswer(result.correct));
     } catch (failure) { setError(getErrorMessage(failure, 'Не удалось проверить ответы')); }
@@ -180,7 +183,7 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const selectedCompleted = selected ? listeningCompletion(selectedProgress, selected.questionIds ?? []).status === 'completed'
     : false;
   const remainingCount = selected ? (selectedCompleted ? selected.questionCount
-    : selected.questionIds?.filter((id) => !selectedProgress?.answeredIds.includes(id)).length ?? selected.questionCount) : 30;
+    : selected.questionIds?.filter((id) => !selectedProgress?.correctIds?.includes(id)).length ?? selected.questionCount) : 30;
   const selectedCount = Math.min(count, remainingCount);
   const statusLabels = {
     new: 'Не начато', listened: 'Прослушано', partial: 'Частично', completed: 'Пройдено',

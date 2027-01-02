@@ -38,8 +38,8 @@ describe('mastery progress', () => {
     ] as ListeningPassage[];
     const sectors = buildMasterySectors([], emptyStates(), ['picture1', 'picture2'],
       ['picture1', 'picture1', 'deleted'], passages, {
-        one: { listened: true, answeredIds: ['q1', 'obsolete'] },
-        two: { listened: false, answeredIds: ['q3'] },
+         one: { listened: true, answeredIds: ['q1', 'obsolete'], correctIds: ['q1'] },
+         two: { listened: false, answeredIds: ['q3'], correctIds: ['q3'] },
       });
     expect(sectors.find(({ id }) => id === 'pictures')).toMatchObject({ completed: 1, total: 2 });
     expect(sectors.find(({ id }) => id === 'listening')).toMatchObject({ completed: 1, total: 2 });

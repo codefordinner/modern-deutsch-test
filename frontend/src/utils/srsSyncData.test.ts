@@ -22,7 +22,7 @@ describe('SRS sync data', () => {
     const a = sanitizeSyncData({ srs: { words: { card: { box: 1, streak: 0, mistakes: 1, lastReviewed: old, nextReview: old } } } });
     const b = sanitizeSyncData({ srs: { words: { card: { box: 3, streak: 2, mistakes: 1, lastReviewed: fresh, nextReview: fresh } } } });
     expect(mergeSyncData(a, b).srs.words.card.box).toBe(3);
-    expect(mergeSyncData({ ...emptySyncData(), resetAt: { words: Date.parse(fresh), verbs: 0, articles: 0, pronouns: 0 } }, a).srs.words).toEqual({});
+    expect(mergeSyncData({ ...emptySyncData(), resetAt: { words: Date.parse(fresh), verbs: 0, articles: 0, pronouns: 0, listening: 0 } }, a).srs.words).toEqual({});
   });
 
   it('drops malformed records', () => {

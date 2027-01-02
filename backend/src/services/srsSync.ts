@@ -17,7 +17,7 @@ export interface SyncScore { correct: number; total: number; streak: number; bes
 export interface SyncDaily { day: string; count: number; updatedAt: number }
 export interface SyncData {
   srs: Record<SyncTrainer, SyncMap>;
-  resetAt: Record<SyncTrainer, number>;
+  resetAt: Record<SyncTrainer | 'listening', number>;
   settings: { dailyGoal: number; wordsCategories: string[]; verbsCategories: string[]; articlesCategories: string[]; updatedAt: number; trainerPrefsUpdatedAt: number; trainerPrefs: SharedSyncData['settings']['trainerPrefs'] };
   scores: Record<SyncScoreTrainer, SyncScore>;
   daily: SyncDaily;

@@ -92,6 +92,7 @@ function changedSince(data: SrsSyncData, since: number): SrsSyncData {
       if (Date.parse(record.lastReviewed) > since) result.srs[trainer][key] = record;
     }
   }
+  result.resetAt.listening = data.resetAt.listening > since ? data.resetAt.listening : 0;
   result.scores = Object.fromEntries(Object.entries(data.scores).map(([key, score]) => [
     key, score.updatedAt > since ? score : emptySyncData().scores[key as keyof typeof data.scores],
   ])) as SrsSyncData['scores'];

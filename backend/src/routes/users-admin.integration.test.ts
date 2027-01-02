@@ -50,6 +50,7 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   const resetData = JSON.parse(resetProgress.data) as { resetAt: Record<string, number>; scores: Record<string, { total: number; updatedAt: number }>; settings: { dailyGoal: number; updatedAt: number; trainerPrefsUpdatedAt: number }; daily: { day: string; count: number; updatedAt: number } };
   assert.ok(resetProgress.revision > 0);
   assert.ok(Object.values(resetData.resetAt).every((value) => value > 0));
+  assert.equal(resetData.resetAt.listening, resetData.resetAt.words);
   assert.ok(Object.values(resetData.scores).every((score) => score.total === 0 && score.updatedAt > 0));
   assert.equal(resetProgress.dailyGoal, 0);
   assert.equal(resetProgress.dailyDay, null);

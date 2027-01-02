@@ -42,12 +42,12 @@ export interface SyncDaily {
 /** The SRS snapshot exchanged with the server: progress per trainer + the time of its last reset (ms, 0 = never). */
 export interface SrsSyncData {
   srs: Record<SrsTrainer, Record<string, SRSRecord>>;
-  resetAt: Record<SrsTrainer, number>;
+  resetAt: Record<SrsTrainer | 'listening', number>;
   settings: SyncSettings;
   scores: Record<ScoreTrainer, SyncScore>;
   daily: SyncDaily;
   onboardingSeen: boolean;
-  listening: Record<string, { listened: boolean; answeredIds: string[]; updatedAt?: number; resetAt?: number }>;
+  listening: Record<string, { listened: boolean; answeredIds: string[]; correctIds?: string[]; updatedAt?: number; resetAt?: number }>;
 }
 
 /** Learner settings shared by devices through the Telegram account. */

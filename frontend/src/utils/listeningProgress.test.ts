@@ -19,10 +19,10 @@ describe('listening passage reset', () => {
     try {
       resetListeningProgress('first');
       const reset = readListeningProgress();
-      expect(reset.first).toMatchObject({ listened: false, answeredIds: [], resetAt: Date.now() });
+      expect(reset.first).toMatchObject({ listened: false, answeredIds: [], correctIds: [], resetAt: Date.now() });
       expect(reset.second).toEqual({ listened: true, answeredIds: ['b'] });
       updateListeningProgress('first', { answeredIds: ['new'] });
-      expect(readListeningProgress().first).toMatchObject({ listened: false, answeredIds: ['new'], resetAt: Date.now(), updatedAt: Date.now() + 1 });
+      expect(readListeningProgress().first).toMatchObject({ listened: false, answeredIds: ['new'], correctIds: [], resetAt: Date.now(), updatedAt: Date.now() + 1 });
     } finally { vi.useRealTimers(); }
   });
 });

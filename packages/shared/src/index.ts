@@ -201,7 +201,7 @@ interface SharedTrainerPrefs {
 }
 export interface SharedSyncData {
   srs: Record<SrsTrainer, Record<string, SharedRecord>>;
-  resetAt: Record<SrsTrainer, number>;
+  resetAt: Record<SrsTrainer | "listening", number>;
   settings: {
     dailyGoal: number;
     wordsCategories: string[];
@@ -214,7 +214,7 @@ export interface SharedSyncData {
   scores: Record<ScoreTrainer, SharedScore>;
   daily: { day: string; count: number; updatedAt: number };
   onboardingSeen: boolean;
-  listening: Record<string, { listened: boolean; answeredIds: string[]; updatedAt?: number; resetAt?: number }>;
+  listening: Record<string, { listened: boolean; answeredIds: string[]; correctIds?: string[]; updatedAt?: number; resetAt?: number }>;
 }
 
 export function sanitizeWeights(raw: unknown): number[] | null {
@@ -242,7 +242,7 @@ export function emptySyncData(): SharedSyncData {
   });
   return {
     srs: { words: {}, verbs: {}, articles: {}, pronouns: {} },
-    resetAt: { words: 0, verbs: 0, articles: 0, pronouns: 0 },
+    resetAt: { words: 0, verbs: 0, articles: 0, pronouns: 0, listening: 0 },
     settings: {
       dailyGoal: 20,
       wordsCategories: ["all"],
@@ -385,12 +385,15 @@ export function sanitizeSyncData(raw: unknown): SharedSyncData {
           ? [...new Set(value.answeredIds.filter((answer): answer is string =>
             typeof answer === "string" && answer.length > 0 && answer.length <= 200 && !forbiddenKeys.has(answer)))].slice(0, 1000)
           : [],
+        ...(Array.isArray(value.correctIds) ? { correctIds: [...new Set(value.correctIds.filter((answer): answer is string =>
+          typeof answer === "string" && answer.length > 0 && answer.length <= 200 && !forbiddenKeys.has(answer)))].slice(0, 1000) } : {}),
         ...(count(value.updatedAt) > 0 ? { updatedAt: count(value.updatedAt) } : {}),
         ...(count(value.resetAt) > 0 ? { resetAt: count(value.resetAt) } : {}),
       };
       accepted++;
     }
   }
+  result.resetAt.listening = count(resetAt.listening);
   for (const trainer of SRS_TRAINERS) {
     const reset = resetAt[trainer];
     result.resetAt[trainer] =
@@ -543,16 +546,22 @@ export function mergeSyncData(
     merged.scores[trainer] = pickScore(a.scores[trainer], b.scores[trainer]);
   merged.daily = mergeDaily(a.daily, b.daily);
   merged.onboardingSeen = a.onboardingSeen || b.onboardingSeen;
+  merged.resetAt.listening = Math.max(a.resetAt.listening, b.resetAt.listening);
   for (const id of new Set([...Object.keys(a.listening), ...Object.keys(b.listening)])) {
     const first = a.listening[id];
     const second = b.listening[id];
-    const resetAt = Math.max(first?.resetAt ?? 0, second?.resetAt ?? 0);
+    const resetAt = Math.max(first?.resetAt ?? 0, second?.resetAt ?? 0, merged.resetAt.listening);
+    if (merged.resetAt.listening > 0 && resetAt === merged.resetAt.listening &&
+      Math.max(first?.updatedAt ?? 0, second?.updatedAt ?? 0) <= resetAt) continue;
     const newer = [first, second].filter((entry) =>
       entry !== undefined && (resetAt === 0 || (entry.updatedAt ?? 0) > resetAt));
     merged.listening[id] = {
       listened: newer.some((entry) => entry?.listened),
       answeredIds: [...new Set(newer.flatMap((entry) => entry?.answeredIds ?? []))],
-      ...(resetAt > 0 ? { resetAt } : {}),
+      ...(newer.some((entry) => entry?.correctIds !== undefined)
+        ? { correctIds: [...new Set(newer.flatMap((entry) => entry?.correctIds ?? []))] } : {}),
+      ...(Math.max(first?.resetAt ?? 0, second?.resetAt ?? 0) > 0
+        ? { resetAt: Math.max(first?.resetAt ?? 0, second?.resetAt ?? 0) } : {}),
       ...(Math.max(first?.updatedAt ?? 0, second?.updatedAt ?? 0) > 0
         ? { updatedAt: Math.max(first?.updatedAt ?? 0, second?.updatedAt ?? 0) } : {}),
     };

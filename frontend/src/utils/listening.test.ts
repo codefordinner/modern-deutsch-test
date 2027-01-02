@@ -58,15 +58,16 @@ describe('listening progress', () => {
   it('distinguishes listening, partial and completed passages', () => {
     expect(listeningCompletion(undefined, ['a', 'b']).status).toBe('new');
     expect(listeningCompletion({ listened: true, answeredIds: [] }, ['a', 'b']).status).toBe('listened');
-    expect(listeningCompletion({ listened: true, answeredIds: ['a'] }, ['a', 'b']).status).toBe('partial');
-    expect(listeningCompletion({ listened: false, answeredIds: ['a', 'b'] }, ['a', 'b']).status).toBe('completed');
+    expect(listeningCompletion({ listened: true, answeredIds: ['a'], correctIds: ['a'] }, ['a', 'b']).status).toBe('partial');
+    expect(listeningCompletion({ listened: false, answeredIds: ['a', 'b'], correctIds: [] }, ['a', 'b']).status).toBe('new');
+    expect(listeningCompletion({ listened: false, answeredIds: ['a', 'b'], correctIds: ['a', 'b'] }, ['a', 'b']).status).toBe('completed');
   });
   it('asks only unanswered questions and ignores removed questions', () => {
-    const saved = { listened: true, answeredIds: ['a', 'b', 'deleted'] };
-    expect(remainingListeningQuestions(questions, saved).map((question) => question.id)).toEqual(['c', 'd']);
-    expect(buildListeningQuiz(remainingListeningQuestions(questions, saved), 5, () => 0)).toHaveLength(2);
-    expect(listeningCompletion(saved, questions.map((question) => question.id)).answered).toBe(2);
-    expect(remainingListeningQuestions(questions, { listened: true, answeredIds: ['a', 'b', 'c', 'd'] })).toEqual(questions);
+    const saved = { listened: true, answeredIds: ['a', 'b', 'deleted'], correctIds: ['a', 'deleted'] };
+    expect(remainingListeningQuestions(questions, saved).map((question) => question.id)).toEqual(['b', 'c', 'd']);
+    expect(buildListeningQuiz(remainingListeningQuestions(questions, saved), 5, () => 0)).toHaveLength(3);
+    expect(listeningCompletion(saved, questions.map((question) => question.id)).answered).toBe(1);
+    expect(remainingListeningQuestions(questions, { listened: true, answeredIds: ['a', 'b', 'c', 'd'], correctIds: ['a', 'b', 'c', 'd'] })).toEqual(questions);
   });
   it('merges question IDs and playback status across devices and sanitizes malformed data', () => {
     const local = emptySyncData();
@@ -76,10 +77,22 @@ describe('listening progress', () => {
     const merged = mergeSyncData(local, remote);
     expect(merged.listening.p).toEqual({ listened: true, answeredIds: ['a', 'b'] });
     expect(mergeSyncData(emptySyncData(), merged).listening.p.answeredIds).toEqual(['a', 'b']);
-    expect(sanitizeSyncData({ listening: {
-      p: { listened: true, answeredIds: ['a', 'a', 1, 'b'] },
-      __proto__: { listened: true, answeredIds: ['bad'] },
-    } }).listening.p).toEqual({ listened: true, answeredIds: ['a', 'b'] });
+    const untrusted = JSON.parse('{"listening":{"p":{"listened":true,"answeredIds":["a","a",1,"b"],"correctIds":["a","__proto__","a"]},"__proto__":{"listened":true,"answeredIds":["bad"]}}}');
+    const cleaned = sanitizeSyncData(untrusted);
+    expect(cleaned.listening.p).toEqual({ listened: true, answeredIds: ['a', 'b'], correctIds: ['a'] });
+    expect(Object.hasOwn(cleaned.listening, '__proto__')).toBe(false);
+  });
+  it('does not restore listening after an administrator resets all progress', () => {
+    const old = emptySyncData();
+    old.listening.p = { listened: true, answeredIds: ['a'], correctIds: ['a'], updatedAt: 10 };
+    const reset = emptySyncData();
+    reset.resetAt.listening = 20;
+    const merged = mergeSyncData(old, reset);
+    expect(merged.listening).toEqual({});
+    expect(mergeSyncData(old, merged).listening).toEqual({});
+    const fresh = emptySyncData();
+    fresh.listening.p = { listened: true, answeredIds: ['b'], correctIds: ['b'], updatedAt: 30 };
+    expect(mergeSyncData(merged, fresh).listening.p.correctIds).toEqual(['b']);
   });
   it('keeps a per-passage reset across devices and permits new answers afterward', () => {
     const remote = emptySyncData();
