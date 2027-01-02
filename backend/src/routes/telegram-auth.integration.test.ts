@@ -370,6 +370,20 @@ test('learner progress is stored on the Telegram account without legacy sync imp
   });
   assert.equal(learner.progress?.data.includes(`${word.id}:ru_to_de:base`), true);
 
+  // Another tab signed in as a different learner, replacing the shared cookie.
+  const secondCookie = await login(700000005);
+  const staleTab = await fetch(`${base}/api/learner-auth/progress/srs`, {
+    method: 'POST',
+    headers: { ...headerOrigin(base), Cookie: secondCookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ data: incoming, expectedUserId: learner.id }),
+  });
+  assert.equal(staleTab.status, 401);
+  const second = await prisma.telegramUser.findUniqueOrThrow({
+    where: { telegramId: '700000005' },
+    include: { progress: true },
+  });
+  assert.equal(second.progress, null);
+
   const unauthenticated = await fetch(`${base}/api/learner-auth/progress/srs`, {
     method: 'POST',
     headers: { ...headerOrigin(base), 'content-type': 'application/json' },

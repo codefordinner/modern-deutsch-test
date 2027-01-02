@@ -220,6 +220,10 @@ router.post('/progress/srs', limiter(60_000, 60, 'Слишком много за
   res.setHeader('Cache-Control', 'no-store');
   const user = await findCurrentUser(req);
   if (!user) return res.status(401).json({ error: 'Требуется войти через Telegram.' });
+  // The cookie can change in another tab. Only the session determines the write target.
+  if (req.body?.expectedUserId !== undefined && req.body.expectedUserId !== user.id) {
+    return res.status(401).json({ error: 'Аккаунт изменился. Войдите снова.' });
+  }
 
   try {
     const result = await syncLearnerProgress({

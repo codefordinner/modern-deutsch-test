@@ -3,7 +3,7 @@ import { syncLearnerSrs } from '../api/srs';
 import type { LearnerSrsSyncResponse } from '../api/srs';
 import { emptySyncData } from './srsSyncData';
 import { clearAccountTrainerSettings, getAccountTrainerSettings } from './trainerSettingsStore';
-import { prepareLearnerSyncUser, setLearnerSyncUser, syncNow } from './srsSync';
+import { setLearnerSyncUser, syncNow } from './srsSync';
 
 vi.mock('../api/srs', () => ({ syncLearnerSrs: vi.fn() }));
 
@@ -39,7 +39,6 @@ describe('account switches during SRS sync', () => {
     setLearnerSyncUser('learner-a');
     const oldSync = syncNow();
     await vi.waitFor(() => expect(syncLearnerSrs).toHaveBeenCalledTimes(1));
-    prepareLearnerSyncUser('learner-b');
     setLearnerSyncUser('learner-b');
     const newSync = syncNow();
 

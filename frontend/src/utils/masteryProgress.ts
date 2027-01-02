@@ -5,7 +5,7 @@ import { listeningCompletion } from './listening';
 import { isArticleNoun, articleSrsKey } from './articles';
 import { isVerb } from './partOfSpeech';
 import { PRONOUN_CARDS } from './pronouns';
-import { sanitizeSRSMap, type SRSMap } from './srs';
+import type { SRSMap } from './srs';
 import { buildVerbCards } from './verbCards';
 import { buildWordCards } from './wordCards';
 
@@ -83,12 +83,4 @@ export function buildMasterySectors(
     const uniqueKeys = keys ? [...new Set(keys)] : [];
     return { id, label, completed: state ? countMasteredCards(uniqueKeys, state) : (completed ?? 0), total: keys ? uniqueKeys.length : (total ?? 0) };
   });
-}
-
-export function readMasterySrs(): MasterySrs {
-  const read = (key: string) => {
-    try { return sanitizeSRSMap(JSON.parse(localStorage.getItem(`${key}_srs_state`) ?? '{}')); }
-    catch { return {}; }
-  };
-  return { words: read('words'), articles: read('articles'), verbs: read('verbs'), pronouns: read('pronouns') };
 }

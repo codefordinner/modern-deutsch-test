@@ -21,17 +21,19 @@ describe('daily progress', () => {
     const resetAt = Date.now();
     let stored = JSON.stringify({ day, count: 12, updatedAt: resetAt - 1 });
     vi.stubGlobal('localStorage', {
-      getItem: () => stored,
+      getItem: (key: string) => key === 'app_learner_profile_id' ? 'a' : key === 'app_daily_progress' ? stored : null,
       setItem: (_key: string, value: string) => { stored = value; },
     });
     vi.resetModules();
     const prefs = await import('./studyPrefs');
+    (await import('./progressStore')).startProgressSession('a');
     expect(prefs.getDailyCount()).toBe(12);
     prefs.applySyncedDailyProgress('', 0, resetAt);
     expect(prefs.getDailyCount()).toBe(0);
 
     vi.resetModules();
     const reloaded = await import('./studyPrefs');
+    (await import('./progressStore')).startProgressSession('a');
     reloaded.applySyncedDailyProgress(day, 12, resetAt - 1);
     expect(reloaded.getDailyProgress()).toEqual({ day: '', count: 0, updatedAt: resetAt });
     reloaded.incrementDailyCount();
@@ -44,6 +46,7 @@ describe('daily progress', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 2, 10, 23, 59));
     const prefs = await import('./studyPrefs');
+    (await import('./progressStore')).startProgressSession('a');
     prefs.incrementDailyCount();
     prefs.applySyncedDailyProgress('', 0, 0);
     expect(prefs.getDailyCount()).toBe(1);

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LISTENING_KEY } from './srsSync';
+import { startProgressSession } from './progressStore';
 import { readListeningProgress, resetListeningProgress, updateListeningProgress } from './listeningProgress';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('listening passage reset', () => {
   it('clears only the selected passage and preserves a sync tombstone', () => {
-    const data = new Map<string, string>([[LISTENING_KEY, JSON.stringify({
+    const data = new Map<string, string>([['app_learner_profile_id', 'a'], ['app_listening_progress', JSON.stringify({
       first: { listened: true, answeredIds: ['a'] },
       second: { listened: true, answeredIds: ['b'] },
     })]]);
@@ -15,6 +15,7 @@ describe('listening passage reset', () => {
       setItem: (key: string, value: string) => data.set(key, value),
     });
     vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    startProgressSession('a');
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     try {
       resetListeningProgress('first');

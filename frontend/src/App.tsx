@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Navbar } from './components/Navbar';
 import { TrainerContent } from './components/routing/TrainerContent';
 import { ToastHost } from './components/ToastHost';
@@ -8,14 +8,14 @@ import { useServiceWorkerUpdates } from './hooks/useServiceWorkerUpdates';
 import { useScores } from './hooks/useScores';
 import { QueryStoreContext } from './api/queryCache';
 import { QueryStore } from './api/queryStore';
-import { useSrsSync } from './hooks/useSrsSync';
-import { getSyncStatus, hasSeenLearnerOnboarding, markLearnerOnboardingSeen, prepareLearnerSyncUser, setLearnerSyncUser, syncNow } from './utils/srsSync';
-import { clearAccountTrainerSettings, hasAccountTrainerSettings } from './utils/trainerSettingsStore';
-import { resetAccountStudyPrefs } from './utils/studyPrefs';
+import { useSrsSync, useSyncStatus } from './hooks/useSrsSync';
+import { getSyncGeneration, getSyncStatus, hasSeenLearnerOnboarding, markLearnerOnboardingSeen, setLearnerSyncUser, syncNow } from './utils/srsSync';
+import { hasAccountTrainerSettings } from './utils/trainerSettingsStore';
 import type { ScoredTab } from './config/tabs';
 import { getTabDefinition } from './config/tabs';
 import { OnboardingModal } from './components/OnboardingModal';
 import { ConfirmProvider } from './components/ConfirmProvider';
+import { useConfirm } from './hooks/useConfirm';
 import { TelegramLogin } from './components/TelegramLogin';
 import {
   getLearnerSession,
@@ -27,8 +27,28 @@ import { advanceApiSession, ApiError, getErrorMessage, UNAUTHORIZED_EVENT } from
 import type { LearnerSession } from './api/telegramAuth';
 import { clearPictureProgress } from './utils/pictureProgress';
 import { clearDictionaryCache } from './utils/dictionaryCache';
+import { hasCacheWriteFailure, subscribeProgress } from './utils/progressStore';
+
+function SyncNotice() {
+  const status = useSyncStatus();
+  const cacheFailed = useSyncExternalStore(subscribeProgress, hasCacheWriteFailure);
+  if (status.state !== 'error') {
+    return cacheFailed ? (
+      <div role="status" className="status-msg">
+        Браузер не сохранил копию. Перед закрытием страницы проверьте синхронизацию в разделе «Прогресс».
+      </div>
+    ) : null;
+  }
+  return (
+    <div role="alert" className="card">
+      <p>Не удалось сохранить прогресс на сервере. Оставьте страницу открытой и повторите попытку.</p>
+      <button type="button" className="btn-secondary" onClick={() => void syncNow()}>Повторить синхронизацию</button>
+    </div>
+  );
+}
 
 function AppContent() {
+  const confirm = useConfirm();
   const activeTab = useHashRoute();
   const [learner, setLearner] = useState<(LearnerSession['user'] & { queries: QueryStore }) | null>(null);
   useServiceWorkerUpdates(learner?.queries);
@@ -57,8 +77,7 @@ function AppContent() {
     advanceApiSession();
     learner?.queries.dispose();
     setLearner(null);
-    clearAccountTrainerSettings(learner?.id);
-    resetAccountStudyPrefs();
+    setLearnerSyncUser(null);
     try {
       localStorage.removeItem('picture_draft');
       localStorage.removeItem('admin_last_word_category_id');
@@ -76,7 +95,6 @@ function AppContent() {
 
   const handleLearnerAuthenticated = useCallback(async (user: LearnerSession['user']) => {
     advanceApiSession();
-    prepareLearnerSyncUser(user.id);
     setLearnerSyncUser(user.id);
     // Hydrate account-owned trainer preferences before any trainer is mounted.
     await syncNow();
@@ -175,14 +193,20 @@ function AppContent() {
 
   const handleLearnerLogout = useCallback(async () => {
     setLogoutError('');
+    const generation = getSyncGeneration();
     try {
       await syncNow();
+      if (getSyncStatus().state === 'error' && !await confirm(
+        'Синхронизация не удалась. При выходе последние изменения могут потеряться.',
+        { title: 'Выйти без сохранения?', confirmLabel: 'Выйти без сохранения', danger: true },
+      )) return;
+      if (generation !== getSyncGeneration()) return;
       await logoutLearner();
       await clearSessionClientData();
     } catch (error) {
       setLogoutError(getErrorMessage(error, 'Не удалось завершить сеанс. Попробуйте ещё раз.'));
     }
-  }, [clearSessionClientData]);
+  }, [clearSessionClientData, confirm]);
 
   const { recordAnswer } = useScores();
   const scoredTab: ScoredTab | null = getTabDefinition(activeTab).scored ? activeTab as ScoredTab : null;
@@ -285,7 +309,6 @@ function AppContent() {
   }
 
   return (
-    <ConfirmProvider>
     <div className="app-shell">
       <Navbar
         activeTab={activeTab}
@@ -293,6 +316,7 @@ function AppContent() {
       />
 
        <main className="app-container" id="main" tabIndex={-1}>
+          <SyncNotice />
           <QueryStoreContext key={learner?.id} value={learner?.queries ?? null}>
             <TrainerContent
               activeTab={activeTab}
@@ -310,14 +334,13 @@ function AppContent() {
       {isOnboardingOpen && <OnboardingModal onClose={closeOnboarding} />}
       {logoutError && <p className="telegram-login-error" role="alert">{logoutError}</p>}
     </div>
-    </ConfirmProvider>
   );
 }
 
 export function App() {
   return (
     <>
-      <AppContent />
+      <ConfirmProvider><AppContent /></ConfirmProvider>
       <ToastHost />
     </>
   );

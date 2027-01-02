@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { isDailyReset, mergeDaily, sanitizeDaily } from '@sprachfunke/shared';
+import { isDailyReset, mergeDaily } from '@sprachfunke/shared';
+import { getProgress, subscribeProgress, updateProgress } from './progressStore';
 import type { SyncDaily } from '../types';
 import { localDayKey } from './srs';
 import {
@@ -21,8 +22,6 @@ export interface StudyPrefs {
 
 export const DEFAULT_STUDY_PREFS: StudyPrefs = { dueOnly: false, dailyGoal: 20 };
 export const MAX_DAILY_GOAL = 1000;
-
-const DAILY_KEY = 'app_daily_progress';
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -77,34 +76,16 @@ export function useStudyPrefs(): [StudyPrefs, typeof setStudyPrefs] {
 
 // ---- Answers today ----------------------------------------------------------------
 
-function loadDaily(): SyncDaily {
-  try {
-    const raw = localStorage.getItem(DAILY_KEY);
-    if (raw) return sanitizeDaily(JSON.parse(raw));
-  } catch {
-    // fall through to a fresh day
-  }
-  return { day: localDayKey(new Date()), count: 0, updatedAt: 0 };
-}
-
-let daily = loadDaily();
-
-function persistDaily(): void {
-  try {
-    localStorage.setItem(DAILY_KEY, JSON.stringify(daily));
-  } catch {
-    // Non-blocking
-  }
-}
-
 /** Answers given today (the counter starts over at local midnight). */
 export function getDailyCount(): number {
+  const { daily } = getProgress();
   const today = localDayKey(new Date());
   return daily.day === today ? daily.count : 0;
 }
 
 /** Keep an explicit reset until the first new answer, even across local midnight. */
 function dailyForDay(day: string): SyncDaily {
+  const { daily } = getProgress();
   return daily.day === day || isDailyReset(daily) ? { ...daily } : { day, count: 0, updatedAt: 0 };
 }
 
@@ -117,25 +98,28 @@ export function incrementDailyCount(): void {
   const day = localDayKey(now);
   const current = dailyForDay(day);
   // A new answer must sort after the reset even if the device clock lags behind.
-  daily = { day, count: current.count + 1, updatedAt: Math.max(now.getTime(), current.updatedAt + 1) };
-  persistDaily();
-  notify();
+  updateProgress({ daily: { day, count: current.count + 1, updatedAt: Math.max(now.getTime(), current.updatedAt + 1) } });
 }
 
 /** Account switches replace the cache; normal sync uses the server's merge rules. */
 export function applySyncedDailyProgress(day: string, count: number, updatedAt = 0, replace = false): void {
+  const { daily } = getProgress();
   const incoming = { day, count, updatedAt };
   const today = localDayKey(new Date());
   if (!replace && day !== today && !isDailyReset(incoming)) return;
   const next = replace ? incoming : mergeDaily(dailyForDay(today), incoming);
   if (!replace && next.day === daily.day && next.count === daily.count && next.updatedAt === daily.updatedAt) return;
-  daily = next;
-  persistDaily();
-  notify();
+  updateProgress({ daily: next }, true);
+}
+
+function subscribeDaily(listener: () => void) {
+  const unsubscribe = subscribe(listener);
+  const unsubscribeProgress = subscribeProgress(listener);
+  return () => { unsubscribe(); unsubscribeProgress(); };
 }
 
 export function useDailyCount(): number {
-  const count = useSyncExternalStore(subscribe, getDailyCount, getDailyCount);
+  const count = useSyncExternalStore(subscribeDaily, getDailyCount, getDailyCount);
   // External stores do not receive an event at local midnight by themselves.
   // Schedule one notification at the next boundary without mutating getSnapshot.
   useEffect(() => {

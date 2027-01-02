@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Pause, Play, RotateCcw, SkipBack, SkipForward, X } from 'lucide-react';
 import { checkListeningAnswers, getListeningPassage, getListeningPassages } from '../api/listening';
 import type { ListeningPassage } from '../api/listening';
@@ -7,7 +7,8 @@ import { buildListeningQuiz, formatListeningTime, listeningCompletion, questionC
 import { loadListeningRecording } from '../utils/listeningAudio';
 import type { QuizQuestion } from '../utils/listening';
 import { readListeningProgress, resetListeningProgress, updateListeningProgress } from '../utils/listeningProgress';
-import { SRS_SYNCED_EVENT } from '../utils/srsSync';
+import { getSyncGeneration } from '../utils/srsSync';
+import { subscribeProgress } from '../utils/progressStore';
 import { getUISettings } from '../utils/uiSettings';
 import { useConfirm } from '../hooks/useConfirm';
 import { ModeSwitch } from './ModeSwitch';
@@ -31,7 +32,8 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [progress, setProgress] = useState(readListeningProgress);
+  const progress = useSyncExternalStore(subscribeProgress, readListeningProgress);
+  const generation = getSyncGeneration();
   const confirm = useConfirm();
   const audio = useRef<HTMLAudioElement | null>(null);
   const checking = useRef(false);
@@ -65,14 +67,10 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       list.abort();
       requests.current?.abort();
       requests.current = null;
+      passageIdRef.current = '';
       media?.pause();
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     };
-  }, []);
-  useEffect(() => {
-    const refresh = () => setProgress(readListeningProgress());
-    window.addEventListener(SRS_SYNCED_EVENT, refresh);
-    return () => window.removeEventListener(SRS_SYNCED_EVENT, refresh);
   }, []);
 
   const loadRecording = async (id: string, count: number) => {
@@ -142,9 +140,9 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
     if (!await confirm('Удалить отметку о прослушивании и ответы на все вопросы этого текста? Счёт за уже проверенные ответы останется в общей статистике.', {
       title: 'Сбросить состояние текста?', confirmLabel: 'Сбросить', danger: true,
     })) return;
+    if (generation !== getSyncGeneration()) return;
     if (passage?.id === id) closeSession();
     resetListeningProgress(id);
-    setProgress(readListeningProgress());
   };
 
   const play = async () => {
@@ -170,13 +168,13 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       const response = await checkListeningAnswers(passage.id, quiz.map((question) => ({
         id: question.id, answer: question.originalIndices[answers[question.id]],
       })));
+      if (generation !== getSyncGeneration()) return;
       setResults(Object.fromEntries(response.results.map((result) => [result.id, result])));
       setShowText(true);
       updateListeningProgress(passage.id, {
         answeredIds: response.results.map((result) => result.id),
         correctIds: response.results.filter((result) => result.correct).map((result) => result.id),
       });
-      setProgress(readListeningProgress());
       response.results.forEach((result) => onAnswer(result.correct));
     } catch (failure) { setError(getErrorMessage(failure, 'Не удалось проверить ответы')); }
     finally { checking.current = false; setCheckingAnswers(false); setBusy(false); }
@@ -203,9 +201,8 @@ export function ListeningTrainer({ onAnswer }: { onAnswer: (correct: boolean) =>
       node.ondurationchange = () => setDuration(Number.isFinite(node.duration) ? node.duration : 0);
       node.onended = () => {
         setPlaying(false);
-        if (passageIdRef.current) {
+        if (passageIdRef.current && generation === getSyncGeneration()) {
           updateListeningProgress(passageIdRef.current, { listened: true });
-          setProgress(readListeningProgress());
         }
       };
       node.onerror = () => setError('Не удалось воспроизвести текст');

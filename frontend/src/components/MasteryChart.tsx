@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { getErrorMessage } from '../api/request';
 import { useQuery } from '../api/queryCache';
 import { getListeningPassages } from '../api/listening';
 import { getCompletedPictureIds, getPictures } from '../api/pictures';
 import { useWords } from '../hooks/useDictionary';
-import { buildMasterySectors, formatMasteryPercent, masteryRadius, readMasterySrs } from '../utils/masteryProgress';
-import { readListeningProgress } from '../utils/listeningProgress';
-import { SRS_SYNCED_EVENT } from '../utils/srsSync';
+import { buildMasterySectors, formatMasteryPercent, masteryRadius } from '../utils/masteryProgress';
+import { getProgress, subscribeProgress } from '../utils/progressStore';
 
 function sectorPath(inner: number, outer: number, startDegrees: number, endDegrees: number): string {
   const point = (radius: number, degrees: number) => {
@@ -21,19 +20,7 @@ export function MasteryChart() {
   const pictures = useQuery('mastery:pictures', getPictures, { staleTimeMs: 0 });
   const completedPictures = useQuery('mastery:completed-pictures', getCompletedPictureIds, { staleTimeMs: 0 });
   const passages = useQuery('mastery:listening', getListeningPassages, { staleTimeMs: 0 });
-  const [localProgress, setLocalProgress] = useState(() => ({
-    srs: readMasterySrs(), listening: readListeningProgress(),
-  }));
-
-  useEffect(() => {
-    const refresh = () => setLocalProgress({ srs: readMasterySrs(), listening: readListeningProgress() });
-    window.addEventListener(SRS_SYNCED_EVENT, refresh);
-    window.addEventListener('storage', refresh);
-    return () => {
-      window.removeEventListener(SRS_SYNCED_EVENT, refresh);
-      window.removeEventListener('storage', refresh);
-    };
-  }, []);
+  const localProgress = useSyncExternalStore(subscribeProgress, getProgress);
 
   const sectors = useMemo(() => {
     if (!dictionary.hasData || !pictures.data || !completedPictures.data || !passages.data) return null;

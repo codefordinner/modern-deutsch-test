@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { pickCardBySRS, sanitizeSRSMap, updateSRS } from '../utils/srs';
-import type { SRSMap } from '../utils/srs';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { pickCardBySRS, updateSRS } from '../utils/srs';
+import type { SrsTrainer } from '../types';
+import { getProgress, subscribeProgress, updateProgress } from '../utils/progressStore';
 import { isDue } from '../utils/srsDue';
 import { useStudyPrefs } from '../utils/studyPrefs';
 import { pickRandom } from '../utils/random';
 import { getSrsPromotionThreshold } from '../utils/srsWeights';
-import { markSrsReset, markSyncSettingsChanged, scheduleSync, SRS_SYNCED_EVENT, toSrsTrainer } from '../utils/srsSync';
+import { getSyncGeneration, markSyncSettingsChanged, scheduleSync } from '../utils/srsSync';
 import { getAccountSettingValue, hasAccountTrainerSettings, updateAccountSetting } from '../utils/trainerSettingsStore';
 
 function readJSON<T>(key: string, fallback: T): T {
@@ -27,9 +28,7 @@ function writeJSON(key: string, value: unknown): void {
 }
 
 /**
- * Shared SRS (Leitner) state for a trainer: the "use SRS" flag and the
- * per-card progress map, both persisted in localStorage under
- * `${storagePrefix}_use_srs` / `${storagePrefix}_srs_state`.
+ * Shared SRS (Leitner) state for a trainer: the account preference and card map.
  *
  * - `pickCard` chooses the next card (box-weighted when SRS is on, uniformly
  *   random otherwise), never repeats the previous card straight away when
@@ -41,37 +40,21 @@ function writeJSON(key: string, value: unknown): void {
  *   `pickCard` changes identity when that preference changes, which makes the
  *   trainers deal a fresh card.
  * - `recordAnswer` updates and persists progress; it does nothing while SRS is off.
- * - When signed in with Telegram, changes are pushed to the server shortly after
- *   and progress from other devices arrives through SRS_SYNCED_EVENT (utils/srsSync.ts).
+ * - Local answers and server updates share the current account's progress store.
  */
-export function useSRSProgress(storagePrefix: string) {
-  const useSrsKey = `${storagePrefix}_use_srs`;
-  const stateKey = `${storagePrefix}_srs_state`;
+export function useSRSProgress(trainer: SrsTrainer) {
+  const useSrsKey = `${trainer}_use_srs`;
+  const generation = getSyncGeneration();
 
   const [useSRS, setUseSRSState] = useState<boolean>(() => {
     const saved = hasAccountTrainerSettings() ? getAccountSettingValue(useSrsKey) : readJSON<unknown>(useSrsKey, true);
     return typeof saved === 'boolean' ? saved : true;
   });
-  const [srsMap, setSrsMap] = useState<SRSMap>(() => sanitizeSRSMap(readJSON<unknown>(stateKey, {})));
+  const getMap = useCallback(() => getProgress().srs[trainer], [trainer]);
+  const srsMap = useSyncExternalStore(subscribeProgress, getMap, getMap);
   const [{ dueOnly }] = useStudyPrefs();
 
-  const srsMapRef = useRef(srsMap);
-  useEffect(() => {
-    srsMapRef.current = srsMap;
-  }, [srsMap]);
-
   const lastKeyRef = useRef<string | undefined>(undefined);
-
-  // Progress merged in from the server (another device answered) → refresh our copy.
-  useEffect(() => {
-    const onSynced = () => {
-      const next = sanitizeSRSMap(readJSON<unknown>(stateKey, {}));
-      srsMapRef.current = next;
-      setSrsMap(next);
-    };
-    window.addEventListener(SRS_SYNCED_EVENT, onSynced);
-    return () => window.removeEventListener(SRS_SYNCED_EVENT, onSynced);
-  }, [stateKey]);
 
   useEffect(() => {
     const onSettingsUpdated = () => {
@@ -94,46 +77,41 @@ export function useSRSProgress(storagePrefix: string) {
 
   const recordAnswer = useCallback(
     (key: string, isCorrect: boolean) => {
-      if (!useSRS) return;
+      if (!useSRS || generation !== getSyncGeneration()) return;
       const threshold = getSrsPromotionThreshold();
-      const next = updateSRS(srsMapRef.current, key, isCorrect, new Date(), threshold);
-      srsMapRef.current = next;
-      setSrsMap(next);
-      writeJSON(stateKey, next);
+      const { srs, resetAt } = getProgress();
+      const now = new Date(Math.max(Date.now(), resetAt[trainer] + 1));
+      const next = updateSRS(srs[trainer], key, isCorrect, now, threshold);
+      updateProgress({ srs: { ...srs, [trainer]: next } });
       scheduleSync();
     },
-    [useSRS, stateKey]
+    [useSRS, trainer, generation]
   );
 
   const resetSRS = useCallback(() => {
-    srsMapRef.current = {};
-    setSrsMap({});
-    try {
-      localStorage.removeItem(stateKey);
-    } catch {
-      // ignore
-    }
-    // Tell the other devices too, otherwise the sync would bring the old progress back.
-    const trainer = toSrsTrainer(storagePrefix);
-    if (trainer) {
-      markSrsReset(trainer);
-      scheduleSync();
-    }
-  }, [stateKey, storagePrefix]);
+    if (generation !== getSyncGeneration()) return;
+    const { srs, resetAt } = getProgress();
+    updateProgress({
+      srs: { ...srs, [trainer]: {} },
+      resetAt: { ...resetAt, [trainer]: Math.max(Date.now(), resetAt[trainer] + 1) },
+    });
+    scheduleSync();
+  }, [trainer, generation]);
 
   const pickCard = useCallback(
     <T>(items: T[], keyFn: (item: T) => string): T | undefined => {
       let pool = items;
+      const current = getMap();
       if (useSRS && dueOnly) {
         const now = Date.now();
-        pool = items.filter((item) => isDue(srsMapRef.current[keyFn(item)], now));
+        pool = items.filter((item) => isDue(current[keyFn(item)], now));
       }
       if (pool.length === 0) return undefined;
 
       const excludeKey = lastKeyRef.current;
       let picked: T | undefined;
       if (useSRS) {
-        picked = pickCardBySRS(pool, srsMapRef.current, keyFn, { excludeKey });
+        picked = pickCardBySRS(pool, current, keyFn, { excludeKey });
       } else {
         const others = excludeKey !== undefined ? pool.filter((item) => keyFn(item) !== excludeKey) : pool;
         picked = pickRandom(others.length > 0 ? others : pool);
@@ -142,7 +120,7 @@ export function useSRSProgress(storagePrefix: string) {
       if (picked !== undefined) lastKeyRef.current = keyFn(picked);
       return picked;
     },
-    [useSRS, dueOnly]
+    [useSRS, dueOnly, getMap]
   );
 
   return { useSRS, setUseSRS, srsMap, recordAnswer, resetSRS, pickCard };
