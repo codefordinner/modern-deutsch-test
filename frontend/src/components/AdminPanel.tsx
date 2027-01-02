@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Tag,
@@ -26,7 +26,6 @@ import { ListeningTab } from "./admin/ListeningTab";
 import { UsersTab } from "./admin/UsersTab";
 import { WordModal } from "./admin/WordModal";
 import { CategoryModal } from "./admin/CategoryModal";
-import { ApiError } from "../api/request";
 import {
   bulkDeleteWords,
   bulkSetCategory,
@@ -61,6 +60,8 @@ import {
   type AdminTab,
 } from "./admin/AdminNavigation";
 import { useActiveAITaskCount } from "./admin/useActiveAITaskCount";
+import { useAIBulkJobPoller } from "./admin/useAIBulkJobPoller";
+import { aiBulkErrorMessage } from "../utils/aiBulkErrors";
 
 const ADMIN_GROUPS: ReadonlyArray<{
   value: AdminGroup;
@@ -123,14 +124,8 @@ const readAdminRoute = (): { tab: AdminTab; category: string } => {
 };
 
 export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ currentUserId }) => {
-  const isMountedRef = useRef(true);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
   const confirm = useConfirm();
+  const pollJob = useAIBulkJobPoller();
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
   const activeAITasks = useActiveAITaskCount();
@@ -325,25 +320,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       );
       void pollAIJob(started.id, (result) => {
         if (result.status === "failed") {
-          const messages: Record<string, string> = {
-            MISSING_API_KEY:
-              "Сначала сохраните API-ключ Gemini в настройках ИИ",
-            MISSING_MODEL: "Для этого AI-профиля не выбрана модель Gemini",
-            INVALID_AI_RESPONSE:
-              "Gemini вернул неполный или некорректный ответ для одного из пакетов",
-            GEMINI_UNAVAILABLE: "Gemini временно недоступен",
-            AI_TIMEOUT: "Один из AI-пакетов превысил время ожидания",
-            AI_QUEUE_TIMEOUT: "Очередь ИИ перегружена. Попробуйте позже.",
-            AI_RATE_LIMITED: "Gemini временно ограничил запросы. Попробуйте позже.",
-            AI_RESPONSE_BLOCKED: "Gemini заблокировал один из ответов. Проверьте входные данные и повторите задачу.",
-            AI_RESPONSE_TRUNCATED: "Ответ Gemini получился неполным. Уменьшите размер пакета.",
-            INVALID_API_KEY: "Ключ Gemini недействителен",
-            GEMINI_REQUEST_FAILED: "Gemini отклонил запрос. Проверьте настройки профиля ИИ.",
-          };
-          showToast(
-            messages[result.error ?? ""] ??
-              "ИИ не смог завершить обработку. Подробности доступны в логах ИИ.",
-          );
+          showToast(aiBulkErrorMessage(result.error, action));
           return;
         }
         showToast(`ИИ обработал слов: ${result.count ?? 0}`, "success");
@@ -355,11 +332,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
         action === "categories"
           ? "Не удалось перераспределить категории"
           : "Не удалось определить падежи";
-      if (e instanceof ApiError) reportError(e, fallback);
-      else {
-        console.error(e);
-        showToast(e instanceof Error ? e.message : fallback);
-      }
+      reportError(e, fallback);
       return false;
     }
   };
@@ -373,27 +346,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       );
       void pollAIJob(started.id, (result) => {
         if (result.status === "failed") {
-          const messages: Record<string, string> = {
-            DUPLICATE_WORD:
-              "ИИ предложил немецкую форму, которая уже есть в словаре. Конфликтующие исправления не применены; проверьте замечания и раздел «Дубликаты».",
-            MISSING_API_KEY:
-              "Сначала сохраните API-ключ Gemini в настройках ИИ",
-            MISSING_MODEL: "Для проверки слов не выбрана модель Gemini",
-            INVALID_AI_RESPONSE:
-              "Gemini вернул неполный или некорректный ответ",
-            GEMINI_UNAVAILABLE: "Gemini временно недоступен",
-            AI_TIMEOUT: "Проверка слов превысила время ожидания",
-            AI_QUEUE_TIMEOUT: "Очередь ИИ перегружена. Попробуйте позже.",
-            AI_RATE_LIMITED: "Gemini временно ограничил запросы. Попробуйте позже.",
-            AI_RESPONSE_BLOCKED: "Gemini заблокировал проверку. Проверьте входные данные и повторите задачу.",
-            AI_RESPONSE_TRUNCATED: "Ответ Gemini получился неполным. Уменьшите размер пакета.",
-            INVALID_API_KEY: "Ключ Gemini недействителен",
-            GEMINI_REQUEST_FAILED: "Gemini отклонил запрос. Проверьте настройки профиля ИИ.",
-          };
-          showToast(
-            messages[result.error ?? ""] ??
-              "ИИ не смог проверить слова. Подробности доступны в логах ИИ.",
-          );
+          showToast(aiBulkErrorMessage(result.error, 'check'));
           return;
         }
         const checkResult = result.result as { rows?: Array<{
@@ -442,13 +395,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
       });
       return true;
     } catch (e) {
-      if (e instanceof ApiError) reportError(e, "Не удалось проверить слова");
-      else {
-        console.error(e);
-        showToast(
-          e instanceof Error ? e.message : "Не удалось проверить слова",
-        );
-      }
+      reportError(e, "Не удалось проверить слова");
       return false;
     }
   };
@@ -457,25 +404,13 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
     id: string,
     onFinished: (job: Awaited<ReturnType<typeof getAIBulkJob>>) => void,
   ) => {
-    const deadline = Date.now() + 30 * 60_000;
     try {
-      while (Date.now() < deadline) {
-        if (!isMountedRef.current) return;
-        const job = await getAIBulkJob(id);
-        if (!isMountedRef.current) return;
-        if (job.status === "completed" || job.status === "failed") {
-          onFinished(job);
-          return;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      const result = await pollJob(id);
+      if (result.state === 'finished') onFinished(result.job);
+      if (result.state === 'timeout') {
+        showToast("Задача ИИ ещё выполняется. Её состояние доступно в логах ИИ.", "info");
       }
-      if (!isMountedRef.current) return;
-      showToast(
-        "Задача ИИ ещё выполняется. Её состояние доступно в логах ИИ.",
-        "info",
-      );
     } catch (error) {
-      if (!isMountedRef.current) return;
       reportError(error, "Не удалось обновить состояние задачи ИИ");
     }
   };

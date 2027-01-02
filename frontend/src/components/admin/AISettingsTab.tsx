@@ -2,9 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import {
   Bot,
-  CheckCircle,
-  Save,
-  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import {
@@ -25,10 +22,9 @@ import { reportError, showToast } from "../../utils/toast";
 import { activeAIEntries, failedAIEntries } from "../../utils/aiQueueDisplay";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useAIQueueMonitor } from "./useAIQueueMonitor";
-import {
-  AIProfileEditor,
-  type AIProfileEditorValue,
-} from "./AIProfileEditor";
+import type { AIProfileEditorValue } from "./AIProfileEditor";
+import { AISettingsForm } from "./AISettingsForm";
+import { AI_PROFILES } from "./aiProfiles";
 
 const PICTURE_PROFILE = "pictureDescription";
 const PICTURE_FORMAT_PROFILE = "pictureAnswerFormat";
@@ -174,17 +170,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
       setSettings(result);
       setRequestsPerMinute(result.requestsPerMinute ?? 10);
       const next: Record<string, AIProfileEditorValue> = {};
-      for (const id of [
-        PICTURE_PROFILE,
-        PICTURE_FORMAT_PROFILE,
-        CHECK_PROFILE,
-        WORD_FILL_PROFILE,
-        CATEGORY_PROFILE,
-        REQUIRED_CASE_PROFILE,
-        WORD_CHECK_PROFILE,
-        LISTENING_TEXT_PROFILE,
-        LISTENING_QUESTIONS_PROFILE,
-      ]) {
+      for (const { id } of AI_PROFILES) {
         next[id] = {
           model: result.profiles[id]?.model ?? "",
           prompt: result.profiles[id]?.prompt ?? "",
@@ -622,183 +608,13 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
           ? "Провайдер — Google Gemini. Выберите нужный профиль ниже, чтобы открыть его подробности и изменить инструкцию."
           : "Здесь отображаются активные задачи и запросы AI-операций. Для диагностики доступны отправленный промпт и ответ Gemini; API-ключи и данные изображений не сохраняются."}
       </p>
-      <div className="settings-divider">
-        <label className="setting-toggle-title" htmlFor="ai-rate-limit">
-          Запросов к Gemini в минуту: {requestsPerMinute}
-        </label>
-        <input
-          id="ai-rate-limit"
-          type="range"
-          min="1"
-          max="60"
-          step="1"
-          value={requestsPerMinute}
-          onChange={(event) => setRequestsPerMinute(Number(event.target.value))}
-        />
-        <p className="card-note">
-          Ограничение действует для всех операций ИИ. Если Gemini часто отвечает
-          429, уменьшите значение.
-        </p>
-        <label className="setting-toggle-title" htmlFor="ai-api-key">
-          API-ключ Gemini
-        </label>
-        <input
-          id="ai-api-key"
-          className="text-input"
-          type="password"
-          autoComplete="new-password"
-          value={apiKey}
-          onChange={(event) => setApiKey(event.target.value)}
-          placeholder={
-            settings?.hasApiKey
-              ? "Ключ сохранён — введите новый для замены"
-              : "Введите API-ключ"
-          }
-        />
-        <div className="ai-key-status">
-          <ShieldCheck size={16} />{" "}
-          {settings?.hasApiKey ? "Ключ сохранён на сервере" : "Ключ не задан"}
-        </div>
-
-        <AIProfileEditor
-          id={PICTURE_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[PICTURE_PROFILE]}
-          title="Профиль: описание картинок"
-          promptLabel="Промпт для описания картинок"
-          showSeverity={false}
-          value={profiles[PICTURE_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(PICTURE_PROFILE, patch)}
-          onReset={() =>
-            void resetPrompt(PICTURE_PROFILE, "описание картинок")
-          }
-        />
-        <AIProfileEditor
-          id={PICTURE_FORMAT_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[PICTURE_FORMAT_PROFILE]}
-          title="Профиль: обработка голосового ответа"
-          promptLabel="Промпт обработки голосового ответа"
-          showSeverity={false}
-          value={profiles[PICTURE_FORMAT_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(PICTURE_FORMAT_PROFILE, patch)}
-          onReset={() =>
-            void resetPrompt(PICTURE_FORMAT_PROFILE, "обработка голосового ответа")
-          }
-        />
-        <AIProfileEditor
-          id={CHECK_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[CHECK_PROFILE]}
-          title="Профиль: проверка ответа пользователя"
-          promptLabel="Промпт проверки ответа"
-          showSeverity
-          value={profiles[CHECK_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(CHECK_PROFILE, patch)}
-          onReset={() => void resetPrompt(CHECK_PROFILE, "проверка ответа")}
-        />
-        <AIProfileEditor
-          id={WORD_FILL_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[WORD_FILL_PROFILE]}
-          title="Профиль: заполнение слов"
-          promptLabel="Промпт заполнения слов"
-          showSeverity={false}
-          value={profiles[WORD_FILL_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(WORD_FILL_PROFILE, patch)}
-          onReset={() => void resetPrompt(WORD_FILL_PROFILE, "заполнение слов")}
-        />
-        <AIProfileEditor
-          id={CATEGORY_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[CATEGORY_PROFILE]}
-          title="Профиль: перераспределение категорий"
-          promptLabel="Промпт перераспределения категорий"
-          showSeverity={false}
-          value={profiles[CATEGORY_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(CATEGORY_PROFILE, patch)}
-          onReset={() =>
-            void resetPrompt(CATEGORY_PROFILE, "перераспределение категорий")
-          }
-        />
-        <AIProfileEditor
-          id={REQUIRED_CASE_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[REQUIRED_CASE_PROFILE]}
-          title="Профиль: определение падежей глаголов"
-          promptLabel="Промпт определения падежей"
-          showSeverity={false}
-          value={profiles[REQUIRED_CASE_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(REQUIRED_CASE_PROFILE, patch)}
-          onReset={() =>
-            void resetPrompt(REQUIRED_CASE_PROFILE, "определение падежей")
-          }
-        />
-        <AIProfileEditor
-          id={WORD_CHECK_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[WORD_CHECK_PROFILE]}
-          title="Профиль: полная проверка слов"
-          promptLabel="Промпт полной проверки слова"
-          showSeverity={false}
-          value={profiles[WORD_CHECK_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(WORD_CHECK_PROFILE, patch)}
-          onReset={() =>
-            void resetPrompt(WORD_CHECK_PROFILE, "полная проверка слова")
-          }
-        />
-        <AIProfileEditor
-          id={LISTENING_TEXT_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[LISTENING_TEXT_PROFILE]}
-          title="Профиль: текст для аудирования"
-          promptLabel="Промпт генерации текста"
-          showSeverity={false}
-          value={profiles[LISTENING_TEXT_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(LISTENING_TEXT_PROFILE, patch)}
-          onReset={() => void resetPrompt(LISTENING_TEXT_PROFILE, "текст для аудирования")}
-        />
-        <AIProfileEditor
-          id={LISTENING_QUESTIONS_PROFILE}
-          defaultPrompt={settings?.defaultPrompts[LISTENING_QUESTIONS_PROFILE]}
-          title="Профиль: вопросы к аудированию"
-          promptLabel="Промпт генерации вопросов"
-          showSeverity={false}
-          value={profiles[LISTENING_QUESTIONS_PROFILE]}
-          models={models}
-          busy={busy}
-          onChange={(patch) => setProfile(LISTENING_QUESTIONS_PROFILE, patch)}
-          onReset={() => void resetPrompt(LISTENING_QUESTIONS_PROFILE, "вопросы к аудированию")}
-        />
-
-        <div className="backup-actions">
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={busy || (!apiKey && !settings?.hasApiKey)}
-            onClick={() => void save()}
-          >
-            <Save size={15} /> Сохранить
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={busy}
-            onClick={() => void check()}
-          >
-            <CheckCircle size={15} /> Проверить настройки
-          </button>
-        </div>
-
-        {!showSettings && (
+      {showSettings
+        ? <AISettingsForm settings={settings} models={models} profiles={profiles} busy={busy}
+            requestsPerMinute={requestsPerMinute} apiKey={apiKey}
+            onRateChange={setRequestsPerMinute} onApiKeyChange={setApiKey}
+            onProfileChange={setProfile} onResetPrompt={(id, label) => { void resetPrompt(id, label); }}
+            onSave={() => { void save(); }} onCheck={() => { void check(); }} />
+        : <div className="settings-divider">
           <div
             className="ai-log-subtabs"
             role="tablist"
@@ -852,10 +668,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
               </span>
             </button>
           </div>
-        )}
 
-        {!showSettings &&
-          (["active", "completed", "errors"] as const).map((subtab) => (
+        {(["active", "completed", "errors"] as const).map((subtab) => (
             <section
               key={subtab}
               id={`ai-logs-panel-${subtab}`}
@@ -946,7 +760,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
               )}
             </section>
           ))}
-      </div>
+      </div>}
     </div>
   );
 }
