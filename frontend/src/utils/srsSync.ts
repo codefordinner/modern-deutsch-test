@@ -208,6 +208,7 @@ const syncWaiters: Array<() => void> = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 let syncScheduledAt: number | undefined;
 let learnerUserId: string | null = null;
+let learnerUserGeneration = 0;
 let forceReplaceForUserId: string | null = null;
 let learnerOnboardingSeen = false;
 
@@ -221,6 +222,7 @@ export function markLearnerOnboardingSeen(): void {
 }
 
 export function setLearnerSyncUser(userId: string | null): void {
+  if (learnerUserId !== userId) learnerUserGeneration += 1;
   learnerUserId = userId;
 }
 
@@ -269,6 +271,7 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
     do {
       rerun = false;
       const accountUserId = learnerUserId;
+      const accountGeneration = learnerUserGeneration;
       if (!accountUserId) {
         setStatus({ state: 'off' });
         break;
@@ -290,6 +293,12 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
       try {
         const requestStartedAt = Date.now();
         const response = await syncLearnerSrs(sent, sinceRevision, options.keepalive);
+        // Never commit a response from a session that was replaced while the request was in flight.
+        // The generation also catches A -> B -> A, where comparing user IDs alone is insufficient.
+        if (learnerUserGeneration !== accountGeneration) {
+          rerun = true;
+          continue;
+        }
         const fromServer = sanitizeSyncData(response.data);
         setStoredLearnerId(accountUserId);
 
@@ -321,6 +330,10 @@ export async function syncNow(options: { keepalive?: boolean } = {}): Promise<vo
         if (learnerUserId !== accountUserId) rerun = true;
         setStatus({ state: 'ok', lastSyncedAt: Date.now() });
       } catch (error) {
+        if (learnerUserGeneration !== accountGeneration) {
+          rerun = true;
+          continue;
+        }
         setStatus({
           state: 'error',
           message: getErrorMessage(error, 'Не удалось синхронизировать прогресс'),
