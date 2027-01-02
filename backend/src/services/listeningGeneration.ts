@@ -1,6 +1,7 @@
 import { prisma } from '../db';
 import { generateListeningQuestions, generateListeningText } from './ai/listening';
 import { passageSchema } from './listening';
+import { shutdownSignal, trackBackgroundTask } from './shutdown';
 
 const pendingStatuses = [
   'queued', 'text_generating', 'text_ready', 'questions_generating', 'questions_ready', 'saving',
@@ -45,6 +46,7 @@ export async function runListeningGeneration(
         where: { id }, data: { title, text, status: 'text_ready' },
       });
     }
+    if (shutdownSignal.aborted) return;
     if (job.status === 'text_ready' || job.status === 'questions_generating') {
       if (!job.text) throw new Error('INVALID_AI_RESPONSE');
       const text = job.text;
@@ -82,6 +84,7 @@ export async function runListeningGeneration(
       });
     });
   } catch (error) {
+    if (shutdownSignal.aborted) return;
     const code = error instanceof Error ? error.message : '';
     const safeCode = /^[A-Z][A-Z_0-9]{2,60}$/u.test(code) ? code : 'AI_ERROR';
     await prisma.listeningGenerationJob.update({
@@ -113,29 +116,33 @@ async function pruneFinishedGenerations(): Promise<void> {
   });
 }
 
-export function launchListeningGeneration(): void {
+function nextPendingJob() {
+  return prisma.listeningGenerationJob.findFirst({
+    where: { status: { in: pendingStatuses } }, orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+}
+
+export function launchListeningGeneration(firstJob?: { id: string } | null): void {
+  if (shutdownSignal.aborted) return;
   if (activeWorker) { wakeup = true; return; }
   activeWorker = (async () => {
-    while (true) {
-      const job = await prisma.listeningGenerationJob.findFirst({
-        where: { status: { in: pendingStatuses } }, orderBy: { createdAt: 'asc' },
-        select: { id: true },
-      });
-      if (!job) {
-        await pruneFinishedGenerations();
-        return;
-      }
+    let job = firstJob === undefined ? await nextPendingJob() : firstJob;
+    while (job && !shutdownSignal.aborted) {
       await runListeningGeneration(job.id);
+      job = await nextPendingJob();
     }
+    if (!shutdownSignal.aborted) await pruneFinishedGenerations();
   })().catch((error) => {
     console.error('[listening] generation worker failed:', error);
   }).finally(() => {
     activeWorker = null;
     if (wakeup) { wakeup = false; launchListeningGeneration(); }
   });
+  trackBackgroundTask(activeWorker);
 }
 
 /** Jobs with saved inputs and checkpoints are safe to resume on startup. */
-export function resumeListeningGenerations(): void {
-  launchListeningGeneration();
+export async function resumeListeningGenerations(): Promise<void> {
+  launchListeningGeneration(await nextPendingJob());
 }

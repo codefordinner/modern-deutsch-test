@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { decryptSqliteBackup, encryptSqliteBackup, parseSqliteBackupKey } from './sqliteBackupCrypto';
-import { obsoleteSqliteBackupNames } from './telegramAuthCleanup';
+import { obsoleteSqliteBackupNames } from './sqliteBackup';
 
 test('SQLite backup retention removes plaintext backups and keeps only the seven newest encrypted files', () => {
   const names = [

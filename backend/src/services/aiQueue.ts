@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../config';
 import { AIServiceError, normalizeAIError, recordAIError } from './aiErrorLog';
 import { wasAIErrorLogged } from './aiErrorState';
+import { shutdownSignal } from './shutdown';
 
 export type AIQueueStatus = 'queued' | 'running' | 'completed' | 'failed';
 export type AIQueuePriority = 'interactive' | 'batch';
@@ -21,7 +22,7 @@ type Task = {
   item: AIQueueItem;
   operation: string;
   priority: AIQueuePriority;
-  run: () => Promise<unknown>;
+  run: (signal: AbortSignal) => Promise<unknown>;
   prompt?: string;
   logContent?: boolean;
   resolve: (value: unknown) => void;
@@ -93,9 +94,10 @@ async function pump(): Promise<void> {
     let started = false;
     let attemptStartedAt = 0;
     let attempts = 0;
+    const signal = AbortSignal.any([task.controller.signal, shutdownSignal]);
     try {
       while (true) {
-        await waitForRequestSlot(task.operation, task.controller.signal);
+        await waitForRequestSlot(task.operation, signal);
         if (task.queueTimeout) clearTimeout(task.queueTimeout);
         if (!started) {
           starting--;
@@ -108,7 +110,7 @@ async function pump(): Promise<void> {
         }
         attempts++;
         try {
-          const result = await task.run();
+          const result = await task.run(signal);
           if (result instanceof Response && !result.ok && task.operation !== 'models') {
             const response = await result.clone().text().catch(() => undefined);
             throw new AIServiceError(
@@ -136,14 +138,19 @@ async function pump(): Promise<void> {
           const failure = normalizeAIError(error, { model: task.item.model, prompt: task.prompt });
           const code = failure instanceof AIServiceError ? failure.code : '';
           const retryable = code === 'AI_RATE_LIMITED' || code === 'GEMINI_UNAVAILABLE';
-          if (!retryable || attempts >= 3 || task.controller.signal.aborted) throw failure;
+          if (!retryable || attempts >= 3 || signal.aborted) throw failure;
           const backoff = Math.min(4_000, 400 * (2 ** (attempts - 1))) + Math.floor(Math.random() * 250);
-          await abortableDelay(backoff, task.controller.signal);
+          await abortableDelay(backoff, signal);
         }
       }
     } catch (error) {
       task.item.status = 'failed';
       task.item.finishedAt = new Date().toISOString();
+      if (shutdownSignal.aborted) {
+        task.item.error = 'AI_JOB_INTERRUPTED';
+        task.reject(new AIServiceError(task.item.error));
+        continue;
+      }
       const durationMs = attemptStartedAt ? Date.now() - attemptStartedAt : undefined;
       const failure = normalizeAIError(error, { model: task.item.model, prompt: task.prompt });
       if (failure && typeof failure === 'object') {
@@ -201,10 +208,11 @@ async function waitForRequestSlot(operation: string, signal: AbortSignal): Promi
 export function enqueueAI<T>(
   operation: string,
   profileId: string | undefined,
-  run: () => Promise<T>,
+  run: (signal: AbortSignal) => Promise<T>,
   model?: string,
   trace?: { prompt?: string; priority?: AIQueuePriority; logContent?: boolean },
 ): Promise<T> {
+  if (shutdownSignal.aborted) return Promise.reject(new AIServiceError('AI_JOB_INTERRUPTED'));
   const item: AIQueueItem = {
     id: randomUUID(), operation, ...(profileId ? { profileId } : {}), ...(model ? { model } : {}),
     status: 'queued', createdAt: new Date().toISOString(),
@@ -214,7 +222,7 @@ export function enqueueAI<T>(
   return new Promise<T>((resolve, reject) => {
     const task: Task = {
       item, operation, priority: trace?.priority ?? (operation.startsWith('picture-') ? 'interactive' : 'batch'),
-      run: run as () => Promise<unknown>, prompt: trace?.prompt, logContent: trace?.logContent,
+      run, prompt: trace?.prompt, logContent: trace?.logContent,
       resolve: resolve as (value: unknown) => void, reject, controller: new AbortController(),
     };
     tasks.push(task);

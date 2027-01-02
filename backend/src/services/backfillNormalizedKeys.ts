@@ -16,11 +16,7 @@ export async function backfillNormalizedKeys(): Promise<void> {
     const key = normalize(word.de);
     if (wordKeys.has(key)) continue; // Leave legacy duplicates for the admin merge tool.
     wordKeys.set(key, word.id);
-    try {
-      await prisma.word.update({ where: { id: word.id }, data: { normalizedDe: key } });
-    } catch (error) {
-      console.error(`[normalizedKeys] failed to backfill word ${word.id}:`, error);
-    }
+    await prisma.word.update({ where: { id: word.id }, data: { normalizedDe: key } });
   }
   const categoryKeys = new Map<string, string>();
   for (const category of existingCategoryKeys) if (category.normalizedName) categoryKeys.set(category.normalizedName, category.id);
@@ -28,10 +24,6 @@ export async function backfillNormalizedKeys(): Promise<void> {
     const key = normalize(category.name);
     if (categoryKeys.has(key)) continue;
     categoryKeys.set(key, category.id);
-    try {
-      await prisma.category.update({ where: { id: category.id }, data: { normalizedName: key } });
-    } catch (error) {
-      console.error(`[normalizedKeys] failed to backfill category ${category.id}:`, error);
-    }
+    await prisma.category.update({ where: { id: category.id }, data: { normalizedName: key } });
   }
 }

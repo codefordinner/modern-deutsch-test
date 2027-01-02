@@ -10,9 +10,23 @@ import { invalidateWordIdCache } from './services/wordIdCache';
  * points (server.ts for dev / single-process and index.ts for the Docker image),
  * so middleware, body limits, mount paths and the error handler can't drift apart.
  */
-export function createApp(trustProxy = 0) {
+export function createApp(trustProxy = 0, isReady = () => true) {
   const app = express();
   if (trustProxy > 0) app.set('trust proxy', trustProxy);
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', message: 'Backend is running!' });
+  });
+  // Gate requests before authentication, body parsing and the SPA fallback.
+  app.use((_req, res, next) => {
+    if (isReady()) return next();
+    res.set('Cache-Control', 'no-store').status(503).json({
+      status: 'not_ready', error: 'Сервер пока не готов к работе',
+    });
+  });
+  app.get('/api/ready', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ status: 'ready' });
+  });
 
   // Large payloads are confined to the routes that accept bulk imports or
   // base64-encoded pictures; unrelated API requests keep Express's small limit.
@@ -35,10 +49,6 @@ export function createApp(trustProxy = 0) {
       }
     });
     next();
-  });
-
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', message: 'Backend is running!' });
   });
 
   app.use('/api', apiRouter);

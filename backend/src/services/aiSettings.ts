@@ -456,9 +456,9 @@ export async function fetchGeminiModels(apiKey?: string): Promise<GeminiModelInf
       const response = await enqueueAI(
         'models',
         undefined,
-        () => fetch(url, {
+        (signal) => fetch(url, {
           headers: { 'x-goog-api-key': key },
-          signal: AbortSignal.timeout(30_000),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
         }),
         undefined,
         { priority: 'interactive' },

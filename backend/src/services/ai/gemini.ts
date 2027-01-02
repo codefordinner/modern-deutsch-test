@@ -63,7 +63,7 @@ export async function callGemini(input: {
     response = await enqueueAI(
       operation,
       profileId,
-      async () => {
+      async (signal) => {
         const requestStartedAt = Date.now();
         try {
           const result = await fetch(
@@ -84,7 +84,7 @@ export async function callGemini(input: {
                   }
                 : {}),
             }),
-            signal: AbortSignal.timeout(timeout),
+            signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
           },
           );
           geminiTiming.set(result, {

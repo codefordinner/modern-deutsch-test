@@ -14,7 +14,7 @@ const BACKFILL_CHUNK = 500; // stays well below SQLite's bound-variable limit
  *     Only touches rows where it is still NULL.
  */
 export async function backfillPartOfSpeech(): Promise<number> {
-  await normalizeStoredHilfsverb().catch((error) => console.error('[hilfsverb] normalization failed:', error));
+  await normalizeStoredHilfsverb();
 
   const rows = await prisma.word.findMany({
     where: { partOfSpeech: null },

@@ -3,6 +3,7 @@ import { config } from '../config';
 import { prisma } from '../db';
 import { readAudioSettings, type AudioSettings, type AudioKind } from './audioSettings';
 import { splitListeningText } from './listening';
+import { shutdownSignal, trackBackgroundTask } from './shutdown';
 
 export const MAX_AUDIO_TEXT_LENGTH = 10_000;
 const inFlight = new Map<string, Promise<Buffer>>();
@@ -81,7 +82,7 @@ async function generateAudioPreviewUnbounded(text: string, settings: AudioSettin
         noise_w_scale: settings.noiseWScale,
         sentence_silence: settings.sentenceSilence,
       }),
-      signal: controller.signal,
+      signal: AbortSignal.any([controller.signal, shutdownSignal]),
     });
     if (!response.ok) throw new Error(`Piper returned HTTP ${response.status}`);
     const audio = Buffer.from(await response.arrayBuffer());
@@ -173,6 +174,7 @@ const errorText = (error: unknown): string => (error instanceof Error ? error.me
 async function generateAudioWithRetry(text: string, kind: AudioKind, settings: AudioSettings): Promise<void> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= WORD_ATTEMPTS; attempt++) {
+    shutdownSignal.throwIfAborted();
     try {
       await getOrCreateAudioWithKey(text, kind, settings);
       return;
@@ -237,13 +239,14 @@ async function runRegeneration(jobId: string, fresh: boolean, selectedKind: Audi
     }
   };
   const worker = async () => {
-    while (true) {
+    while (!shutdownSignal.aborted) {
       const index = next++;
       if (index >= items.length) return;
       const { text, kind } = items[index];
       try {
         if (!(await audioExists(audioCacheKey(text, kind, settings[kind])))) await generateAudioWithRetry(text, kind, settings[kind]);
       } catch (error) {
+        if (shutdownSignal.aborted) return;
         failed++;
         if (!firstError) firstError = `«${text}»: ${errorText(error)}`;
         console.error(`[audio] ${kind} failed:`, text, errorText(error));
@@ -253,6 +256,8 @@ async function runRegeneration(jobId: string, fresh: boolean, selectedKind: Audi
     }
   };
   await Promise.all(Array.from({ length: Math.min(REGEN_CONCURRENCY, items.length || 1) }, worker));
+  // Keep the durable running status so the next process fills only missing items.
+  if (shutdownSignal.aborted) return;
 
   await withAudioDbWriteLock(() => prisma.audioRegenerationJob.update({
     where: { id: jobId },
@@ -272,12 +277,14 @@ export async function getAudioRegenerationJob(kind: AudioKind): Promise<AudioReg
 }
 
 function launch(jobId: string, fresh: boolean, kind: AudioKind | null): void {
+  if (shutdownSignal.aborted) return;
   activeRegeneration = runRegeneration(jobId, fresh, kind).catch(async (error) => {
     console.error('[audio] regeneration failed:', error);
     await withAudioDbWriteLock(() =>
       prisma.audioRegenerationJob.update({ where: { id: jobId }, data: { status: 'failed', error: errorText(error) || 'Неизвестная ошибка генерации' } })
     ).catch(() => {});
   }).finally(() => { activeRegeneration = null; });
+  trackBackgroundTask(activeRegeneration);
 }
 
 async function startAudioJob(fresh: boolean, kind: AudioKind): Promise<AudioRegenerationJob> {

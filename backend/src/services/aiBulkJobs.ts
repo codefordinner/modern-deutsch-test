@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../db';
+import { trackBackgroundTask } from './shutdown';
 
 export type AIBulkJobStatus = 'queued' | 'running' | 'completed' | 'failed';
 export interface AIBulkJob { id: string; ownerId?: string; quotaDay?: string; operation?: string; resourceId?: string; status: AIBulkJobStatus; total: number; completed: number; count?: number; result?: unknown; error?: string; createdAt: string; startedAt?: string; finishedAt?: string }
@@ -19,8 +20,8 @@ function trim(): void {
   const finished = [...jobs.values()].filter((job) => job.status === 'completed' || job.status === 'failed').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const expired = finished.slice(0, Math.max(0, finished.length - MAX_JOBS));
   for (const job of expired) jobs.delete(job.id);
-  if (expired.length > 0) void prisma.aiBulkJob.deleteMany({ where: { id: { in: expired.map((job) => job.id) } } })
-    .catch((error) => console.error('[ai] failed to prune bulk jobs:', error));
+  if (expired.length > 0) trackBackgroundTask(prisma.aiBulkJob.deleteMany({ where: { id: { in: expired.map((job) => job.id) } } })
+    .catch((error) => console.error('[ai] failed to prune bulk jobs:', error)));
 }
 
 export function startAIBulkJob(
@@ -36,7 +37,7 @@ export function startAIBulkJob(
   if (ownerId) activeLearnerJobs.add(ownerId);
   jobs.set(job.id, job);
   let errorHandled = false;
-  void Promise.resolve().then(async () => {
+  const work = Promise.resolve().then(async () => {
     await prisma.aiBulkJob.create({ data: { id: job.id, ownerId: job.ownerId ?? null, quotaDay: job.quotaDay ?? null, operation: job.operation ?? null, resourceId: job.resourceId ?? null, status: job.status, total: job.total, completed: 0, createdAt: new Date(job.createdAt) } });
     job.status = 'running';
     job.startedAt = new Date().toISOString();
@@ -68,6 +69,7 @@ export function startAIBulkJob(
     }
     if (ownerId) activeLearnerJobs.delete(ownerId);
   });
+  trackBackgroundTask(work);
   return job;
 }
 

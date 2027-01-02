@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { requireAdmin } from '../middleware/auth.middleware';
+import { shutdownSignal } from '../services/shutdown';
 import {
   MAX_BOX_WEIGHT,
   sanitizePromotionThreshold,
@@ -110,7 +111,8 @@ router.get('/ai/logs/:id', requireAdmin, async (req, res) => {
   }
 });
 
-router.get('/ai/queue', requireAdmin, (req, res) => {
+router.get('/ai/queue', requireAdmin, (_req, res) => {
+  if (shutdownSignal.aborted) return res.end();
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Connection', 'keep-alive');
@@ -120,7 +122,13 @@ router.get('/ai/queue', requireAdmin, (req, res) => {
   send();
   const unsubscribe = subscribeAIQueue((items) => send(items));
   const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 15_000);
-  req.on('close', () => { clearInterval(heartbeat); unsubscribe(); });
+  const end = () => res.end();
+  shutdownSignal.addEventListener('abort', end, { once: true });
+  res.once('close', () => {
+    shutdownSignal.removeEventListener('abort', end);
+    clearInterval(heartbeat);
+    unsubscribe();
+  });
 });
 
 router.get('/ai/queue/state', requireAdmin, (_req, res) => {
