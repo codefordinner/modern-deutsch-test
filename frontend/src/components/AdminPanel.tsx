@@ -12,20 +12,8 @@ import {
   FileText,
   Users,
 } from "lucide-react";
-import { PicturesTab } from "./admin/PicturesTab";
-import { AISettingsTab } from "./admin/AISettingsTab";
-import { WordsTab } from "./admin/WordsTab";
-import { CategoriesTab } from "./admin/CategoriesTab";
-import { ImportReviewCard } from "./admin/ImportReviewCard";
-import { WordFillCard } from "./admin/WordFillCard";
-import { DuplicatesTab } from "./admin/DuplicatesTab";
-import { AnalyticsTab } from "./admin/AnalyticsTab";
-import { SrsSettingsTab } from "./admin/SrsSettingsTab";
-import { AudioCacheTab } from "./admin/AudioCacheTab";
-import { ListeningTab } from "./admin/ListeningTab";
-import { UsersTab } from "./admin/UsersTab";
-import { WordModal } from "./admin/WordModal";
-import { CategoryModal } from "./admin/CategoryModal";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { lazyScreen } from "./routing/lazyScreen";
 import {
   bulkDeleteWords,
   bulkSetCategory,
@@ -54,6 +42,7 @@ import { wordInCategory } from "../utils/wordCategories";
 import type { Word, Category, PartOfSpeech } from "../types";
 import { ADMIN_TABS } from "@sprachfunke/shared";
 import { useConfirm } from "../hooks/useConfirm";
+import { parseTab } from "../hooks/useHashRoute";
 import {
   AdminNavigation,
   type AdminGroup,
@@ -62,6 +51,18 @@ import {
 import { useAIQueueMonitor } from "./admin/useAIQueueMonitor";
 import { useAIBulkJobPoller } from "./admin/useAIBulkJobPoller";
 import { aiBulkErrorMessage } from "../utils/aiBulkErrors";
+
+const WordsTab = lazyScreen(() => import("./admin/WordsTab").then((m) => m.WordsTab));
+const CategoriesTab = lazyScreen(() => import("./admin/CategoriesTab").then((m) => m.CategoriesTab));
+const DuplicatesTab = lazyScreen(() => import("./admin/DuplicatesTab").then((m) => m.DuplicatesTab));
+const ImportTab = lazyScreen(() => import("./admin/ImportTab").then((m) => m.ImportTab));
+const PicturesTab = lazyScreen(() => import("./admin/PicturesTab").then((m) => m.PicturesTab));
+const ListeningTab = lazyScreen(() => import("./admin/ListeningTab").then((m) => m.ListeningTab));
+const AudioCacheTab = lazyScreen(() => import("./admin/AudioCacheTab").then((m) => m.AudioCacheTab));
+const AISettingsTab = lazyScreen(() => import("./admin/AISettingsTab").then((m) => m.AISettingsTab));
+const SrsSettingsTab = lazyScreen(() => import("./admin/SrsSettingsTab").then((m) => m.SrsSettingsTab));
+const AnalyticsTab = lazyScreen(() => import("./admin/AnalyticsTab").then((m) => m.AnalyticsTab));
+const UsersTab = lazyScreen(() => import("./admin/UsersTab").then((m) => m.UsersTab));
 
 const ADMIN_GROUPS: ReadonlyArray<{
   value: AdminGroup;
@@ -133,11 +134,6 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [category, setCategory] = useState(initialRoute.category);
-  const [editingWord, setEditingWord] = useState<Word | null>(null);
-  const [isWordOpen, setIsWordOpen] = useState(false);
-  const [editingCat, setEditingCat] = useState<Category | null>(null);
-  const [newCategoryParentId, setNewCategoryParentId] = useState<string | null>(null);
-  const [isCatOpen, setIsCatOpen] = useState(false);
 
   // Shared with the trainers (see hooks/useDictionary.ts): editing here refreshes what they show too.
   const { categories, error: categoriesError } = useCategories();
@@ -147,6 +143,18 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
     isLoading: wordsLoading,
     hasData: wordsHaveData,
   } = useWords();
+
+  // A pasted link or browser history can change the section without remounting the panel.
+  useEffect(() => {
+    const handleHashChange = () => {
+      if (parseTab(window.location.hash) !== "admin") return;
+      const route = readAdminRoute();
+      setTab(route.tab);
+      setCategory(route.category);
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -239,11 +247,10 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   };
 
   // On failure the modal stays open so the admin doesn't lose what they typed.
-  const handleSaveWord = async (word: Partial<Word>) => {
+  const handleSaveWord = async (id: string | undefined, word: Partial<Word>) => {
     try {
-      if (editingWord) await updateWord(editingWord.id, word);
+      if (id) await updateWord(id, word);
       else await createWord(word);
-      setIsWordOpen(false);
       // Category counters change too.
       refreshAll();
     } catch (e) {
@@ -252,14 +259,15 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
     }
   };
 
-  const handleSaveCategory = async (cat: Partial<Category>) => {
+  const handleSaveCategory = async (id: string | undefined, cat: Partial<Category>) => {
     try {
-      if (editingCat) await updateCategory(editingCat.id, cat);
+      if (id) await updateCategory(id, cat);
       else await createCategory(cat);
-      setIsCatOpen(false);
       refreshCategories();
+      return true;
     } catch (e) {
       reportError(e, "Не удалось сохранить категорию");
+      return false;
     }
   };
 
@@ -417,15 +425,15 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   };
 
   return (
-    <div>
-      <div className="admin-panel-layout">
-        <AdminNavigation
-          groups={ADMIN_GROUPS}
-          tab={tab}
-          activeAITasks={aiMonitor.activeCount}
-          onTabChange={setTab}
-        />
-        <div className="admin-panel-content">
+    <div className="admin-panel-layout">
+      <AdminNavigation
+        groups={ADMIN_GROUPS}
+        tab={tab}
+        activeAITasks={aiMonitor.activeCount}
+        onTabChange={setTab}
+      />
+      <div className="admin-panel-content">
+        <ErrorBoundary inline key={tab}>
           {tab === "words" && (
             <WordsTab
               words={words}
@@ -436,15 +444,8 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
               selectedCategory={category}
               onSearchChange={setSearch}
               onCategoryChange={setCategory}
-              onAddWord={() => {
-                setEditingWord(null);
-                setIsWordOpen(true);
-              }}
+              onSaveWord={handleSaveWord}
               onExportWords={handleExportWords}
-              onEditWord={(w) => {
-                setEditingWord(w);
-                setIsWordOpen(true);
-              }}
               onDeleteWord={handleDeleteWord}
               onBulkCategory={handleBulkCategory}
               onBulkPartOfSpeech={handleBulkPartOfSpeech}
@@ -456,62 +457,23 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
           {tab === "categories" && (
             <CategoriesTab
               categories={categories}
-              onAddCategory={(parentId = null) => {
-                setEditingCat(null);
-                setNewCategoryParentId(parentId);
-                setIsCatOpen(true);
-              }}
-              onEditCategory={(c) => {
-                setEditingCat(c);
-                setIsCatOpen(true);
-              }}
+              onSaveCategory={handleSaveCategory}
               onDeleteCategory={handleDeleteCategory}
             />
           )}
-          {tab === "import" && (
-            <div className="import-stack">
-              <WordFillCard categories={categories} onRefresh={refreshAll} />
-              <details className="import-manual">
-                <summary>Ручной импорт слов</summary>
-                <div className="import-stack">
-                  <ImportReviewCard
-                    categories={categories}
-                    onRefresh={refreshAll}
-                  />
-                </div>
-              </details>
-            </div>
-          )}
+          {tab === "import" && <ImportTab categories={categories} onRefresh={refreshAll} />}
           {tab === "duplicates" && <DuplicatesTab onChanged={refreshAll} />}
           {tab === "srs" && <SrsSettingsTab />}
           {tab === "audio" && <AudioCacheTab />}
           {tab === "listening" && <ListeningTab />}
           {tab === "pictures" && <PicturesTab />}
           {(tab === "ai-settings" || tab === "ai-logs") && (
-            <AISettingsTab key={tab} view={tab === "ai-settings" ? "settings" : "logs"} monitor={aiMonitor} />
+            <AISettingsTab view={tab === "ai-settings" ? "settings" : "logs"} monitor={aiMonitor} />
           )}
           {tab === "analytics" && <AnalyticsTab />}
           {tab === "users" && <UsersTab currentUserId={currentUserId} />}
-        </div>
+        </ErrorBoundary>
       </div>
-
-      {isWordOpen && (
-        <WordModal
-          word={editingWord}
-          categories={categories}
-          onClose={() => setIsWordOpen(false)}
-          onSave={handleSaveWord}
-        />
-      )}
-      {isCatOpen && (
-        <CategoryModal
-          category={editingCat}
-          categories={categories}
-          initialParentId={newCategoryParentId}
-          onClose={() => setIsCatOpen(false)}
-          onSave={handleSaveCategory}
-        />
-      )}
     </div>
   );
 };

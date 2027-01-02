@@ -57,7 +57,7 @@ BlitzDeutsch: тренажёр немецкого для русскоязычн�
 - При работе с фронтендом, особенно с HTML, CSS, DOM и клиентским JavaScript, используйте скилл `modern-web-guidance` для актуальных рекомендаций.
 
 ### Новый тренажёр / вкладка (чек-лист)
-`packages/shared/src/trainers.ts` (`TRAINERS`) → `frontend/src/config/tabs.ts` (`trainerUI`) → `components/routing/TrainerContent.tsx` (`trainerScreens`) → при необходимости настройки, счёт, SRS и карта знаний. Проверьте тесты реестра, каталога и прогресса. Подробности — в разделе «Навигация и экраны» в `ARCHITECTURE.md`.
+`packages/shared/src/trainers.ts` (`TRAINERS`) → `frontend/src/config/tabs.ts` (`trainerUI`) → `components/routing/trainerScreens.ts` (`trainerScreens`) → при необходимости настройки, счёт, SRS и карта знаний. Проверьте тесты реестра, каталога и прогресса. Подробности — в разделе «Навигация и экраны» в `ARCHITECTURE.md`.
 
 ### PWA / Service Worker
 23. `GET /api/words` и `GET /api/categories` требуют Telegram-сессии (`requireLearner`), **они не публичные**. `frontend/public/sw.js` не кэширует никакие `/api/*` ответы, включая словарь, админские данные и аналитику; при изменении правил кэширования обновите версию Service Worker (в production её задаёт сборка).

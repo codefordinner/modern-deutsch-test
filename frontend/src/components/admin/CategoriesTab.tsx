@@ -1,20 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
 import type { Category } from '../../types';
+import { CategoryModal } from './CategoryModal';
 
 interface CategoriesTabProps {
   categories: Category[];
-  onAddCategory: (parentId?: string | null) => void;
-  onEditCategory: (cat: Category) => void;
+  onSaveCategory: (id: string | undefined, category: Partial<Category>) => Promise<boolean>;
   onDeleteCategory: (id: string) => void;
 }
 
 export const CategoriesTab: React.FC<CategoriesTabProps> = ({
   categories,
-  onAddCategory,
-  onEditCategory,
+  onSaveCategory,
   onDeleteCategory,
 }) => {
+  const [editor, setEditor] = useState<{ category: Category | null; parentId?: string } | null>(null);
+  const onAddCategory = (parentId?: string) => setEditor({ category: null, parentId });
+  const onEditCategory = (category: Category) => setEditor({ category });
+
   return (
     <div>
       <div className="section-toolbar">
@@ -70,6 +73,17 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({
           </div>
         ))}
       </div>
+      {editor && (
+        <CategoryModal
+          category={editor.category}
+          initialParentId={editor.parentId}
+          categories={categories}
+          onClose={() => setEditor(null)}
+          onSave={async (category) => {
+            if (await onSaveCategory(editor.category?.id, category)) setEditor(null);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -4,6 +4,7 @@ import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import { categoryDisplayLabel, orderCategoriesHierarchically, wordCategories } from '../../utils/wordCategories';
 import type { Word, Category, PartOfSpeech } from '../../types';
 import { useConfirm } from '../../hooks/useConfirm';
+import { WordModal } from './WordModal';
 
 interface WordsTabProps {
   words: Word[];
@@ -14,9 +15,8 @@ interface WordsTabProps {
   selectedCategory: string;
   onSearchChange: (v: string) => void;
   onCategoryChange: (v: string) => void;
-  onAddWord: () => void;
+  onSaveWord: (id: string | undefined, word: Partial<Word>) => Promise<void>;
   onExportWords: () => void;
-  onEditWord: (word: Word) => void;
   onDeleteWord: (id: string) => void;
   /** Bulk actions resolve to `true` when they succeeded (the selection is then cleared). */
   onBulkCategory: (ids: string[], categoryId: string) => Promise<boolean>;
@@ -38,9 +38,8 @@ export const WordsTab: React.FC<WordsTabProps> = ({
   selectedCategory,
   onSearchChange,
   onCategoryChange,
-  onAddWord,
+  onSaveWord,
   onExportWords,
-  onEditWord,
   onDeleteWord,
   onBulkCategory,
   onBulkPartOfSpeech,
@@ -50,6 +49,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
 }) => {
   const orderedCategories = orderCategoriesHierarchically(categories);
   const confirm = useConfirm();
+  const [editor, setEditor] = useState<{ word: Word | null } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [targetCategory, setTargetCategory] = useState('');
   const [targetPos, setTargetPos] = useState('');
@@ -120,7 +120,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           <button type="button" className="btn-secondary" onClick={onExportWords}>
             <Download size={16} /> Экспорт JSON
           </button>
-          <button type="button" className="btn-primary" onClick={onAddWord}>
+          <button type="button" className="btn-primary" onClick={() => setEditor({ word: null })}>
             <Plus size={16} /> Добавить слово
           </button>
         </div>
@@ -265,7 +265,7 @@ export const WordsTab: React.FC<WordsTabProps> = ({
                   </td>
                   <td className="td-actions">
                     <div className="row-actions">
-                      <button className="icon-btn icon-btn--sm" onClick={() => onEditWord(w)} aria-label={`Редактировать: ${w.de}`}><Edit2 size={14} /></button>
+                      <button className="icon-btn icon-btn--sm" onClick={() => setEditor({ word: w })} aria-label={`Редактировать: ${w.de}`}><Edit2 size={14} /></button>
                       <button className="icon-btn icon-btn--sm icon-btn--danger" onClick={() => onDeleteWord(w.id)} aria-label={`Удалить: ${w.de}`}><Trash2 size={14} /></button>
                     </div>
                   </td>
@@ -281,6 +281,17 @@ export const WordsTab: React.FC<WordsTabProps> = ({
           pageCount={pageCount}
           wordsCount={words.length}
           onPageChange={setPage}
+        />
+      )}
+      {editor && (
+        <WordModal
+          word={editor.word}
+          categories={categories}
+          onClose={() => setEditor(null)}
+          onSave={async (word) => {
+            await onSaveWord(editor.word?.id, word);
+            setEditor(null);
+          }}
         />
       )}
     </div>

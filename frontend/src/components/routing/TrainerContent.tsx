@@ -1,31 +1,14 @@
-import { lazy, Suspense, type ComponentType } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { getTabDefinition, type AppTab, type TrainerTab, type TrainerTabDefinition } from '../../config/tabs';
-import { ArticlesTrainer } from '../ArticlesTrainer';
-import { NumbersTrainer } from '../NumbersTrainer';
-import { TimeTrainer } from '../TimeTrainer';
-import { VerbsTrainer } from '../VerbsTrainer';
-import { WordsTrainer } from '../WordsTrainer';
-import { PictureDescriptionTrainer } from '../PictureDescriptionTrainer';
-import { PronounsTrainer } from '../PronounsTrainer';
-import { ListeningTrainer } from '../ListeningTrainer';
-import { ProfilePage, ProgressPage, TrainerCatalog } from './HubPages';
+import { getTabDefinition, type AppTab, type TrainerTabDefinition } from '../../config/tabs';
+import { ProfilePage, TrainerCatalog } from './HubPages';
+import { ErrorBoundary } from '../ErrorBoundary';
+import { lazyScreen } from './lazyScreen';
+import { trainerScreens } from './trainerScreens';
 import { tabHref } from '../../hooks/useHashRoute';
 import { useSrsWeightsSync } from '../../hooks/useSrsWeightsSync';
 
-const AdminPanel = lazy(() => import('../AdminPanel').then((module) => ({ default: module.AdminPanel })));
-
-type ScreenProps = Pick<TrainerContentProps, 'learnerId' | 'onAnswer'>;
-const trainerScreens: Record<TrainerTab, ComponentType<ScreenProps>> = {
-  numbers: NumbersTrainer,
-  words: WordsTrainer,
-  articles: ArticlesTrainer,
-  verbs: VerbsTrainer,
-  pronouns: PronounsTrainer,
-  time: TimeTrainer,
-  pictures: PictureDescriptionTrainer,
-  listening: ListeningTrainer,
-};
+const AdminPanel = lazyScreen(() => import('../AdminPanel').then((m) => m.AdminPanel));
+const ProgressPage = lazyScreen(() => import('./ProgressPage').then((m) => m.ProgressPage));
 
 function TrainerPageHeader({ trainer }: { trainer: TrainerTabDefinition }) {
   const Icon = trainer.icon;
@@ -62,7 +45,9 @@ interface TrainerContentProps {
 export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }: TrainerContentProps) {
   useSrsWeightsSync();
   if (activeTab === 'trainers') return <TrainerCatalog />;
-  if (activeTab === 'progress') return <ProgressPage />;
+  if (activeTab === 'progress') {
+    return <ErrorBoundary inline key="progress"><ProgressPage /></ErrorBoundary>;
+  }
   if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
   const tab = getTabDefinition(activeTab);
   if (tab.surface === 'trainer') {
@@ -72,14 +57,16 @@ export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }:
       <>
         <TrainerPageHeader trainer={tab} />
         <div className={`trainer-page-content${tab.hasToolbar ? ' trainer-page-content--with-toolbar' : ''}`}>
-          <Screen key={learnerId} learnerId={learnerId} onAnswer={onAnswer} />
+          <ErrorBoundary inline key={tab.id}>
+            <Screen key={learnerId} learnerId={learnerId} onAnswer={onAnswer} />
+          </ErrorBoundary>
         </div>
       </>
     );
   }
   return (
-    <Suspense fallback={<div className="centered-message">Загрузка панели управления…</div>}>
+    <ErrorBoundary inline key="admin">
       <AdminPanel currentUserId={learnerId} />
-    </Suspense>
+    </ErrorBoundary>
   );
 }

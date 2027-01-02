@@ -5,7 +5,7 @@ interface ErrorBoundaryState {
 }
 
 /** Prevents render errors and failed lazy imports from blanking the whole app. */
-export class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBoundaryState> {
+export class ErrorBoundary extends React.Component<React.PropsWithChildren<{ inline?: boolean }>, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): ErrorBoundaryState {
@@ -22,12 +22,14 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren, Erro
 
   render(): React.ReactNode {
     if (this.state.hasError) {
+      const Container = this.props.inline ? 'div' : 'main';
+      const Heading = this.props.inline ? 'h3' : 'h1';
       return (
-        <main className="centered-message" role="alert">
-          <h1>Не удалось показать страницу</h1>
-          <p>Попробуйте загрузить её ещё раз. Если проблема повторяется, проверьте соединение.</p>
+        <Container className="centered-message" role="alert">
+          <Heading>{this.props.inline ? 'Не удалось открыть раздел' : 'Не удалось показать страницу'}</Heading>
+          <p>Проверьте соединение и обновите страницу.</p>
           <button className="btn-primary" type="button" onClick={this.reload}>Повторить загрузку</button>
-        </main>
+        </Container>
       );
     }
     return this.props.children;
