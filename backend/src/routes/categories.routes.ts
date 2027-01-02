@@ -24,7 +24,7 @@ router.get('/', requireLearner, async (_req: Request, res: Response) => {
         ...category,
         _count: {
           words: category.parentId
-            ? directCounts.get(category.id) ?? 0
+            ? _count.words + _count.extraWords
             : categories.reduce(
                 (count, child) => count + (child.parentId === category.id ? directCounts.get(child.id) ?? 0 : 0),
                 directCounts.get(category.id) ?? 0,
@@ -32,7 +32,7 @@ router.get('/', requireLearner, async (_req: Request, res: Response) => {
         },
       }))
     );
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось загрузить категории' });
   }
 });

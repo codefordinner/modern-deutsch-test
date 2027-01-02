@@ -1,11 +1,11 @@
 import { prisma } from '../db';
-import { DEFAULT_SRS_WEIGHTS, MAX_BOX_WEIGHT, SRS_BOX_COUNT, sanitizeWeights } from '@sprachfunke/shared';
+import { DEFAULT_SRS_WEIGHTS, sanitizeWeights } from '@sprachfunke/shared';
 export { DEFAULT_SRS_WEIGHTS, MAX_BOX_WEIGHT, SRS_BOX_COUNT, sanitizeWeights } from '@sprachfunke/shared';
 
 /**
  * Relative weights of the five Leitner boxes: how often a card from box N is asked.
- * Stored as JSON under one key of the `Setting` table; no row = the defaults below.
- * Keep DEFAULT_WEIGHTS in sync with frontend/src/utils/srsWeights.ts.
+ * Stored as JSON under one key of the `Setting` table; no row = the shared defaults.
+ * The shared package supplies the defaults to both backend and frontend.
  */
 export const SRS_WEIGHTS_SETTING_KEY = 'srsBoxWeights';
 export const SRS_PROMOTION_THRESHOLD_SETTING_KEY = 'srsPromotionThreshold';

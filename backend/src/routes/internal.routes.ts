@@ -4,7 +4,6 @@ import { prisma } from '../db';
 import { config } from '../config';
 import { generateWordFill } from '../services/aiSettings';
 import { recordAIError } from '../services/aiErrorLog';
-import { isPartOfSpeech } from '../services/partOfSpeech';
 import { ImportFormatError } from '../services/wordImport';
 import { importWords } from '../services/wordImportService';
 import { digestChallengeCode, normalizeTelegramUsername } from '../services/telegramAuth';

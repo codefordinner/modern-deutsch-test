@@ -16,17 +16,20 @@ BlitzDeutsch помогает заниматься короткими сесси
 - **Слова** — карточки «немецкий → русский» и «русский → немецкий», подсказки и категории.
 - **Артикли** — тренировка `der / die / das` с цветовой подсветкой.
 - **Глаголы** — Präsens, Präteritum, Partizip II и основные формы спряжения.
+- **Местоимения** — формы в четырёх падежах.
 - **Время** — чтение часов по-немецки, цифровой и аналоговый режимы.
+- **Аудирование** — прослушивание текстов с проверкой ответов на вопросы.
 - **Описание картинок** — письменный или голосовой ответ с проверкой.
 - **SRS по Лейтнеру** — повторение карточек в нужный момент, пять ящиков и режим «только к повторению».
 - **Озвучка** — прослушивание немецких слов и фраз.
-- **PWA** — установка на телефон или компьютер и работа с кэшем словаря.
+- **PWA** — установка на телефон или компьютер; офлайн-тренажёры недоступны, словарь и `/api/*` не кэшируются Service Worker.
 - **Синхронизация** — перенос прогресса и настроек между устройствами через Telegram-аккаунт.
 - **Тёмная и светлая темы**, адаптивная навигация и удобный мобильный интерфейс.
 
 ### Для администратора
 
 - управление словами, категориями и изображениями;
+- создание и публикация текстов для аудирования;
 - массовый импорт и экспорт словаря;
 - поиск и объединение дубликатов;
 - настройка весов ящиков SRS;
@@ -80,15 +83,19 @@ npm run dev       # разработка: Express + Vite на :3000
 npm run build     # production-сборка frontend и server.ts
 npm run lint      # ESLint и проверка типов frontend
 
-# Frontend
-cd frontend
-npm run build     # typecheck + Vite build
-npm run test      # Vitest
-npm run lint      # ESLint
+# Frontend (из корня проекта)
+npm --workspace frontend run build  # проверка типов + Vite build
+npm --workspace frontend run test   # Vitest
+npm --workspace frontend run lint   # ESLint
 
-# Backend
-cd backend
-npm run build     # Prisma generate + TypeScript build
+# Backend (из корня проекта)
+npm --workspace backend run build   # Prisma generate + TypeScript build
+npm --workspace backend run lint    # ESLint, предупреждения считаются ошибками
+npm --workspace backend run test    # тесты маршрутов и сервисов
+
+# Общий пакет и Telegram-бот (из корня проекта)
+npm --workspace @sprachfunke/shared test
+npm --workspace @sprachfunke/telegram-bot test
 ```
 
 ## Архитектура
@@ -106,6 +113,9 @@ npm run build     # Prisma generate + TypeScript build
 ├── backend/                   # Express 5 + Prisma 5 + SQLite
 │   ├── prisma/                # схема и seed-данные
 │   └── src/                   # API, middleware и сервисы
+├── packages/
+│   ├── shared/                 # общие типы, тренажёры и правила слияния прогресса
+│   └── telegram-bot/           # подтверждение входа и напоминания
 ├── ARCHITECTURE.md            # подробное описание решений
 └── .env.example               # пример конфигурации
 ```
@@ -119,12 +129,13 @@ Frontend и backend разделены по пакетам, но в режиме
 - изменяющие запросы защищены проверкой Origin/Referer;
 - публичные чувствительные endpoints ограничены rate limit;
 - SQLite автоматически использует WAL-режим;
-- перед изменением Prisma-схемы рекомендуется сделать резервную копию базы.
+- перед изменением Prisma-схемы обязательно сделайте резервную копию базы: запуск применяет схему с `--accept-data-loss`.
 
 ## Документация для разработки
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — структура, API, SRS, PWA и модель данных;
 - [AGENTS.md](./AGENTS.md) — правила проекта и чек-лист перед завершением задач;
+- [TODO.md](./TODO.md) — оставшиеся задачи и команды проверок;
 - [`.env.example`](./.env.example) — переменные окружения.
 
 ## Лицензия

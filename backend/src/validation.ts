@@ -4,7 +4,6 @@ import { PARTS_OF_SPEECH, REQUIRED_CASES, findCaseTarget } from '@sprachfunke/sh
 /** Shared zod schemas for request bodies (see middleware/validate.ts). */
 
 const nullableString = z.string().trim().max(2000).nullable().optional();
-const emptyableString = z.string().trim().max(2000).optional();
 // `normalizeWordBody` (middleware) rewrites legacy 'ist'/'hat' to 'sein'/'haben'
 // before validation, so only the canonical values (plus '' for "clear") are legal here.
 const hilfsverbSchema = z.union([z.literal('haben'), z.literal('sein'), z.literal('')]).nullable().optional();

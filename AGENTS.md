@@ -14,11 +14,11 @@ BlitzDeutsch: тренажёр немецкого для русскоязычн�
 ## Команды
 - Установка: `npm ci` в корне устанавливает все npm workspaces; в `backend/` `npm run build` запускает `prisma generate`.
 - Dev: `npm run dev` в корне (Express + Vite middleware, порт 3000). `.env` приложение само не читает — см. `.env.example`.
-- Проверка типов фронтенда: `npm run lint` в корне (`tsc -b frontend`) или `npm run build` в `frontend/` (`tsc -b && vite build`).
+- Проверка фронтенда: `npm run lint` в корне (ESLint фронтенда и `tsc -b` через workspace); `npm run build` в `frontend/` (проверка типов и сборка Vite).
   Внимание: `tsc -p frontend/tsconfig.json` ничего не проверяет — это «solution»-конфиг с `files: []`, нужен именно `-b`.
 - Проверка бэкенда: `npm run build` в `backend/` (`prisma generate && tsc`).
-- Сборка: `npm run build` в корне (фронт + `dist/server.cjs`). CI собирает только `backend/` и `frontend/` (+ Docker-образы).
-- ESLint и Vitest подключены в `frontend/package.json`; перед завершением запускайте `npm run lint`, `npm run build` и `npm run test` в `frontend/`.
+- Сборка: `npm run build` в корне (фронт + `dist/server.cjs`). CI проверяет backend, frontend и Telegram-бота; при push в `main` публикует Docker-образы.
+- ESLint и Vitest подключены в `frontend/package.json`; перед завершением запускайте проверки из [TODO.md](TODO.md#checks). Линтер бэкенда не допускает предупреждений.
 - Новую чистую логику (`utils/*`, `services/*`, конфигурационные registry) покрывайте тестами (vitest).
 
 ## Жёсткие правила

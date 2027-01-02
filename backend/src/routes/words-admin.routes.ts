@@ -19,7 +19,6 @@ import type { WordCheckField } from '../services/aiSettings';
 import { REQUIRED_CASES } from '@sprachfunke/shared';
 import type { SharedVerbCaseModel } from '@sprachfunke/shared';
 import { recordAIError } from '../services/aiErrorLog';
-import { AIServiceError } from '../services/aiErrorLog';
 import { rateLimit } from 'express-rate-limit';
 import { listAIBulkJobs, persistAIBulkJob, readAIBulkJob, startAIBulkJob } from '../services/aiBulkJobs';
 import { resolveWordCheckDuplicates } from '../services/wordCheckDuplicates';
@@ -76,7 +75,7 @@ router.post('/bulk/category', requireAdmin, async (req: Request, res: Response) 
       return updated;
     }, { timeout: 120_000 });
     res.json({ success: true, count });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось изменить категорию' });
   }
 });
@@ -96,7 +95,7 @@ router.post('/bulk/part-of-speech', requireAdmin, async (req: Request, res: Resp
       return updated;
     });
     res.json({ success: true, count });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось изменить часть речи' });
   }
 });
@@ -114,7 +113,7 @@ router.post('/bulk/delete', requireAdmin, async (req: Request, res: Response) =>
       return deleted;
     });
     res.json({ success: true, count });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось удалить слова' });
   }
 });
@@ -248,7 +247,7 @@ router.post('/ai/check', requireAdmin, aiBulkLimiter, async (req: Request, res: 
         try {
           await prisma.$transaction(updates);
         } catch (error) {
-          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') throw new Error('DUPLICATE_WORD');
+          if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') throw new Error('DUPLICATE_WORD', { cause: error });
           throw error;
         }
       }
@@ -297,7 +296,7 @@ router.get('/duplicates', requireAdmin, async (_req: Request, res: Response) => 
       .sort((a, b) => a.key.localeCompare(b.key, 'de'));
 
     res.json({ groups, total: groups.length });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось найти дубликаты' });
   }
 });
@@ -398,7 +397,7 @@ router.post('/duplicates/merge', requireAdmin, async (req: Request, res: Respons
     }
 
     res.json({ success: true, removed: removeIds.length, filledFields: Object.keys(patch) });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось объединить слова' });
   }
 });
@@ -462,7 +461,7 @@ router.post('/import/preview', requireAdmin, async (req: Request, res: Response)
     res.json({ rows: items, errors, categories: raw.categories, total: raw.rows.length });
   } catch (error) {
     console.error('[import preview] failed:', error);
-    res.status(500).json({ error: 'Preview failed' });
+    res.status(500).json({ error: 'Не удалось подготовить предварительный просмотр импорта' });
   }
 });
 

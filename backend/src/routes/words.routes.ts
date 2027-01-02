@@ -6,13 +6,12 @@ import { requireAdmin, requireLearner } from '../middleware/auth.middleware';
 import { isPrismaError } from '../middleware/errorHandler';
 import { validate } from '../middleware/validate';
 import { conflictsWithPartizip2, createWordSchema, updateWordSchema } from '../validation';
-import { isPartOfSpeech, readPartOfSpeech } from '../services/partOfSpeech';
-import type { PartOfSpeech } from '../services/partOfSpeech';
+import { readPartOfSpeech } from '../services/partOfSpeech';
 import {
   TEXT_FIELDS,
   duplicateKey,
 } from '../services/wordImport';
-import { WORD_INCLUDE, allCategoriesExist, normalizeCategoryName, readCategoryIds, serializeWord } from '../services/wordCategories';
+import { WORD_INCLUDE, allCategoriesExist, readCategoryIds, serializeWord } from '../services/wordCategories';
 import { importWords } from '../services/wordImportService';
 
 const router = Router();
@@ -74,7 +73,7 @@ router.get('/', requireLearner, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-cache');
     if (req.fresh) return res.status(304).end();
     res.json(payload);
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось загрузить слова' });
   }
 });
@@ -285,8 +284,8 @@ router.get('/export', requireAdmin, async (_req: Request, res: Response) => {
         return entry;
       }),
     });
-  } catch (error) {
-    res.status(500).json({ error: 'Export failed' });
+  } catch {
+    res.status(500).json({ error: 'Не удалось экспортировать слова' });
   }
 });
 

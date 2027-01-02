@@ -52,7 +52,7 @@ async function withAudioDbWriteLock<T>(operation: () => Promise<T>): Promise<T> 
 
 export type { AudioKind } from './audioSettings';
 
-export const normalizeAudioText = (text: string): string => text.replace(/[()\[\]\/]/g, ' ').normalize('NFC').trim();
+export const normalizeAudioText = (text: string): string => text.replace(/[()[\]/]/g, ' ').normalize('NFC').trim();
 
 export function audioCacheKey(text: string, kind: AudioKind, settings: AudioSettings): string {
   return crypto.createHash('sha256').update(`${kind}\0${JSON.stringify(settings)}\0${normalizeAudioText(text)}`).digest('hex');

@@ -193,7 +193,7 @@ router.get('/srs-weights', async (_req: Request, res: Response) => {
   try {
     res.setHeader('Cache-Control', 'no-store');
     res.json(await readSrsWeights());
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось загрузить настройки SRS' });
   }
 });
@@ -209,7 +209,7 @@ router.put('/srs-weights', requireAdmin, async (req: Request, res: Response) => 
     }
     await writeSrsWeights(weights, promotionThreshold);
     res.json({ weights, promotionThreshold, isDefault: false });
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось сохранить настройки SRS' });
   }
 });
@@ -219,7 +219,7 @@ router.delete('/srs-weights', requireAdmin, async (_req: Request, res: Response)
   try {
     await resetSrsWeights();
     res.json(await readSrsWeights());
-  } catch (error) {
+  } catch {
     res.status(500).json({ error: 'Не удалось сбросить настройки SRS' });
   }
 });
