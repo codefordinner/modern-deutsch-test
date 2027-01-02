@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { getAIBulkJobs, type AIBulkJob } from "../../api/adminWords";
-import { fetchAIQueue, type AIQueueSnapshot } from "../../api/settings";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { AIBulkJob } from "../../api/adminWords";
+import type { AIQueueSnapshot } from "../../api/settings";
+import { activeAIEntries, failedAIEntries } from "../../utils/aiQueueDisplay";
+import { startAIQueueMonitor } from "../../utils/aiQueueMonitor";
 
 const EXCLUDED_OPERATIONS = new Set([
   "picture-description",
@@ -9,45 +11,42 @@ const EXCLUDED_OPERATIONS = new Set([
   "prompt-test",
 ]);
 
-export function useAIQueueMonitor(enabled: boolean) {
+function subscribeVisibility(notify: () => void) {
+  document.addEventListener("visibilitychange", notify);
+  return () => document.removeEventListener("visibilitychange", notify);
+}
+
+const queueStatusOrder: Record<AIQueueSnapshot["items"][number]["status"], number> = {
+  running: 0, queued: 1, failed: 2, completed: 3,
+};
+
+export function useAIQueueMonitor() {
+  const visible = useSyncExternalStore(subscribeVisibility, () => !document.hidden);
   const [queue, setQueue] = useState<AIQueueSnapshot | null>(null);
   const [bulkJobs, setBulkJobs] = useState<AIBulkJob[]>([]);
-  const [clock, setClock] = useState(0);
-  const revision = useRef(0);
-  const refresh = useCallback(async () => {
-    const requestRevision = revision.current;
-    const [jobs, snapshot] = await Promise.all([getAIBulkJobs(), fetchAIQueue()]);
-    if (requestRevision !== revision.current) return;
-    setBulkJobs(jobs.jobs.filter((job) => !job.operation || !EXCLUDED_OPERATIONS.has(job.operation)));
-    setQueue(snapshot);
-  }, []);
-  const refreshAfterClear = useCallback(async () => {
-    revision.current += 1;
-    await refresh();
-  }, [refresh]);
+  const monitor = useRef<ReturnType<typeof startAIQueueMonitor> | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
-
-    const source = new EventSource("/api/settings/ai/queue");
-    source.onmessage = (event) => {
-      try {
-        setQueue(JSON.parse(event.data) as AIQueueSnapshot);
-      } catch {
-        // Ignore malformed server-sent events.
-      }
-    };
-
-    const poll = () => { void refresh().catch(() => undefined); };
-    poll();
-    const fallback = window.setInterval(poll, 5000);
-    const ticker = window.setInterval(() => setClock(Date.now()), 1000);
+    if (!visible) return;
+    monitor.current = startAIQueueMonitor(setQueue, (jobs) => {
+      setBulkJobs(jobs.filter((job) => !job.operation || !EXCLUDED_OPERATIONS.has(job.operation)));
+    });
     return () => {
-      source.close();
-      window.clearInterval(fallback);
-      window.clearInterval(ticker);
+      monitor.current?.stop();
+      monitor.current = null;
     };
-  }, [enabled, refresh]);
+  }, [visible]);
 
-  return { queue, bulkJobs, clock, refreshAfterClear };
+  return useMemo(() => {
+    const items = queue?.items?.toSorted((a, b) =>
+      queueStatusOrder[a.status] - queueStatusOrder[b.status] || b.createdAt.localeCompare(a.createdAt),
+    ) ?? [];
+    const activeEntries = activeAIEntries(items, bulkJobs);
+    return {
+      visible, enabled: visible, queue, bulkJobs, activeEntries,
+      activeCount: activeEntries.jobs.length + activeEntries.requests.length,
+      failedEntries: failedAIEntries(items, bulkJobs),
+      refreshAfterClear: () => monitor.current?.refreshAfterClear(),
+    };
+  }, [visible, queue, bulkJobs]);
 }

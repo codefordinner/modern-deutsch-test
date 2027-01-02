@@ -137,7 +137,15 @@ export async function readLatestLearnerJob(ownerId: string): Promise<AIBulkJob |
 }
 
 export async function listAIBulkJobs(limit = 100): Promise<AIBulkJob[]> {
-  const rows = await prisma.aiBulkJob.findMany({ orderBy: { createdAt: 'desc' }, take: Math.max(1, Math.min(200, limit)) });
+  const rows = await prisma.aiBulkJob.findMany({
+    where: { ownerId: null },
+    select: {
+      id: true, status: true, total: true, completed: true, count: true, error: true,
+      operation: true, resourceId: true, createdAt: true, startedAt: true, finishedAt: true,
+    },
+    orderBy: { createdAt: 'desc' },
+    take: Math.max(1, Math.min(200, limit)),
+  });
   return rows.map((row) => {
     return {
       id: row.id,
@@ -145,7 +153,6 @@ export async function listAIBulkJobs(limit = 100): Promise<AIBulkJob[]> {
       total: row.total,
       completed: row.completed,
       ...(row.count === null ? {} : { count: row.count }),
-      ...(row.result ? { result: (() => { try { return JSON.parse(row.result as string); } catch { return undefined; } })() } : {}),
       ...(row.error ? { error: row.error } : {}),
       ...(row.operation ? { operation: row.operation } : {}),
       ...(row.resourceId ? { resourceId: row.resourceId } : {}),

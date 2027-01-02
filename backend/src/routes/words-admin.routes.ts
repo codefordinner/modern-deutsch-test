@@ -272,7 +272,7 @@ router.get('/ai/jobs', requireAdmin, async (_req: Request, res: Response) => {
 
 router.get('/ai/jobs/:jobId', requireAdmin, async (req: Request, res: Response) => {
   const job = await readAIBulkJob(req.params.jobId as string);
-  if (!job) return res.status(404).json({ error: 'Задание ИИ не найдено' });
+  if (!job || job.ownerId) return res.status(404).json({ error: 'Задание ИИ не найдено' });
   return res.json(job);
 });
 

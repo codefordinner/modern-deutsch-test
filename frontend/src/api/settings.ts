@@ -44,7 +44,8 @@ export const fetchAIErrorLog = (id: string) => request<AIErrorLogDetail>(`/setti
 export const clearAIErrorLogs = () => request<{ ok: boolean }>('/settings/ai/logs', { method: 'DELETE', auth: true });
 export interface AIQueueItem { id: string; operation: string; profileId?: string; model?: string; status: 'queued' | 'running' | 'completed' | 'failed'; createdAt: string; startedAt?: string; finishedAt?: string; error?: string }
 export interface AIQueueSnapshot { items: AIQueueItem[]; active: number; waiting: number; concurrency: number }
-export const fetchAIQueue = () => request<AIQueueSnapshot>('/settings/ai/queue/state', { auth: true });
+export const fetchAIQueue = (signal?: AbortSignal) => request<AIQueueSnapshot>('/settings/ai/queue/state', { auth: true, signal });
+export const openAIQueueStream = () => new EventSource('/api/settings/ai/queue');
 
 export interface WordFillResult { json: string; count: number }
 export interface WordFillJob {

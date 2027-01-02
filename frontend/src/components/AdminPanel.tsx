@@ -59,7 +59,7 @@ import {
   type AdminGroup,
   type AdminTab,
 } from "./admin/AdminNavigation";
-import { useActiveAITaskCount } from "./admin/useActiveAITaskCount";
+import { useAIQueueMonitor } from "./admin/useAIQueueMonitor";
 import { useAIBulkJobPoller } from "./admin/useAIBulkJobPoller";
 import { aiBulkErrorMessage } from "../utils/aiBulkErrors";
 
@@ -128,7 +128,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
   const pollJob = useAIBulkJobPoller();
   const initialRoute = readAdminRoute();
   const [tab, setTab] = useState<AdminTab>(initialRoute.tab);
-  const activeAITasks = useActiveAITaskCount();
+  const aiMonitor = useAIQueueMonitor();
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [category, setCategory] = useState(initialRoute.category);
@@ -421,7 +421,7 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
         <AdminNavigation
           groups={ADMIN_GROUPS}
           tab={tab}
-          activeAITasks={activeAITasks}
+          activeAITasks={aiMonitor.activeCount}
           onTabChange={setTab}
         />
         <div className="admin-panel-content">
@@ -486,8 +486,9 @@ export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ curren
           {tab === "audio" && <AudioCacheTab />}
           {tab === "listening" && <ListeningTab />}
           {tab === "pictures" && <PicturesTab />}
-          {tab === "ai-settings" && <AISettingsTab view="settings" />}
-          {tab === "ai-logs" && <AISettingsTab view="logs" />}
+          {(tab === "ai-settings" || tab === "ai-logs") && (
+            <AISettingsTab key={tab} view={tab === "ai-settings" ? "settings" : "logs"} monitor={aiMonitor} />
+          )}
           {tab === "analytics" && <AnalyticsTab />}
           {tab === "users" && <UsersTab currentUserId={currentUserId} />}
         </div>

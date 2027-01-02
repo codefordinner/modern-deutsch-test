@@ -19,9 +19,9 @@ import {
   type AISettingsResponse,
 } from "../../api/settings";
 import { reportError, showToast } from "../../utils/toast";
-import { activeAIEntries, failedAIEntries } from "../../utils/aiQueueDisplay";
+import { getAIBulkJob, type AIBulkJob } from "../../api/adminWords";
 import { useConfirm } from "../../hooks/useConfirm";
-import { useAIQueueMonitor } from "./useAIQueueMonitor";
+import type { useAIQueueMonitor } from "./useAIQueueMonitor";
 import type { AIProfileEditorValue } from "./AIProfileEditor";
 import { AISettingsForm } from "./AISettingsForm";
 import { AI_PROFILES } from "./aiProfiles";
@@ -76,7 +76,8 @@ const AI_JOB_ERROR_LABELS: Record<string, string> = {
 };
 
 interface AISettingsTabProps {
-  view?: "settings" | "logs";
+  view: "settings" | "logs";
+  monitor: ReturnType<typeof useAIQueueMonitor>;
 }
 
 type LogSubtab = "active" | "completed" | "errors";
@@ -118,7 +119,38 @@ const mergeConfiguredModels = (
   return result;
 };
 
-export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
+function CompletedJob({ job }: { job: AIBulkJob }) {
+  const [busy, setBusy] = useState(false);
+  const [details, setDetails] = useState<string | null>(null);
+  const loadResult = async () => {
+    setBusy(true);
+    try {
+      const { result } = await getAIBulkJob(job.id);
+      const skipped = (result as { skippedIds?: string[] } | undefined)?.skippedIds;
+      setDetails(skipped?.length ? `Не обработаны ID: ${skipped.join(", ")}`
+        : skipped ? "Все выбранные слова обработаны." : "Нет данных о пропущенных словах.");
+    } catch (error) {
+      reportError(error, "Не удалось загрузить результат задачи ИИ");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ai-queue-item">
+      <div className="ai-queue-item-main">
+        <strong>{AI_OPERATION_LABELS[job.operation ?? ""] ?? "Массовая задача слов"}</strong>
+        <small>Обновлено: {job.count ?? 0} из {job.total}</small>
+        {details ? <small>{details}</small> : (
+          <button type="button" className="btn-secondary" disabled={busy} onClick={loadResult}>
+            {busy ? "Загрузка…" : "Показать результат"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AISettingsTab({ view, monitor }: AISettingsTabProps) {
   const confirm = useConfirm();
   const showSettings = view === "settings";
   const [settings, setSettings] = useState<AISettingsResponse | null>(null);
@@ -135,7 +167,8 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
   const logsRequestInFlight = useRef(false);
   const logsRevision = useRef(0);
   const [logCounts, setLogCounts] = useState({ completed: 0, errors: 0 });
-  const { queue, bulkJobs, clock, refreshAfterClear } = useAIQueueMonitor(!showSettings);
+  const { enabled, queue, bulkJobs, activeEntries, activeCount, failedEntries, refreshAfterClear } = monitor;
+  const [clock, setClock] = useState(Date.now);
   const [logFilter, setLogFilter] = useState("all");
   const [logSubtab, setLogSubtab] = useState<LogSubtab>("errors");
   const [hasChosenLogTab, setHasChosenLogTab] = useState(false);
@@ -225,14 +258,14 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     }
   }, []);
   useEffect(() => {
-    if (showSettings) return;
+    if (showSettings || !enabled) return;
     const task = window.setTimeout(() => void loadLogs(), 0);
     const refresh = window.setInterval(() => void loadLogs(), 30_000);
     return () => {
       window.clearTimeout(task);
       window.clearInterval(refresh);
     };
-  }, [showSettings, loadLogs]);
+  }, [showSettings, enabled, loadLogs]);
   const save = async () => {
     setBusy(true);
     try {
@@ -299,7 +332,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     setLogsBusy(true);
     try {
       await clearAIErrorLogs();
-      await refreshAfterClear();
+      refreshAfterClear();
       setLogs([]);
       setLogDetails({});
       setLogDetailsOpen(null);
@@ -325,24 +358,10 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     finally { setLogDetailsBusy(null); }
   };
 
-  const queueStatusOrder: Record<string, number> = {
-    running: 0,
-    queued: 1,
-    failed: 2,
-  };
-  const visibleQueueItems = (
-    queue?.items.filter((item) => item.status !== "completed") ?? []
-  )
-    .slice()
-    .sort(
-      (a, b) =>
-        (queueStatusOrder[a.status] ?? 3) - (queueStatusOrder[b.status] ?? 3) ||
-        b.createdAt.localeCompare(a.createdAt),
-    );
   const completedLogs = logs.filter((log) => log.errorCode === "AI_OK");
   const errorLogs = logs.filter((log) => log.errorCode !== "AI_OK");
-  const { requests: failedQueueItems, jobs: failedBulkJobs } = failedAIEntries(visibleQueueItems, bulkJobs);
-  const activeEntries = activeAIEntries(visibleQueueItems, bulkJobs);
+  const completedJobs = bulkJobs.filter((job) => job.status === "completed");
+  const { requests: failedQueueItems, jobs: failedBulkJobs } = failedEntries;
   const taskTiming = (
     status: string,
     createdAt?: string,
@@ -372,6 +391,12 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
     logCounts.completed > 0
       ? "completed"
       : logSubtab;
+  const showTiming = enabled && !showSettings && effectiveLogSubtab === "active" && activeCount > 0;
+  useEffect(() => {
+    if (!showTiming) return;
+    const ticker = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(ticker);
+  }, [showTiming]);
   const activateLogTab = (nextTab: LogSubtab) => {
     setHasChosenLogTab(true);
     setLogSubtab(nextTab);
@@ -495,26 +520,15 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
               ))}
             </div>
           )}
-        {!isErrors && bulkJobs.some((job) => job.status === "completed" && job.result) && (
+        {!isErrors && completedJobs.length > 0 && (
           <div className="ai-queue-list">
-            {bulkJobs.filter((job) => job.status === "completed" && job.result).map((job) => {
-              const result = job.result as { updated?: number; skippedIds?: string[] };
-              return (
-                <div key={job.id} className="ai-queue-item">
-                  <div className="ai-queue-item-main">
-                    <strong>{AI_OPERATION_LABELS[job.operation ?? ""] ?? "Массовая задача слов"}</strong>
-                    <small>Обновлено: {result.updated ?? job.count ?? 0} из {job.total}</small>
-                    {result.skippedIds?.length ? <small>Не обработаны ID: {result.skippedIds.join(", ")}</small> : <small>Все выбранные слова обработаны.</small>}
-                  </div>
-                </div>
-              );
-            })}
+            {completedJobs.map((job) => <CompletedJob key={job.id} job={job} />)}
           </div>
         )}
         {!logsLoaded ? (
           <div className="muted-note">Загрузка журнала…</div>
         ) : !panelFilteredLogs.length &&
-          !(isErrors && (failedQueueItems.length || failedBulkJobs.length)) ? (
+          !(isErrors ? failedQueueItems.length || failedBulkJobs.length : completedJobs.length) ? (
           <div className="muted-note">
             {isErrors
               ? "Ошибок ИИ пока нет."
@@ -633,7 +647,7 @@ export function AISettingsTab({ view = "settings" }: AISettingsTabProps) {
             >
               Текущие / Ожидание{" "}
               <span>
-                {activeEntries.requests.length + activeEntries.jobs.length}
+                {activeCount}
               </span>
             </button>
             <button

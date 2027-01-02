@@ -2,8 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../db';
-import { clearFinishedAdminAIBulkJobs, readAIBulkJob } from './aiBulkJobs';
+import { clearFinishedAdminAIBulkJobs, listAIBulkJobs, readAIBulkJob } from './aiBulkJobs';
 import { clearFinishedAIQueueItems, enqueueAI, readAIQueue } from './aiQueue';
+
+test('admin monitoring lists summaries and loads word results only by ID', async (t) => {
+  const id = randomUUID();
+  const learnerId = randomUUID();
+  const result = { skippedIds: ['word-1'] };
+  const data = { total: 3, completed: 3, count: 2, status: 'completed', result: JSON.stringify(result) };
+  await prisma.aiBulkJob.createMany({ data: [
+    { ...data, id, operation: 'word-check' },
+    { ...data, id: learnerId, ownerId: 'learner-test', operation: 'picture-check' },
+  ] });
+  t.after(async () => { await prisma.aiBulkJob.deleteMany({ where: { id: { in: [id, learnerId] } } }); });
+  const jobs = await listAIBulkJobs();
+  const summary = jobs.find((job) => job.id === id);
+  assert.equal(summary?.count, 2);
+  assert.equal(summary?.result, undefined);
+  assert.ok(!jobs.some((job) => job.id === learnerId));
+  assert.deepEqual((await readAIBulkJob(id))?.result, result);
+});
 
 test('clearing admin AI history removes finished jobs but preserves active and learner jobs', async () => {
   const ids = Array.from({ length: 4 }, () => randomUUID());

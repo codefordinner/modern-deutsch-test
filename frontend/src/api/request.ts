@@ -30,6 +30,7 @@ interface RequestOptions {
   responseType?: 'json' | 'blob';
   allowNull?: boolean;
   timeoutMs?: number;
+  signal?: AbortSignal;
   keepalive?: boolean;
 }
 
@@ -40,6 +41,7 @@ export async function request<T>(path: string, {
   responseType = 'json',
   allowNull = false,
   timeoutMs,
+  signal,
   keepalive = false,
 }: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
@@ -59,7 +61,7 @@ export async function request<T>(path: string, {
       headers,
       credentials: 'same-origin',
       body: serialized,
-      signal: controller?.signal,
+      signal: controller && signal ? AbortSignal.any([controller.signal, signal]) : controller?.signal ?? signal,
       keepalive: keepaliveAllowed,
     });
   } catch {
