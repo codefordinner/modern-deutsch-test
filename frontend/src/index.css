@@ -11,6 +11,7 @@
   --text-secondary: #9ca3af;
   --text-muted: #a3acb9;
   --border-color: rgba(255, 255, 255, 0.08);
+  --modal-backdrop: rgba(0, 0, 0, 0.7);
   --border-focus: #10b981;
   --accent-primary: #047857;
   --accent-text: #34d399;
@@ -696,57 +697,6 @@ body {
 .box-3 { background: rgba(217, 119, 6, 0.2); color: #fcd34d; }
 .box-4 { background: rgba(13, 148, 136, 0.2); color: #99f6e4; }
 .box-5 { background: rgba(16, 185, 129, 0.2); color: #a7f3d0; }
-
-/* Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.modal-content {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  width: 100%;
-  max-width: 680px;
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-
-.modal-header {
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.modal-body {
-  min-width: 0;
-  padding: 22px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.modal-footer {
-  padding: 14px 22px;
-  border-top: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  background: var(--bg-tertiary);
-}
 
 /* Data Tables */
 .data-table {

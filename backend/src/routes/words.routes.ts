@@ -224,7 +224,7 @@ router.put('/:id', requireAdmin, validate(updateWordSchema), async (req: Request
 router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
   try {
     await prisma.word.delete({ where: { id: req.params.id as string } });
-    res.json({ success: true, message: 'Word deleted' });
+    res.json({ success: true, message: 'Слово удалено' });
   } catch (error) {
     if (isPrismaError(error, 'P2025')) return res.status(404).json({ error: 'Слово не найдено' });
     res.status(500).json({ error: 'Не удалось удалить слово' });
@@ -249,7 +249,7 @@ router.post('/import', requireAdmin, async (req: Request, res: Response) => {
     if (error instanceof Error && error.name === 'ImportFormatError') return res.status(400).json({ error: error.message });
     if (isPrismaError(error, 'P2002')) return res.status(409).json({ error: 'Импорт содержит немецкое слово, которое уже существует. Обновите словарь и повторите импорт.' });
     console.error('[import] failed:', error);
-    res.status(500).json({ error: 'Import failed' });
+    res.status(500).json({ error: 'Не удалось импортировать слова' });
   }
 });
 

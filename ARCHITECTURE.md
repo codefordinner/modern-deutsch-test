@@ -40,7 +40,7 @@
          │                      admin/ (включая AdminNavigation и AIProfileEditor), words/, verbs/, numbers/, time/, articles/, srs/,
        │                      Modal, ModeSwitch, ToolbarButton, FeedbackBox, GeneralSettingsPage,
        │                      ToastHost, ArticleText, UmlautBar, …
-      └─ styles/             components.css, import-export.css, features.css, srs-settings.css, layout.css, mobile.css (последним)
+      └─ styles/             components.css, import-export.css, features.css, srs-settings.css, layout.css, modal.css, mobile.css (последним)
 ```
 
 ## Модель данных
@@ -111,6 +111,7 @@
 - **CSRF**: `requireSameOrigin` для не-GET: `Origin`/`Referer` должен совпасть с `Host`/`X-Forwarded-Host` или `ALLOWED_ORIGINS`; запрос без обоих заголовков (curl) пропускается. Telegram session-cookie использует `SameSite=None; Secure; Partitioned` за HTTPS и `SameSite=Lax` в локальном HTTP dev.
 - Порядок в `api.ts`: CSRF → `/learner-auth` → `/users` → `normalizeWordBody` → `words-admin` → `words` → categories → analytics → settings → audio → pictures → internal.
 - **words-admin**: `POST /words/bulk/{category,part-of-speech,delete}`, `POST /words/ai/check` (фоновая проверка выбранных слов; безопасные исправления сохраняются сервером даже после закрытия вкладки; конфликты немецких форм отображаются как замечания к словам и не отменяют остальные исправления), `GET /words/duplicates`, `POST /words/duplicates/merge`, `POST /words/import/preview`.
+- Массовые операции `words/bulk/{category,part-of-speech,delete}` обрабатывают ID порциями по 500 внутри одной транзакции: ошибка на любой порции откатывает изменения всех предыдущих порций.
 - **words**: защищённый `requireLearner` `GET /words` (поиск в JS, Unicode-aware; страницы до 1000) с ETag и условным ответом `304 Not Modified`; админские POST/PUT/DELETE, `POST /words/import`, `GET /words/export`.
 - **settings**: `GET/DELETE /settings/audio-settings?kind=word|sentence|passage` и `PUT /settings/audio-settings` с `{kind, settings}` управляют отдельными профилями озвучки; `/settings/ai` управляет конфигурацией Gemini и профилями промптов, возвращает `defaultPrompts` для определения метки «Промпт по умолчанию» в админке (включая ещё не сохранённые правки); `/settings/ai/models` получает каталог моделей Gemini, `/settings/ai/check` проверяет ключ, `/settings/ai/logs` читает журнал, а `DELETE /settings/ai/logs` очищает журнал запросов, завершённые админские AI-задачи и завершённую историю очереди (активные и ученические задачи сохраняются); `/settings/ai/logs/:id` загружает детали конкретной записи. Список логов не включает промпт и ответ; они подгружаются по запросу.
 - Профили ИИ: `pictureDescription` генерирует эталонные данные картинки; `pictureAnswerFormat` обрабатывает только голосовой ответ ученика; `pictureAnswerCheck` проверяет ответ ученика; `wordFill` превращает список в JSON словаря через фоновую задачу (`POST /settings/ai/word-fill`, статус `/settings/ai/word-fill/jobs/:jobId`); `categoryRedistribution` и `requiredCase` запускаются фоновыми задачами из вкладки «Слова».
@@ -133,6 +134,8 @@
 ## Frontend
 ### Поток данных
 Доменные модули `api/*.ts` используют общий транспорт `api/request.ts`; словарь идёт через `api/queryCache.ts` (общий кэш, stale-while-revalidate, `invalidateQueries`) → `hooks/useDictionary.ts` → тренажёры и админка. `api/client.ts` оставлен как совместимый фасад. Настройки проходят через единый внешний store в `usePersistentState`: иммутабельные account-настройки обновляются в памяти и синхронизируются, а настройки устройства сохраняются через store в `localStorage`. Настройки устройства (тема, внешний вид карточек, звук и параметры ввода) доступны в настройках режимов; дневная цель, расписание напоминаний и статус синхронизации находятся на странице «Прогресс».
+При смене Telegram-аккаунта ответ начатого ранее SRS-запроса не записывается в локальное хранилище: клиент отбрасывает его и запускает обмен для текущего аккаунта. Админские фоновые задачи опрашиваются с отменой ожидания при уходе из панели; настройки ИИ и логи не смешивают поля формы и журналы в одном экране.
+Общий `Modal` использует нативный `<dialog>` через `showModal()`: браузер управляет фокусом и блокировкой фона; закрытие кликом вне диалога дополнено резервным обработчиком для Safari. Оформление находится в `styles/modal.css`, мобильные правила — в `styles/mobile.css`.
 
 ### Навигация и экраны (hash-роутинг)
 

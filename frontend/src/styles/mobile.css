@@ -8,8 +8,7 @@
    iOS scrolls the caret into view it scrolls the card/modal itself, shifting
    the content up a bit more on every keystroke. `overflow: clip` clips the
    same way but can never be scrolled. */
-.question-card,
-.modal-content {
+.question-card {
   overflow: hidden; /* fallback for old browsers */
   overflow: clip;
 }
@@ -116,8 +115,12 @@ button, a, select, label, input, .mode-pill {
   }
   .answer-compare-tag { flex: 0 0 76px; }
 
-  .modal-backdrop { padding: 8px; align-items: flex-end; }
-  .modal-content { border-radius: 16px 16px 12px 12px; }
+  .modal-content:modal {
+    inset: auto 0 8px;
+    margin: 0 auto;
+    width: calc(100% - 16px);
+    border-radius: 16px 16px 12px 12px;
+  }
   .modal-footer { flex-wrap: wrap; }
   .modal-footer > button { flex: 1 1 auto; }
   /* The shared mobile close bar already closes word settings; avoid a second

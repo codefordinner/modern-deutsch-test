@@ -133,7 +133,7 @@ router.delete('/:id', requireAdmin, async (req: Request, res: Response) => {
 
     await prisma.$transaction([...rescue, prisma.category.delete({ where: { id } })]);
     invalidateWordIdCache();
-    res.json({ success: true, message: 'Category deleted' });
+    res.json({ success: true, message: 'Категория удалена' });
   } catch (error) {
     if (isPrismaError(error, 'P2025')) return res.status(404).json({ error: 'Категория не найдена' });
     res.status(500).json({ error: 'Не удалось удалить категорию' });
