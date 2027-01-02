@@ -1,12 +1,11 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { APP_TABS } from '../../config/tabs';
+import { getTabDefinition, type AppTab, type TrainerTab, type TrainerTabDefinition } from '../../config/tabs';
 import { ArticlesTrainer } from '../ArticlesTrainer';
 import { NumbersTrainer } from '../NumbersTrainer';
 import { TimeTrainer } from '../TimeTrainer';
 import { VerbsTrainer } from '../VerbsTrainer';
 import { WordsTrainer } from '../WordsTrainer';
-import type { AppTab } from '../../config/tabs';
 import { PictureDescriptionTrainer } from '../PictureDescriptionTrainer';
 import { PronounsTrainer } from '../PronounsTrainer';
 import { ListeningTrainer } from '../ListeningTrainer';
@@ -16,16 +15,23 @@ import { useSrsWeightsSync } from '../../hooks/useSrsWeightsSync';
 
 const AdminPanel = lazy(() => import('../AdminPanel').then((module) => ({ default: module.AdminPanel })));
 
-function TrainerPageHeader({ activeTab }: { activeTab: AppTab }) {
-  const trainer = APP_TABS.find((tab) => tab.id === activeTab);
+type ScreenProps = Pick<TrainerContentProps, 'learnerId' | 'onAnswer'>;
+const trainerScreens: Record<TrainerTab, ComponentType<ScreenProps>> = {
+  numbers: NumbersTrainer,
+  words: WordsTrainer,
+  articles: ArticlesTrainer,
+  verbs: VerbsTrainer,
+  pronouns: PronounsTrainer,
+  time: TimeTrainer,
+  pictures: PictureDescriptionTrainer,
+  listening: ListeningTrainer,
+};
 
-  if (!trainer || trainer.surface !== 'trainer') return null;
-
+function TrainerPageHeader({ trainer }: { trainer: TrainerTabDefinition }) {
   const Icon = trainer.icon;
-  const hasToolbar = activeTab !== 'pictures';
 
   return (
-    <header className={`trainer-page-heading${hasToolbar ? ' trainer-page-heading--with-toolbar' : ''}`}>
+    <header className={`trainer-page-heading${trainer.hasToolbar ? ' trainer-page-heading--with-toolbar' : ''}`}>
       <a className="trainer-back-link" href={tabHref('trainers')}>
         <ArrowLeft size={16} aria-hidden="true" />
         <span>Тренажёры</span>
@@ -58,21 +64,15 @@ export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }:
   if (activeTab === 'trainers') return <TrainerCatalog />;
   if (activeTab === 'progress') return <ProgressPage />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} />;
-  if (activeTab === 'numbers' || activeTab === 'words' || activeTab === 'articles' || activeTab === 'verbs' || activeTab === 'pronouns' || activeTab === 'time' || activeTab === 'pictures' || activeTab === 'listening') {
-    const hasToolbar = activeTab !== 'pictures';
+  const tab = getTabDefinition(activeTab);
+  if (tab.surface === 'trainer') {
+    const Screen = trainerScreens[tab.id];
 
     return (
       <>
-        <TrainerPageHeader activeTab={activeTab} />
-        <div className={`trainer-page-content${hasToolbar ? ' trainer-page-content--with-toolbar' : ''}`}>
-          {activeTab === 'numbers' && <NumbersTrainer onAnswer={onAnswer} />}
-          {activeTab === 'words' && <WordsTrainer onAnswer={onAnswer} />}
-          {activeTab === 'articles' && <ArticlesTrainer onAnswer={onAnswer} />}
-          {activeTab === 'verbs' && <VerbsTrainer onAnswer={onAnswer} />}
-          {activeTab === 'pronouns' && <PronounsTrainer onAnswer={onAnswer} />}
-          {activeTab === 'time' && <TimeTrainer />}
-          {activeTab === 'pictures' && <PictureDescriptionTrainer key={learnerId ?? 'anonymous'} learnerId={learnerId} />}
-          {activeTab === 'listening' && <ListeningTrainer onAnswer={onAnswer} />}
+        <TrainerPageHeader trainer={tab} />
+        <div className={`trainer-page-content${tab.hasToolbar ? ' trainer-page-content--with-toolbar' : ''}`}>
+          <Screen key={learnerId} learnerId={learnerId} onAnswer={onAnswer} />
         </div>
       </>
     );

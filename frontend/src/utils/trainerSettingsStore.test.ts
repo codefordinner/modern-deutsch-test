@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptySyncData } from './srsSyncData';
+import { emptySyncData, SRS_TRAINERS } from './srsSyncData';
 import { getAccountSettingValue, getAccountTrainerSettings, setAccountTrainerSettings, updateAccountCategorySync, updateAccountDailyGoal, updateAccountDueOnly, updateAccountSetting } from './trainerSettingsStore';
 
 describe('account trainer settings store', () => {
@@ -36,6 +36,21 @@ describe('account trainer settings store', () => {
     updateAccountSetting('pronouns_case_mode', 'dativ');
     expect(getAccountTrainerSettings()?.trainerPrefs.pronouns.caseMode).toBe('dativ');
     expect(getAccountSettingValue('pronouns_case_mode')).toBe('dativ');
+  });
+
+  it('only accepts SRS preferences for registered SRS trainers', () => {
+    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
+    setAccountTrainerSettings(emptySyncData().settings, 'learner-1');
+    for (const trainer of SRS_TRAINERS) {
+      const key = `${trainer}_use_srs`;
+      expect(getAccountSettingValue(key)).toBe(true);
+      updateAccountSetting(key, false);
+      expect(getAccountSettingValue(key)).toBe(false);
+    }
+    const snapshot = getAccountTrainerSettings();
+    updateAccountSetting('listening_use_srs', true);
+    expect(getAccountSettingValue('listening_use_srs')).toBeUndefined();
+    expect(getAccountTrainerSettings()).toBe(snapshot);
   });
 
   it('updates and timestamps account settings in memory', () => {

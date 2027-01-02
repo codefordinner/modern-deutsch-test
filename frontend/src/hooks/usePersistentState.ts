@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { markSyncSettingsChanged } from '../utils/srsSync';
-import { getAccountSettingValue, hasAccountTrainerSettings, readDeviceSetting, refreshDeviceSetting, updateAccountSetting, writeDeviceSetting } from '../utils/trainerSettingsStore';
+import { ACCOUNT_KEYS, getAccountSettingValue, hasAccountTrainerSettings, readDeviceSetting, refreshDeviceSetting, updateAccountSetting, writeDeviceSetting } from '../utils/trainerSettingsStore';
 
-const ACCOUNT_SETTING_KEYS = new Set([
-  'words_settings', 'categories_sync', 'numbers_direction', 'numbers_range', 'verbs_mode',
-  'verbs_praesens_submode', 'verbs_category', 'time_display_mode', 'time_step_mode', 'articles_category',
-  'words_use_srs', 'verbs_use_srs', 'articles_use_srs', 'pronouns_use_srs', 'pronouns_case_mode',
-]);
+const ACCOUNT_SETTING_KEYS = new Set<string>(ACCOUNT_KEYS);
 const values = new Map<string, unknown>();
 const snapshots = new Map<string, { json: string | undefined; value: unknown }>();
 const listeners = new Map<string, Set<() => void>>();

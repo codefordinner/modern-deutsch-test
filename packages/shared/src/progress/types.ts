@@ -1,5 +1,5 @@
 import type { NumberCategoryId } from "../numberCategories.js";
-import type { ScoreTrainer, SrsTrainer } from "../trainers.js";
+import type { ResetTrainer, ScoreTrainer, SrsTrainer } from "../trainers.js";
 
 export interface SharedScore {
   correct: number;
@@ -77,7 +77,7 @@ export interface SharedSyncSettings {
 export interface SharedSyncData {
   srs: Record<SrsTrainer, SharedSrsMap>;
   /** Last reset in milliseconds per trainer, or zero if never reset. */
-  resetAt: Record<SrsTrainer | "listening", number>;
+  resetAt: Record<ResetTrainer, number>;
   settings: SharedSyncSettings;
   scores: Record<ScoreTrainer, SharedScore>;
   daily: SharedDaily;

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Eye, LoaderCircle, MoreHorizontal, Search, Shield, ShieldOff, Trash2, UserRoundX, RotateCcw } from 'lucide-react';
 import { deleteAdminUser, getAdminUserProgress, getAdminUsers, resetUserProgress, setUserAdmin, setUserBanned } from '../../api/adminUsers';
 import type { AdminUser, LearnerProgressSnapshot } from '../../api/adminUsers';
+import { TRAINER_TABS } from '../../config/tabs';
 import { Modal } from '../Modal';
 import { reportError, showToast } from '../../utils/toast';
 
@@ -10,13 +11,7 @@ const dateTime = (value: string | null) => value
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '—';
 const userLabel = (user: AdminUser) => user.username ? `@${user.username}` : `Telegram ID ${user.telegramId}`;
-const titleByTrainer: Record<string, string> = {
-  words: 'Слова',
-  verbs: 'Глаголы',
-  articles: 'Артикли',
-  pronouns: 'Местоимения',
-  numbers: 'Числа',
-};
+const titleByTrainer = Object.fromEntries(TRAINER_TABS.map(({ id, label }) => [id, label]));
 
 const UserActionsMenu: React.FC<{
   label: string;

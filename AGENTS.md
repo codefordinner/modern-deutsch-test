@@ -42,7 +42,7 @@ BlitzDeutsch: тренажёр немецкого для русскоязычн�
 12. Список карточек для тренажёра и для SRS-окна должен быть один и тот же (см. `wordCards.ts`, `verbCards.ts`).
 13. «К повторению» определяется `utils/srsDue.ts` (`isDue`); режим «только к повторению» — глобальная настройка в `utils/studyPrefs.ts`, применяется внутри `useSRSProgress.pickCard`. Не дублируйте эту логику в тренажёрах; пустой пул → `SRSIdleCard`.
 14. Веса ящиков — серверная настройка (`Setting`, ключ `srsBoxWeights`). Значения по умолчанию (`DEFAULT_SRS_WEIGHTS` в `backend/src/services/srsSettings.ts` и `DEFAULT_SRS_BOX_WEIGHTS` в `frontend/src/utils/srsWeights.ts`) и правила валидации должны совпадать.
-15. Синхронизация между устройствами работает через Telegram: логика слияния живёт в `backend/src/services/srsSync.ts` и `frontend/src/utils/srsSyncData.ts`. Меняйте обе одновременно. Новый тренажёр с SRS нужно добавить в `SYNC_TRAINERS` (бэкенд), `SRS_TRAINERS` (фронт), тип `SrsTrainer` и `emptySyncData`.
+15. Синхронизация между устройствами работает через Telegram: общая логика слияния живёт в `packages/shared/src/progress/merge.ts`. `backend/src/services/srsSync.ts` и `frontend/src/utils/srsSyncData.ts` реэкспортируют её. Списки тренажёров, тип `SrsTrainer` и начальный снимок строятся из `TRAINERS` в `packages/shared/src/trainers.ts`.
 
 ### localStorage
 16. Ключи `localStorage` документируйте в таблице в `ARCHITECTURE.md`; обращения к `localStorage` и `sessionStorage` оборачивайте в `try/catch`.
@@ -57,7 +57,7 @@ BlitzDeutsch: тренажёр немецкого для русскоязычн�
 - При работе с фронтендом, особенно с HTML, CSS, DOM и клиентским JavaScript, используйте скилл `modern-web-guidance` для актуальных рекомендаций.
 
 ### Новый тренажёр / вкладка (чек-лист)
-`config/tabs.ts` (`APP_TABS`) → компонент вкладки → при необходимости настройки, scoring и SRS. Hash-роутинг, Navbar, аналитика, заголовки и mobile-навигация используют registry автоматически. При добавлении SRS-тренажёра дополнительно обновите backend `SYNC_TRAINERS`, frontend `SRS_TRAINERS`, `SrsTrainer`, `emptySyncData` и тесты.
+`packages/shared/src/trainers.ts` (`TRAINERS`) → `frontend/src/config/tabs.ts` (`trainerUI`) → `components/routing/TrainerContent.tsx` (`trainerScreens`) → при необходимости настройки, счёт, SRS и карта знаний. Проверьте тесты реестра, каталога и прогресса. Подробности — в разделе «Навигация и экраны» в `ARCHITECTURE.md`.
 
 ### PWA / Service Worker
 23. `GET /api/words` и `GET /api/categories` требуют Telegram-сессии (`requireLearner`), **они не публичные**. `frontend/public/sw.js` не кэширует никакие `/api/*` ответы, включая словарь, админские данные и аналитику; при изменении правил кэширования обновите версию Service Worker (в production её задаёт сборка).

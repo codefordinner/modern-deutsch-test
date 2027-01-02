@@ -11,7 +11,6 @@ import { QueryStore } from './api/queryStore';
 import { useSrsSync, useSyncStatus } from './hooks/useSrsSync';
 import { getSyncGeneration, getSyncStatus, hasSeenLearnerOnboarding, markLearnerOnboardingSeen, setLearnerSyncUser, syncNow } from './utils/srsSync';
 import { hasAccountTrainerSettings } from './utils/trainerSettingsStore';
-import type { ScoredTab } from './config/tabs';
 import { getTabDefinition } from './config/tabs';
 import { OnboardingModal } from './components/OnboardingModal';
 import { ConfirmProvider } from './components/ConfirmProvider';
@@ -209,7 +208,7 @@ function AppContent() {
   }, [clearSessionClientData, confirm]);
 
   const { recordAnswer } = useScores();
-  const scoredTab: ScoredTab | null = getTabDefinition(activeTab).scored ? activeTab as ScoredTab : null;
+  const tab = getTabDefinition(activeTab);
 
   // Keeps SRS progress in step with the learner's other devices through their Telegram account.
   useSrsSync(learner?.id ?? null);
@@ -259,17 +258,17 @@ function AppContent() {
     previousTab.current = activeTab;
     window.scrollTo(0, 0);
     document.getElementById('main')?.focus({ preventScroll: true });
-    if (getTabDefinition(activeTab).surface !== 'primary') trackEvent('tab_switch', activeTab);
-  }, [activeTab]);
+    if (tab.analytics) trackEvent('tab_switch', activeTab);
+  }, [activeTab, tab.analytics]);
 
   useEffect(() => {
-    document.title = `${getTabDefinition(activeTab).pageTitle} — BlitzDeutsch`;
-  }, [activeTab]);
+    document.title = `${tab.pageTitle} — BlitzDeutsch`;
+  }, [tab.pageTitle]);
 
   const handleAnswer = (isCorrect: boolean) => {
-    if (!scoredTab) return;
-    trackEvent('quiz_answer', scoredTab, isCorrect);
-    recordAnswer(scoredTab, isCorrect);
+    if (!tab.scored) return;
+    if (tab.analytics) trackEvent('quiz_answer', tab.id, isCorrect);
+    recordAnswer(tab.id, isCorrect);
   };
 
   // A single Telegram session gates both trainers and administrator access.

@@ -1,4 +1,4 @@
-import { SCORE_TRAINERS, SRS_TRAINERS } from "../trainers.js";
+import { RESET_TRAINERS, SCORE_TRAINERS, SRS_TRAINERS } from "../trainers.js";
 import { emptySyncData } from "./defaults.js";
 import { mergeSettings } from "./settings.js";
 import type { SharedDaily, SharedScore, SharedSyncData } from "./types.js";
@@ -49,9 +49,10 @@ function mergeListening(
 
 export function mergeSyncData(a: SharedSyncData, b: SharedSyncData): SharedSyncData {
   const merged = emptySyncData();
+  for (const trainer of RESET_TRAINERS)
+    merged.resetAt[trainer] = Math.max(a.resetAt[trainer], b.resetAt[trainer]);
   for (const trainer of SRS_TRAINERS) {
-    const resetAt = Math.max(a.resetAt[trainer], b.resetAt[trainer]);
-    merged.resetAt[trainer] = resetAt;
+    const resetAt = merged.resetAt[trainer];
     for (const source of [a.srs[trainer], b.srs[trainer]])
       for (const [key, record] of Object.entries(source)) {
         const time = Date.parse(record.lastReviewed);
@@ -66,7 +67,6 @@ export function mergeSyncData(a: SharedSyncData, b: SharedSyncData): SharedSyncD
     merged.scores[trainer] = pickScore(a.scores[trainer], b.scores[trainer]);
   merged.daily = mergeDaily(a.daily, b.daily);
   merged.onboardingSeen = a.onboardingSeen || b.onboardingSeen;
-  merged.resetAt.listening = Math.max(a.resetAt.listening, b.resetAt.listening);
   merged.listening = mergeListening(a.listening, b.listening, merged.resetAt.listening);
   return merged;
 }

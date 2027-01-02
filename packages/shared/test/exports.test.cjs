@@ -7,7 +7,7 @@ test('both package entry points preserve the public exports', async () => {
   const names = [
     'ADMIN_TABS', 'ANALYTICS_TRAINER_TYPES', 'DEFAULT_NUMBER_CATEGORIES', 'DEFAULT_SRS_WEIGHTS',
     'MAX_BOX_WEIGHT', 'NUMBER_CATEGORIES', 'PARTS_OF_SPEECH', 'REQUIRED_CASES', 'SCORE_TRAINERS',
-    'SRS_BOX_COUNT', 'SRS_TRAINERS', 'WORD_TEXT_FIELDS', 'emptySyncData', 'findCaseTarget',
+    'RESET_TRAINERS', 'SRS_BOX_COUNT', 'SRS_TRAINERS', 'TRAINERS', 'WORD_TEXT_FIELDS', 'emptySyncData', 'findCaseTarget',
     'isDailyReset', 'joinPcmWav', 'mergeDaily', 'mergeSyncData', 'sanitizeDaily',
     'sanitizeNumberCategories', 'sanitizeSyncData', 'sanitizeWeights',
   ];
@@ -17,6 +17,26 @@ test('both package entry points preserve the public exports', async () => {
     if (typeof commonjs[name] === 'function') assert.equal(typeof esm[name], 'function', name);
     else assert.deepEqual(esm[name], commonjs[name], name);
   }
+});
+
+test('registry preserves progress keys and independent defaults for each trainer', () => {
+  const { TRAINERS, SCORE_TRAINERS, SRS_TRAINERS, RESET_TRAINERS, ANALYTICS_TRAINER_TYPES } = commonjs;
+  assert.equal(new Set(TRAINERS.map(({ id }) => id)).size, TRAINERS.length);
+  assert.deepEqual(SCORE_TRAINERS, ['numbers', 'words', 'articles', 'verbs', 'pronouns', 'listening']);
+  assert.deepEqual(RESET_TRAINERS, [...SRS_TRAINERS, 'listening']);
+  assert.deepEqual(ANALYTICS_TRAINER_TYPES, [
+    'numbers', 'words', 'articles', 'verbs', 'time', 'pictures', 'pronouns', 'listening', 'admin',
+  ]);
+  const snapshot = commonjs.emptySyncData();
+  assert.deepEqual(Object.keys(snapshot.srs), SRS_TRAINERS);
+  assert.deepEqual(Object.keys(snapshot.settings.trainerPrefs.srs), [...SRS_TRAINERS, 'dueOnly']);
+  assert.deepEqual(Object.keys(snapshot.scores), SCORE_TRAINERS);
+  assert.deepEqual(Object.keys(snapshot.resetAt), RESET_TRAINERS);
+  assert.equal(new Set(Object.values(snapshot.srs)).size, SRS_TRAINERS.length);
+  assert.equal(new Set(Object.values(snapshot.scores)).size, SCORE_TRAINERS.length);
+  for (const id of RESET_TRAINERS) snapshot.resetAt[id] = 123;
+  const merged = commonjs.mergeSyncData(commonjs.emptySyncData(), commonjs.sanitizeSyncData(snapshot));
+  assert.deepEqual(merged.resetAt, snapshot.resetAt);
 });
 
 test('CommonJS entry exposes shared runtime API', () => {

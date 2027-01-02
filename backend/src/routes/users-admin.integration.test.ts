@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import { SCORE_TRAINERS, SRS_TRAINERS } from '@sprachfunke/shared';
 import type { SyncDaily } from '../services/srsSync';
 
 const originHeaders = (base: string) => ({ Origin: base, 'content-type': 'application/json' });
@@ -54,6 +55,8 @@ test('admin user management lists accounts, exposes progress, and blocks/revokes
   const resetProgress = await prisma.learnerProgress.findUniqueOrThrow({ where: { userId: learner.id } });
   const resetData = JSON.parse(resetProgress.data) as { resetAt: Record<string, number>; scores: Record<string, { total: number; updatedAt: number }>; settings: { dailyGoal: number; updatedAt: number; trainerPrefsUpdatedAt: number }; daily: { day: string; count: number; updatedAt: number } };
   assert.ok(resetProgress.revision > 0);
+  assert.deepEqual(Object.keys(resetData.resetAt), [...SRS_TRAINERS, 'listening']);
+  assert.deepEqual(Object.keys(resetData.scores), SCORE_TRAINERS);
   assert.ok(Object.values(resetData.resetAt).every((value) => value > 0));
   assert.equal(resetData.resetAt.listening, resetData.resetAt.words);
   assert.ok(Object.values(resetData.scores).every((score) => score.total === 0 && score.updatedAt > 0));

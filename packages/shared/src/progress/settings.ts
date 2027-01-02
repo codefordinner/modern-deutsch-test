@@ -1,4 +1,5 @@
 import { sanitizeNumberCategories } from "../numberCategories.js";
+import { SRS_TRAINERS } from "../trainers.js";
 import type { SharedSyncSettings, SharedTrainerPrefs } from "./types.js";
 import { count, isRecord } from "./validation.js";
 
@@ -24,6 +25,8 @@ function sanitizeTrainerPrefs(raw: unknown, defaults: SharedTrainerPrefs): Share
   const time = isRecord(raw.time) ? raw.time : {};
   const pronouns = isRecord(raw.pronouns) ? raw.pronouns : {};
   const srs = isRecord(raw.srs) ? raw.srs : {};
+  const srsPrefs = { ...defaults.srs, dueOnly: bool(srs.dueOnly, defaults.srs.dueOnly) };
+  for (const id of SRS_TRAINERS) srsPrefs[id] = bool(srs[id], defaults.srs[id]);
   return {
     syncCategories: bool(raw.syncCategories, defaults.syncCategories),
     words: {
@@ -68,13 +71,7 @@ function sanitizeTrainerPrefs(raw: unknown, defaults: SharedTrainerPrefs): Share
         defaults.pronouns.caseMode,
       ),
     },
-    srs: {
-      words: bool(srs.words, defaults.srs.words),
-      verbs: bool(srs.verbs, defaults.srs.verbs),
-      articles: bool(srs.articles, defaults.srs.articles),
-      pronouns: bool(srs.pronouns, defaults.srs.pronouns),
-      dueOnly: bool(srs.dueOnly, defaults.srs.dueOnly),
-    },
+    srs: srsPrefs,
   };
 }
 

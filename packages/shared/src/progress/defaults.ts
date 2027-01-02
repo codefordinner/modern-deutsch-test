@@ -1,4 +1,5 @@
 import { DEFAULT_NUMBER_CATEGORIES } from "../numberCategories.js";
+import { RESET_TRAINERS, SCORE_TRAINERS, SRS_TRAINERS } from "../trainers.js";
 import type { SharedDaily, SharedScore, SharedSyncData } from "./types.js";
 
 export function emptyScore(): SharedScore {
@@ -9,10 +10,14 @@ export function emptyDaily(): SharedDaily {
   return { day: "", count: 0, updatedAt: 0 };
 }
 
+function perTrainer<K extends string, V>(ids: readonly K[], create: () => V): Record<K, V> {
+  return Object.fromEntries(ids.map((id) => [id, create()])) as Record<K, V>;
+}
+
 export function emptySyncData(): SharedSyncData {
   return {
-    srs: { words: {}, verbs: {}, articles: {}, pronouns: {} },
-    resetAt: { words: 0, verbs: 0, articles: 0, pronouns: 0, listening: 0 },
+    srs: perTrainer(SRS_TRAINERS, () => ({})),
+    resetAt: perTrainer(RESET_TRAINERS, () => 0),
     settings: {
       dailyGoal: 20,
       wordsCategories: ["all"],
@@ -33,17 +38,10 @@ export function emptySyncData(): SharedSyncData {
         verbs: { mode: "stammformen", praesensSubMode: "both" },
         time: { displayMode: "analog", stepMode: "any" },
         pronouns: { caseMode: "mixed" },
-        srs: { words: true, verbs: true, articles: true, pronouns: true, dueOnly: false },
+        srs: { ...perTrainer(SRS_TRAINERS, () => true), dueOnly: false },
       },
     },
-    scores: {
-      numbers: emptyScore(),
-      words: emptyScore(),
-      articles: emptyScore(),
-      verbs: emptyScore(),
-      pronouns: emptyScore(),
-      listening: emptyScore(),
-    },
+    scores: perTrainer(SCORE_TRAINERS, emptyScore),
     daily: emptyDaily(),
     onboardingSeen: false,
     listening: {},

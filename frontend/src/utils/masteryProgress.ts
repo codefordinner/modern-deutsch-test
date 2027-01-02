@@ -1,4 +1,5 @@
-import type { Word } from '../types';
+import type { SrsTrainer, Word } from '../types';
+import { TRAINER_GROUPS } from '../config/tabs';
 import type { ListeningPassage } from '../api/listening';
 import type { ListeningProgress } from './listening';
 import { listeningCompletion } from './listening';
@@ -9,14 +10,9 @@ import type { SRSMap } from './srs';
 import { buildVerbCards } from './verbCards';
 import { buildWordCards } from './wordCards';
 
-export const MASTERY_SECTORS = [
-  { id: 'words', label: 'Слова' },
-  { id: 'articles', label: 'Артикли' },
-  { id: 'verbs', label: 'Глаголы' },
-  { id: 'pronouns', label: 'Местоимения' },
-  { id: 'pictures', label: 'Описание картинки' },
-  { id: 'listening', label: 'Аудирование' },
-] as const;
+export const MASTERY_SECTORS = TRAINER_GROUPS.flatMap((group) => group.tabs)
+  .filter((tab) => tab.mastery)
+  .map(({ id, label, masteryLabel }) => ({ id, label: masteryLabel ?? label }));
 
 export type MasterySectorId = (typeof MASTERY_SECTORS)[number]['id'];
 export interface MasterySector {
@@ -26,7 +22,7 @@ export interface MasterySector {
   total: number;
 }
 
-export type MasterySrs = Record<'words' | 'articles' | 'verbs' | 'pronouns', SRSMap>;
+export type MasterySrs = Record<SrsTrainer, SRSMap>;
 
 /** Counts unique, currently available cards; the user's selected modes do not change the denominator. */
 export function countMasteredCards(keys: readonly string[], state: SRSMap): number {

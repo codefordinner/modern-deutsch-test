@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ArrowRight, LogOut, MessageCircle, Target } from 'lucide-react';
-import { APP_TABS } from '../../config/tabs';
-import type { AppTab } from '../../config/tabs';
+import { TRAINER_GROUPS } from '../../config/tabs';
 import { MAX_DAILY_GOAL, useDailyCount, useStudyPrefs } from '../../utils/studyPrefs';
 import { tabHref } from '../../hooks/useHashRoute';
 import { getSyncStatus, markSyncSettingsChanged, syncNow } from '../../utils/srsSync';
@@ -24,23 +23,6 @@ const answerForms: Record<Intl.LDMLPluralRule, string> = {
 
 const formatAnswerCount = (count: number) => `${count} ${answerForms[answerPlural.select(count)]}`;
 
-const descriptions: Partial<Record<AppTab, string>> = {
-  words: 'Пополняйте словарный запас и повторяйте слова по карточкам.',
-  articles: 'Тренируйте der, die и das на существительных.',
-  verbs: 'Закрепляйте формы немецких глаголов.',
-  pronouns: 'Тренируйте личные местоимения во всех четырёх падежах.',
-  numbers: 'Учитесь читать и записывать числа по-немецки.',
-  time: 'Практикуйтесь на часах и времени.',
-  pictures: 'Описывайте изображения на немецком языке.',
-  listening: 'Слушайте немецкие тексты и отвечайте на вопросы.',
-};
-
-const groups: { title: string; tabs: AppTab[] }[] = [
-  { title: 'Слова и грамматика', tabs: ['words', 'articles', 'verbs', 'pronouns'] },
-  { title: 'Основы', tabs: ['numbers', 'time'] },
-  { title: 'Практика', tabs: ['pictures', 'listening'] },
-];
-
 export function TrainerCatalog() {
   return (
     <section className="hub-page" aria-labelledby="trainer-catalog-title">
@@ -49,20 +31,18 @@ export function TrainerCatalog() {
         <h2 id="trainer-catalog-title">Что будем тренировать?</h2>
         <p>Выберите режим и продолжайте заниматься в своём темпе.</p>
       </div>
-      {groups.map((group, index) => (
+      {TRAINER_GROUPS.map((group, index) => (
         <section className="trainer-group" key={group.title} aria-labelledby={`trainer-group-${index}`}>
           <h3 id={`trainer-group-${index}`}>{group.title}</h3>
           <div className="trainer-card-grid">
-            {group.tabs.map((id) => {
-              const tab = APP_TABS.find((item) => item.id === id);
-              if (!tab) return null;
+            {group.tabs.map((tab) => {
               const Icon = tab.icon;
               return (
                 <a className="trainer-hub-card" href={tabHref(tab.id)} key={tab.id}>
                   <span className="trainer-hub-icon"><Icon size={22} aria-hidden="true" /></span>
                   <span className="trainer-hub-copy">
                     <strong>{tab.label}</strong>
-                    <span>{descriptions[tab.id]}</span>
+                    <span>{tab.description}</span>
                   </span>
                   <ArrowRight className="trainer-hub-arrow" size={18} aria-hidden="true" />
                 </a>

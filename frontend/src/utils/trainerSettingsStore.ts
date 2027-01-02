@@ -1,9 +1,11 @@
+import { SRS_TRAINERS } from '@sprachfunke/shared';
 import type { SyncSettings, SrsTrainer } from '../types';
 
-const ACCOUNT_KEYS = [
+const srsKeys = new Map<string, SrsTrainer>(SRS_TRAINERS.map((id) => [`${id}_use_srs`, id]));
+export const ACCOUNT_KEYS = [
   'words_settings', 'articles_category', 'verbs_category', 'categories_sync', 'numbers_direction', 'numbers_range',
   'verbs_mode', 'verbs_praesens_submode', 'time_display_mode', 'time_step_mode',
-  'words_use_srs', 'verbs_use_srs', 'articles_use_srs', 'pronouns_use_srs', 'pronouns_case_mode',
+  ...srsKeys.keys(), 'pronouns_case_mode',
 ] as const;
 const deviceSettings = new Map<string, unknown>();
 
@@ -65,12 +67,11 @@ export function getAccountSettingValue(key: string): unknown {
     case 'verbs_praesens_submode': return prefs.verbs.praesensSubMode;
     case 'time_display_mode': return prefs.time.displayMode;
     case 'time_step_mode': return prefs.time.stepMode;
-    case 'words_use_srs': return prefs.srs.words;
-    case 'verbs_use_srs': return prefs.srs.verbs;
-    case 'articles_use_srs': return prefs.srs.articles;
-    case 'pronouns_use_srs': return prefs.srs.pronouns;
     case 'pronouns_case_mode': return prefs.pronouns.caseMode;
-    default: return undefined;
+    default: {
+      const trainer = srsKeys.get(key);
+      return trainer ? prefs.srs[trainer] : undefined;
+    }
   }
 }
 
@@ -146,15 +147,11 @@ export function updateAccountSetting(key: string, value: unknown): void {
     case 'time_display_mode': next = { ...next, trainerPrefs: { ...prefs, time: { ...prefs.time, displayMode: value as typeof prefs.time.displayMode } } }; break;
     case 'time_step_mode': next = { ...next, trainerPrefs: { ...prefs, time: { ...prefs.time, stepMode: value as typeof prefs.time.stepMode } } }; break;
     case 'pronouns_case_mode': next = { ...next, trainerPrefs: { ...prefs, pronouns: { caseMode: value as typeof prefs.pronouns.caseMode } } }; break;
-    case 'words_use_srs':
-    case 'verbs_use_srs':
-    case 'articles_use_srs':
-    case 'pronouns_use_srs': {
-      const trainer = key.replace('_use_srs', '') as SrsTrainer;
+    default: {
+      const trainer = srsKeys.get(key);
+      if (!trainer) return;
       next = { ...next, trainerPrefs: { ...prefs, srs: { ...prefs.srs, [trainer]: value === true } } };
-      break;
     }
-    default: return;
   }
   const categoriesChanged = key !== 'words_settings'
     || next.wordsCategories.length !== original.wordsCategories.length

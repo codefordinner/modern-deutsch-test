@@ -16,7 +16,7 @@ export function isSettingsRoute(hash: string): boolean {
   return /^#\/?profile\/settings\/?$/.test(hash);
 }
 
-function parseTab(hash: string): AppTab | null {
+export function parseTab(hash: string): AppTab | null {
   const id = /^#\/?([a-z]+)(?:[/?].*)?$/.exec(hash)?.[1];
   return TABS.find((tab) => tab === id) ?? null;
 }

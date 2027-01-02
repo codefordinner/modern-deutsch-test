@@ -1,5 +1,5 @@
 import { SRS_BOX_COUNT } from "../srsWeights.js";
-import { SCORE_TRAINERS, SRS_TRAINERS } from "../trainers.js";
+import { RESET_TRAINERS, SCORE_TRAINERS, SRS_TRAINERS } from "../trainers.js";
 import { emptyDaily, emptyScore, emptySyncData } from "./defaults.js";
 import { sanitizeSettings } from "./settings.js";
 import type { SharedDaily, SharedRecord, SharedScore, SharedSyncData } from "./types.js";
@@ -94,9 +94,8 @@ export function sanitizeSyncData(raw: unknown): SharedSyncData {
   result.daily = sanitizeDaily(raw.daily);
   result.onboardingSeen = raw.onboardingSeen === true;
   result.listening = sanitizeListening(raw.listening);
-  result.resetAt.listening = count(resetAt.listening);
+  for (const trainer of RESET_TRAINERS) result.resetAt[trainer] = count(resetAt[trainer]);
   for (const trainer of SRS_TRAINERS) {
-    result.resetAt[trainer] = Math.max(0, count(resetAt[trainer]));
     const source = srs[trainer];
     if (!isRecord(source)) continue;
     let accepted = 0;

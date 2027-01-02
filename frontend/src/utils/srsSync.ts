@@ -2,7 +2,7 @@ import { syncLearnerSrs } from '../api/srs';
 import { getErrorMessage } from '../api/request';
 import type { SrsSyncData } from '../types';
 import { getProgress, startProgressSession, updateProgress } from './progressStore';
-import { emptySyncData, mergeSyncData, sanitizeSyncData, SRS_TRAINERS } from './srsSyncData';
+import { emptySyncData, mergeSyncData, sanitizeSyncData, RESET_TRAINERS, SCORE_TRAINERS, SRS_TRAINERS } from './srsSyncData';
 import { applySyncedStudyPrefs, applySyncedDailyProgress, getDailyProgress, resetAccountStudyPrefs } from './studyPrefs';
 import {
   clearAccountTrainerSettings,
@@ -42,18 +42,18 @@ function readLocal(): SrsSyncData {
 function changedSince(data: SrsSyncData, since: number): SrsSyncData {
   if (!since) return data;
   const result = emptySyncData();
+  for (const trainer of RESET_TRAINERS) {
+    if (data.resetAt[trainer] > since) result.resetAt[trainer] = data.resetAt[trainer];
+  }
   for (const trainer of SRS_TRAINERS) {
-    result.resetAt[trainer] = data.resetAt[trainer] > since ? data.resetAt[trainer] : 0;
     for (const [key, record] of Object.entries(data.srs[trainer])) {
       if (Date.parse(record.lastReviewed) > since) result.srs[trainer][key] = record;
     }
   }
-  result.resetAt.listening = data.resetAt.listening > since ? data.resetAt.listening : 0;
-  result.scores = Object.fromEntries(Object.entries(data.scores).map(([key, score]) => [
-    key, score.updatedAt > since ? score : emptySyncData().scores[key as keyof typeof data.scores],
-  ])) as SrsSyncData['scores'];
-  result.settings = data.settings.updatedAt > since || data.settings.trainerPrefsUpdatedAt > since
-    ? data.settings : emptySyncData().settings;
+  for (const trainer of SCORE_TRAINERS) {
+    if (data.scores[trainer].updatedAt > since) result.scores[trainer] = data.scores[trainer];
+  }
+  if (data.settings.updatedAt > since || data.settings.trainerPrefsUpdatedAt > since) result.settings = data.settings;
   result.daily = data.daily;
   result.onboardingSeen = data.onboardingSeen;
   // Answer IDs are merged as a set; upload the whole (bounded) map so no

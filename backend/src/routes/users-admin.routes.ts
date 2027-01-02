@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { RESET_TRAINERS } from '@sprachfunke/shared';
 import { prisma } from '../db';
 import { requireAdmin } from '../middleware/auth.middleware';
 import { findCurrentUser } from '../services/telegramAuth';
@@ -72,7 +73,7 @@ router.delete('/:id/progress', requireAdmin, asyncRoute(async (req, res) => {
   const resetAt = Date.now();
   const data = emptySyncData();
   data.settings.dailyGoal = 0;
-  data.resetAt = { words: resetAt, verbs: resetAt, articles: resetAt, pronouns: resetAt, listening: resetAt };
+  for (const trainer of RESET_TRAINERS) data.resetAt[trainer] = resetAt;
   data.settings.updatedAt = resetAt;
   data.settings.trainerPrefsUpdatedAt = resetAt;
   data.daily = { day: '', count: 0, updatedAt: resetAt };
