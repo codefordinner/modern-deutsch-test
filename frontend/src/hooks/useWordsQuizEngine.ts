@@ -13,6 +13,7 @@ import type { DirectionMode } from '../utils/wordCards';
 import type { Word, Feedback, AnswerCheck, WordDirection, WordFormType, SRSRecord } from '../types';
 import { markSyncSettingsChanged } from '../utils/srsSync';
 import { splitTranslations } from '../utils/translations';
+import { germanVariants } from '../utils/germanVariants';
 
 export type { DirectionMode } from '../utils/wordCards';
 
@@ -188,7 +189,7 @@ export function useWordsQuizEngine(onAnswer: (isCorrect: boolean) => void) {
     let isCorrect: boolean;
     if (activeDirection === 'ru_to_de') {
       // Without the article requirement both "der Tisch" and "Tisch" are right.
-      const targetVariants = expectedTarget.split('/').map((variant) => variant.trim()).filter(Boolean);
+      const targetVariants = germanVariants(expectedTarget);
       const withoutParenthetical = targetVariants.map((variant) => variant.replace(/\s*\([^)]*\)/g, '').trim());
       const accepted = [...targetVariants, ...withoutParenthetical];
       if (!requireArticle) accepted.push(...targetVariants.map((variant) => variant.replace(ARTICLE_PREFIX, '')));

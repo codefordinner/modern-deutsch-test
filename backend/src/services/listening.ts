@@ -29,7 +29,7 @@ export const passageSchema = z.object({
 
 /** Split on sentence boundaries, then at whitespace. Never truncate spoken text. */
 export function splitListeningText(text: string): string[] {
-  const sentences = text.trim().match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/gu) ?? [];
+  const sentences = text.trim().split(/(?<=[.!?]["“”»«')\]]*)\s+/u);
   const chunks: string[] = [];
   for (const sentence of sentences) {
     let current = '';

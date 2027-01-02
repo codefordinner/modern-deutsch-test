@@ -31,7 +31,7 @@ export function cleanText(text: string): string {
 
 /** The canonical form both sides of a comparison are reduced to. */
 export function normalizeAnswer(text: string, options: MatchOptions = {}): string {
-  let result = cleanText(text).toLowerCase();
+  let result = cleanText(text).toLowerCase().replace(/’/gu, "'").replace(/\.$/u, '');
   if (options.umlautSubstitutes) result = result.replace(/[äöüß]/g, (ch) => UMLAUT_SUBSTITUTES[ch]);
   if (options.foldYo) result = result.replace(/ё/g, 'е');
   return result;

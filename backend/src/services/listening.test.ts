@@ -16,6 +16,14 @@ test('splits passages without dropping words or punctuation', () => {
   assert.equal(chunks.join(' ').replace(/\s+/g, ' '), text.trim().replace(/\s+/g, ' '));
 });
 
+test('preserves decimals and quotes when splitting spoken sentences', () => {
+  for (const text of ['Es kostet 3.50 Euro.', 'Er ruft: „Komm!“ Dann geht er.']) {
+    const chunks = splitListeningText(text);
+    assert.equal(chunks.join(' '), text);
+  }
+  assert.deepEqual(splitListeningText('Er ruft: „Komm!“ Dann geht er.'), ['Er ruft: „Komm!“', 'Dann geht er.']);
+});
+
 test('rejects unspeakably long tokens and invalid multiple choice questions', () => {
   assert.throws(() => splitListeningText('a'.repeat(MAX_SEGMENT_LENGTH + 1)));
   const valid = { title: 'Ein Text', text: 'Ein Text.', level: 'A2', isActive: true, questions: [question] };
