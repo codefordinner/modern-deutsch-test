@@ -42,7 +42,7 @@ import {
   getAIBulkJob,
   exportWords,
 } from "../api/adminWords";
-import { invalidateQueries } from "../api/queryCache";
+import { useInvalidateQueries } from "../api/queryCache";
 import {
   CATEGORIES_KEY,
   WORDS_KEY,
@@ -124,6 +124,7 @@ const readAdminRoute = (): { tab: AdminTab; category: string } => {
 };
 
 export const AdminPanel: React.FC<{ currentUserId?: string | null }> = ({ currentUserId }) => {
+  const invalidateQueries = useInvalidateQueries();
   const confirm = useConfirm();
   const pollJob = useAIBulkJobPoller();
   const initialRoute = readAdminRoute();

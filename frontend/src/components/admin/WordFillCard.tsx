@@ -4,8 +4,6 @@ import { fillWordsViaAI, getWordFillJob } from '../../api/settings';
 import { importWords } from '../../api/adminWords';
 import { getErrorMessage, UserFacingError } from '../../api/request';
 import type { ImportResult } from '../../api/adminWords';
-import { invalidateQueries } from '../../api/queryCache';
-import { CATEGORIES_KEY, WORDS_KEY } from '../../hooks/useDictionary';
 import { showToast } from '../../utils/toast';
 import type { Category } from '../../types';
 import { categoryDisplayLabel, orderCategoriesHierarchically } from '../../utils/wordCategories';
@@ -120,8 +118,6 @@ export const WordFillCard: React.FC<WordFillCardProps> = ({ categories, onRefres
         skipDuplicates: true,
       });
       setResult(outcome);
-      invalidateQueries(WORDS_KEY);
-      invalidateQueries(CATEGORIES_KEY);
       onRefresh();
       if (outcome.errors.length === 0) {
         setText('');

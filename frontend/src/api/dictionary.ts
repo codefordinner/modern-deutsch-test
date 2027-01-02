@@ -15,7 +15,7 @@ export function getWords({ categoryId, search, limit }: WordsQuery = {}): Promis
 export const WORDS_PAGE_SIZE = 1000;
 const MAX_WORD_PAGES = 50;
 
-export async function getAllWords({ categoryId, search }: Omit<WordsQuery, 'limit'> = {}): Promise<WordsPage> {
+export async function getAllWords({ categoryId, search }: Omit<WordsQuery, 'limit'> = {}, signal?: AbortSignal): Promise<WordsPage> {
   const params = new URLSearchParams();
   if (categoryId) params.set('categoryId', categoryId);
   if (search) params.set('search', search);
@@ -25,7 +25,8 @@ export async function getAllWords({ categoryId, search }: Omit<WordsQuery, 'limi
   let total = 0;
   for (let page = 1; page <= MAX_WORD_PAGES; page++) {
     params.set('page', String(page));
-    const result = await request<WordsPage>(`/words?${params.toString()}`, { auth: true });
+    signal?.throwIfAborted();
+    const result = await request<WordsPage>(`/words?${params.toString()}`, { auth: true, signal });
     total = result.total;
     words.push(...result.words);
     if (result.words.length === 0 || words.length >= total) break;
@@ -33,6 +34,6 @@ export async function getAllWords({ categoryId, search }: Omit<WordsQuery, 'limi
   return { words, total, page: 1, limit: words.length };
 }
 
-export function getCategories(): Promise<Category[]> {
-  return request<Category[]>('/categories', { auth: true });
+export function getCategories(signal?: AbortSignal): Promise<Category[]> {
+  return request<Category[]>('/categories', { auth: true, signal });
 }

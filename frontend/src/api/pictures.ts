@@ -10,7 +10,7 @@ export interface Picture {
   updatedAt?: string;
 }
 
-export const getPictures = () => request<Picture[]>('/pictures', { auth: true });
+export const getPictures = (signal?: AbortSignal) => request<Picture[]>('/pictures', { auth: true, signal });
 export const getAdminPictures = () => request<Picture[]>('/pictures/admin', { auth: true });
 export const createPicture = (data: { title?: string; description?: string; dataUrl: string; isActive: boolean }) => request<Picture>('/pictures', { method: 'POST', body: data, auth: true });
 export const updatePicture = (id: string, data: Partial<Pick<Picture, 'title' | 'description' | 'isActive'>> & { dataUrl?: string }) => request<Picture>(`/pictures/${id}`, { method: 'PUT', body: data, auth: true });
@@ -99,7 +99,7 @@ export const getPictureHistory = (cursor?: string | null, unread = false) => req
   `/pictures/history?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${unread ? '&unread=true' : ''}`,
   { auth: true },
 );
-export const getCompletedPictureIds = () => request<string[]>('/pictures/history/completed-ids', { auth: true });
+export const getCompletedPictureIds = (signal?: AbortSignal) => request<string[]>('/pictures/history/completed-ids', { auth: true, signal });
 export const getPictureHistoryDetail = (id: string) => request<PictureHistoryDetail>(`/pictures/history/${encodeURIComponent(id)}`, { auth: true });
 export const markPictureHistoryViewed = (id: string) => request<{ success: boolean; unreadCount: number }>(
   `/pictures/history/${encodeURIComponent(id)}/viewed`, { method: 'POST', auth: true },

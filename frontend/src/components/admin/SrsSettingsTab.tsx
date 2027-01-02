@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertCircle, Layers, RotateCcw, Save, Target } from 'lucide-react';
 import { fetchSrsWeights, resetSrsWeights, saveSrsWeights } from '../../api/settings';
 import type { SrsWeightsResponse } from '../../api/settings';
-import { invalidateQueries, useQuery } from '../../api/queryCache';
+import { useInvalidateQueries, useQuery } from '../../api/queryCache';
 import { SRS_WEIGHTS_KEY } from '../../hooks/useSrsWeightsSync';
 import { DEFAULT_SRS_BOX_WEIGHTS, MAX_BOX_WEIGHT, sanitizeWeights, setSrsWeights } from '../../utils/srsWeights';
 import { reportError, showToast } from '../../utils/toast';
@@ -16,6 +16,7 @@ const BOX_NAMES = ['Ящик 1 (новые и ошибки)', 'Ящик 2', 'Я�
  * Saved on the server, so it applies to every learner.
  */
 export const SrsSettingsTab: React.FC = () => {
+  const invalidateQueries = useInvalidateQueries();
   const confirm = useConfirm();
   const { data, isLoading } = useQuery(SRS_WEIGHTS_KEY, fetchSrsWeights);
   const [values, setValues] = useState<string[] | null>(null);

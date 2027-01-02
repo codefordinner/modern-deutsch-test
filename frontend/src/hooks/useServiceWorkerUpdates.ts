@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { CATEGORIES_KEY, WORDS_KEY } from './useDictionary';
-import { invalidateQueries } from '../api/queryCache';
+import type { QueryStore } from '../api/queryStore';
 
 /**
  * Talks to public/sw.js (production only):
@@ -8,7 +8,8 @@ import { invalidateQueries } from '../api/queryCache';
  *  - DICTIONARY_UPDATED from the worker -> the cached dictionary is refetched, so a slow-network
  *    session that was shown the cached copy catches up without a page reload.
  */
-export function useServiceWorkerUpdates() {
+export function useServiceWorkerUpdates(queries?: QueryStore) {
+  const invalidateQueries = useEffectEvent((prefix: string) => queries?.invalidate(prefix));
   useEffect(() => {
     if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
     const container = navigator.serviceWorker;

@@ -24,7 +24,7 @@ const wordsKey = ({ categoryId, search }: WordsQuery): string =>
 let truncationWarned = false;
 
 export function useWords(query: WordsQuery = ALL_WORDS_QUERY) {
-  const { data, error, isLoading, isFetching, refetch } = useQuery(wordsKey(query), () => getAllWords(query));
+  const { data, error, isLoading, isFetching, refetch } = useQuery(wordsKey(query), (signal) => getAllWords(query, signal));
   const words = data?.words ?? EMPTY_WORDS;
   const total = data?.total ?? 0;
   // Only possible if the safety cap in getAllWords was hit: say so instead of silently showing a partial dictionary.

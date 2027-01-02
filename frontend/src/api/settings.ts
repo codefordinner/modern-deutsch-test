@@ -1,7 +1,7 @@
 import { request } from './request';
 
 export interface SrsWeightsResponse { weights: number[]; promotionThreshold: number; isDefault: boolean }
-export const fetchSrsWeights = () => request<SrsWeightsResponse>('/settings/srs-weights');
+export const fetchSrsWeights = (signal?: AbortSignal) => request<SrsWeightsResponse>('/settings/srs-weights', { signal });
 export const saveSrsWeights = (weights: number[], promotionThreshold: number) => request<SrsWeightsResponse>('/settings/srs-weights', { method: 'PUT', body: { weights, promotionThreshold }, auth: true });
 export const resetSrsWeights = () => request<SrsWeightsResponse>('/settings/srs-weights', { method: 'DELETE', auth: true });
 

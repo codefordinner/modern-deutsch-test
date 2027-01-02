@@ -12,6 +12,7 @@ import { PronounsTrainer } from '../PronounsTrainer';
 import { ListeningTrainer } from '../ListeningTrainer';
 import { ProfilePage, ProgressPage, TrainerCatalog } from './HubPages';
 import { tabHref } from '../../hooks/useHashRoute';
+import { useSrsWeightsSync } from '../../hooks/useSrsWeightsSync';
 
 const AdminPanel = lazy(() => import('../AdminPanel').then((module) => ({ default: module.AdminPanel })));
 
@@ -53,6 +54,7 @@ interface TrainerContentProps {
 
 /** Keeps the app shell independent from the growing list of trainer screens. */
 export function TrainerContent({ activeTab, learnerId, onAnswer, profileProps }: TrainerContentProps) {
+  useSrsWeightsSync();
   if (activeTab === 'trainers') return <TrainerCatalog />;
   if (activeTab === 'progress') return <ProgressPage />;
   if (activeTab === 'profile') return <ProfilePage {...profileProps} />;

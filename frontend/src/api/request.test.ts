@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getErrorMessage, request, UserFacingError } from './request';
+import { advanceApiSession, ApiError, getErrorMessage, request, UserFacingError } from './request';
 
 describe('request gateway errors', () => {
   afterEach(() => {
@@ -10,6 +10,42 @@ describe('request gateway errors', () => {
   it('shows only explicitly user-facing application errors', () => {
     expect(getErrorMessage(new UserFacingError('Проверка ещё выполняется'))).toBe('Проверка ещё выполняется');
     expect(getErrorMessage(new Error('internal detail'), 'Общая ошибка')).toBe('Общая ошибка');
+  });
+
+  it('does not expire a new session when an aborted request finishes reading a 401', async () => {
+    const controller = new AbortController();
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent });
+    vi.stubGlobal('fetch', async () => ({
+      ok: false,
+      status: 401,
+      json: async () => {
+        controller.abort();
+        return { error: 'Сеанс завершён.' };
+      },
+    }));
+
+    await expect(request('/pictures/history/completed-ids', { auth: true, signal: controller.signal }))
+      .rejects.toBeDefined();
+    expect(dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it('still expires the session on an active authenticated 401', async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent });
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 401 }));
+    await expect(request('/words', { auth: true })).rejects.toMatchObject({ status: 401 });
+    expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'api:unauthorized' }));
+  });
+
+  it('ignores a late 401 from a previous session even without an abort signal', async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent });
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 401 }));
+    const oldRequest = request('/analytics/progress', { auth: true });
+    advanceApiSession();
+    await expect(oldRequest).rejects.toMatchObject({ status: 401 });
+    expect(dispatchEvent).not.toHaveBeenCalled();
   });
 
   it.each([502, 504])('uses a general server message for HTTP %i responses', async (status) => {

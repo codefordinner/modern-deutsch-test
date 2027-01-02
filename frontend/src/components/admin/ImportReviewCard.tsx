@@ -3,8 +3,6 @@ import { AlertCircle, CheckCircle, Eye, Trash2, Upload } from 'lucide-react';
 import { importWords, previewImport } from '../../api/adminWords';
 import { getErrorMessage } from '../../api/request';
 import type { ImportPreview, ImportResult } from '../../api/adminWords';
-import { invalidateQueries } from '../../api/queryCache';
-import { CATEGORIES_KEY, WORDS_KEY } from '../../hooks/useDictionary';
 import { PART_OF_SPEECH_OPTIONS } from '../../utils/partOfSpeech';
 import type { Category, PartOfSpeech, Word } from '../../types';
 import { categoryDisplayLabel, orderCategoriesHierarchically } from '../../utils/wordCategories';
@@ -133,8 +131,6 @@ export const ImportReviewCard: React.FC<ImportReviewCardProps> = ({ categories, 
         skipDuplicates: true,
       });
       setResult(outcome);
-      invalidateQueries(WORDS_KEY);
-      invalidateQueries(CATEGORIES_KEY);
       onRefresh();
       setPreview(null);
       setRows([]);
