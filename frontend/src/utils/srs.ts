@@ -30,7 +30,6 @@ export function boxProbabilityPercent(box: number, weights: readonly number[] = 
 // longer influences which card is asked (selection is purely by box weights).
 export const SRS_INTERVALS_DAYS = [0, 1, 3, 7, 14, 30];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The box (1..5) of a record; a card that was never answered is in box 1. */
 const boxOf = (record: SRSRecord | undefined): number =>
@@ -151,12 +150,15 @@ export function updateSRS(
   }
 
   const daysUntilNext = SRS_INTERVALS_DAYS[box] ?? 1;
+  const nextDate = new Date(now);
+  nextDate.setDate(nextDate.getDate() + daysUntilNext);
+  nextDate.setHours(0, 0, 0, 0);
   const record: SRSRecord = {
     box,
     streak: nextStreak,
     mistakes: (current?.mistakes || 0) + (isCorrect ? 0 : 1),
     lastReviewed: now.toISOString(),
-    nextReview: isCorrect ? new Date(now.getTime() + daysUntilNext * DAY_MS).toISOString() : now.toISOString(),
+    nextReview: isCorrect ? nextDate.toISOString() : now.toISOString(),
   };
   if (promotedOn) record.promotedOn = promotedOn;
 

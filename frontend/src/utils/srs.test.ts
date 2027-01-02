@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { countDue, isDue } from './srsDue';
 import { pickCardBySRS, sanitizeSRSMap, srsKeys, updateSRS } from './srs';
 
@@ -14,7 +14,7 @@ describe('Leitner SRS algorithm', () => {
     expect(first.card.box).toBe(2);
     expect(second.card.box).toBe(2);
     expect(nextDay.card.box).toBe(3);
-    expect(first.card.nextReview).toBe(new Date(now.getTime() + 3 * day).toISOString());
+    expect(first.card.nextReview).toBe(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3).toISOString());
   });
 
   it('promotes only after the configured consecutive-correct threshold', () => {
@@ -60,6 +60,26 @@ describe('Leitner SRS algorithm', () => {
     expect(isDue(records.overdue, now.getTime())).toBe(true);
     expect(isDue(records.malformed, now.getTime())).toBe(true);
     expect(countDue(['failed', 'waiting', 'overdue', 'missing'], records, now.getTime())).toBe(3);
+  });
+
+  it('uses the local calendar day even for legacy reviews scheduled late at night', () => {
+    const scheduled = new Date(2026, 6, 12, 23, 45);
+    const record = { box: 2, streak: 1, mistakes: 0, lastReviewed: now.toISOString(), nextReview: scheduled.toISOString() };
+    expect(isDue(record, new Date(2026, 6, 12, 0, 1).getTime())).toBe(true);
+    expect(isDue(record, new Date(2026, 6, 11, 23, 59).getTime())).toBe(false);
+  });
+
+  it('schedules reviews at local midnight across daylight-saving changes', () => {
+    vi.stubEnv('TZ', 'Europe/Berlin');
+    try {
+      const beforeChange = new Date(2026, 2, 28, 23, 30);
+      const next = updateSRS({}, 'spring', true, beforeChange).spring;
+      expect(next.nextReview).toBe(new Date(2026, 2, 31).toISOString());
+      expect(isDue(next, new Date(2026, 2, 30, 23, 59).getTime())).toBe(false);
+      expect(isDue(next, new Date(2026, 2, 31, 0, 1).getTime())).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('selects only cards from the weighted box and excludes the previous card when possible', () => {

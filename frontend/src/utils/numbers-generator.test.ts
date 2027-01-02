@@ -3,6 +3,16 @@ import { germanNumberVariants, numberToGerman, randomNumberInRange } from './num
 
 describe('German number edge cases', () => {
   it.each([
+    [16, 'sechzehn'],
+    [17, 'siebzehn'],
+    [30, 'dreißig'],
+    [60, 'sechzig'],
+    [70, 'siebzig'],
+  ])('spells the irregular number %i exactly', (value, expected) => {
+    expect(numberToGerman(value)).toBe(expected);
+    expect(germanNumberVariants(value)).toContain(expected);
+  });
+  it.each([
     [101, 'einhunderteins'],
     [1001, 'eintausendeins'],
     [100000, 'einhunderttausend'],

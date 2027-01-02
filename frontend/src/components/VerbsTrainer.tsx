@@ -37,7 +37,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
 
   const emptyPoolMessage: Record<VerbQuizMode, string> = {
     stammformen: 'В выбранных категориях нет глаголов, у которых заполнены обе формы — Präteritum и Partizip II — и вспомогательный глагол. Заполните их в «Панели управления» или выберите другие категории.',
-    multiple_choice: 'Для теста нужно минимум два глагола с разными формами Partizip II в выбранных категориях — неверные варианты берутся из форм других глаголов. Заполните Partizip II в «Панели управления» или выберите другие категории.',
+    multiple_choice: 'Для теста нужны форма Partizip II и проверенные неверные варианты (partizip2Distractors) у глагола. Добавьте их в «Панели управления» или выберите другие категории.',
     required_case: 'В выбранных категориях нет моделей управления. Добавьте проверенную модель управления и пример в карточке глагола в «Панели управления» или выберите другие категории.',
     praesens: 'В выбранных категориях нет данных для этого режима. Заполните спряжение Präsens (ich/du/er.../wir/ihr/sie), Präteritum и/или Partizip II в «Панели управления» — формы «wir» и «sie/Sie» подставляются автоматически, остальное нужно указать вручную.',
   };
@@ -57,7 +57,7 @@ export const VerbsTrainer: React.FC<{ onAnswer: (ok: boolean) => void }> = ({ on
             { value: 'praesens', label: 'Спряжение', short: 'Спряжение' },
             { value: 'form_to_infinitive', label: 'Форма → инфинитив', short: 'Форма → инфинитив' },
             { value: 'mixed', label: 'Смешанно', short: 'Смешанно' },
-            { value: 'multiple_choice', label: 'Тест (4 варианта)', short: 'Тест (4 варианта)' },
+            { value: 'multiple_choice', label: 'Тест Partizip II', short: 'Тест Partizip II' },
             { value: 'required_case', label: 'Падеж', short: 'Падеж' },
           ]}
         />
